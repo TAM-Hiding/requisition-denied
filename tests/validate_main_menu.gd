@@ -31,7 +31,15 @@ func run() -> void:
 	var menu := mount()
 	var resume := find_button(menu, "Continue")
 	check(resume != null and resume.disabled != EquipmentCheckpoint.exists(), "Continue is enabled only when a checkpoint exists")
-	check(find_button(menu, "Settings").disabled, "Settings directs the player to the Facility terminal")
+	var settings := find_button(menu, "Settings")
+	check(settings != null and not settings.disabled, "Existing settings are available from the main menu")
+	settings.pressed.emit()
+	check(not menu.menu_page.visible and is_instance_valid(menu.settings_page)
+		and find_button(menu, "Save settings") != null and find_button(menu, "CLEAR LOOSE SCRAP") == null,
+		"Settings reuses the existing editor with save and without a live-world action")
+	find_button(menu, "Back").pressed.emit()
+	check(menu.menu_page.visible and menu.settings_page == null, "Back returns from standalone settings to the main menu")
+	await process_frame
 	check(find_button(menu, "Quit") != null and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Quit control and mouse navigation available")
 	find_button(menu, "New Game").pressed.emit()
 	await process_frame

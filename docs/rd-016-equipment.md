@@ -23,7 +23,7 @@ godot --path /path/to/requisition-denied
 godot --path /path/to/requisition-denied res://scenes/facility.tscn
 ```
 
-The first command opens the main menu. The second starts the Systems Test Chamber directly. **New Game** starts a fresh Chamber session. **Engineering Test Hall** starts the existing Facility beside the equipment bench. **Continue** opens the Hall using the last equipment checkpoint. The menu points to the existing settings at the in-game Facility terminal.
+The first command opens the main menu. The second starts the Systems Test Chamber directly. **New Game** starts a fresh Chamber session. **Engineering Test Hall** starts the existing Facility beside the equipment bench. **Continue** opens the Hall using the last equipment checkpoint. **Settings** opens the same controls and mechanical settings available at the Facility terminal. Use **Save settings** to keep changes for the next session.
 
 ## Hall equipment bench
 

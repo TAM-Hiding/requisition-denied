@@ -16,11 +16,12 @@ const CONTROL_LABELS := {
 	"precision_rotation_sensitivity": "Precision rotation sensitivity",
 	"ads_sensitivity_multiplier": "ADS sensitivity multiplier",
 }
-const CONTROL_REFERENCE := "WASD Move   ·   E Context   ·   Hold G Manipulate\nG Place   ·   1 Equip / stow tool   ·   X Drop Uni-Bolt\nLMB Operate tool   ·   Hold RMB Aim   ·   R Removal   ·   V Grade   ·   B Refill\nMiddle mouse Rotate   ·   Wheel Adjust range   ·   Esc Exit"
+const CONTROL_REFERENCE := "WASD Move   ·   E Context   ·   Hold G Manipulate\nG Place   ·   1 Stow   ·   2–9 Belt hotkeys   ·   X Drop Uni-Bolt\nLMB Operate tool   ·   Hold RMB Aim   ·   R Removal   ·   V Grade   ·   B Refill\nMiddle mouse Rotate   ·   Wheel Adjust range   ·   Esc Exit"
 const DEVELOPMENT_REFERENCE := "F3 Diagnostics\nF5 Ram drive   ·   F6 / Shift+F6 Adjust force   ·   F7 Reset\nV Cycle grade   ·   B Refill test ammunition"
 
 var settings: MechanicalInteractionSettings
 var scrap_supply: ScrapSupply
+var show_scrap_cleanup := true
 var removal_choice := OptionButton.new()
 var cleanup_pending := false
 var pages: Array[ScrollContainer] = []
@@ -103,10 +104,11 @@ func _ready() -> void:
 	add_button(import_row, "BROWSE", func() -> void: browse_requested.emit())
 	add_button(import_row, "IMPORT JSON", func() -> void: import_snapshot(import_path.text))
 
-	var cleanup_row := HBoxContainer.new()
-	development.add_child(cleanup_row)
-	add_button(cleanup_row, "CLEAR LOOSE SCRAP", request_cleanup)
-	add_button(cleanup_row, "CANCEL CLEANUP", cancel_cleanup)
+	if show_scrap_cleanup:
+		var cleanup_row := HBoxContainer.new()
+		development.add_child(cleanup_row)
+		add_button(cleanup_row, "CLEAR LOOSE SCRAP", request_cleanup)
+		add_button(cleanup_row, "CANCEL CLEANUP", cancel_cleanup)
 
 	message.add_theme_font_size_override("font_size", 17)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
