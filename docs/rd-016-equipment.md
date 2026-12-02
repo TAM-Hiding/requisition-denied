@@ -27,7 +27,7 @@ The first command opens the main menu. The second starts the Systems Test Chambe
 
 ## Hall equipment bench
 
-Use the main menu's direct Hall entry and face the bench on the west wall. A service belt comes with a loaded Uni-Bolt holster, a loaded wrench holster, a utility pouch, and a long pouch with a hammer. Spare attachments, an inspection gauge, and a dense training block are loose on the work surface. The bench and floor are available for temporary placement.
+Use the main menu's direct Hall entry and face the bench on the west side. A service belt comes with a loaded Uni-Bolt holster, a loaded wrench holster, a utility pouch, and a long pouch with a hammer. Spare attachments, an inspection gauge, and a dense training block are loose on the work surface. The bench and floor are available for temporary placement.
 
 1. Look at the belt, tap **E**, and choose **Pick up**. Open the inventory with **T**, select **Tool Belt**, and select **Wear selected belt**. The belt can also be fitted from the satchel.
 2. Select a mounting cell to inspect the occupant or pick the start of a new attachment. With a loose attachment in hand or in the satchel, choose its first cell and orientation and select **Install**. Holsters have one valid orientation. Utility pouches can be reversed.

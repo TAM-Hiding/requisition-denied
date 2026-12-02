@@ -95,13 +95,13 @@ func _ready() -> void:
 	install_overhead_crane(dark, amber, steel)
 	equipment_bench = WorkshopEquipmentBench.new()
 	equipment_bench.name = "EquipmentBench"
-	equipment_bench.position = Vector3(-7.6, 0, 10.4)
+	equipment_bench.position = Vector3(-6.85, 0, 13.5)
 	$EngineeringTestHall.add_child(equipment_bench)
 	equipment_bench.build(self)
 	equipment_bench.register_item(wrench)
 	equipment_bench.register_item(bolt_tool)
 	if enter_at_hall:
-		$Otis.position = $EngineeringTestHall.position + Vector3(-7.6, 0.06, 12.55)
+		$Otis.position = $EngineeringTestHall.position + equipment_bench.position + Vector3(0, 0.06, 2.15)
 	if load_approved_layout or resume_equipment_checkpoint:
 		finish_initialization.call_deferred()
 
