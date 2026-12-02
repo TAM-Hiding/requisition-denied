@@ -28,6 +28,8 @@ run_check --headless --path . --script tests/validate_universal_fastening.gd
 run_check --headless --path . --script tests/validate_scrap_stock.gd
 run_check --headless --path . --script tests/validate_wayfarer.gd
 run_check --headless --path . --script tests/validate_inventory.gd
+run_check --headless --path . --script tests/validate_workshop_equipment.gd
+run_check --headless --path . --script tests/validate_main_menu.gd
 run_check --headless --path . --script tests/validate_satchel.gd
 run_check --headless --path . --script tests/validate_world_drops.gd
 run_check --headless --path . --script tests/validate_satchel_corrections.gd

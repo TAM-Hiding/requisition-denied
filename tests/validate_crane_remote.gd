@@ -177,8 +177,11 @@ func run() -> void:
 	key(KEY_RIGHT, false)
 	check(not ui.crane_control.active() and actor.equipment.container.contains(remote),
 		"Stowing the active pendant immediately disconnects it")
-	tap(KEY_1)
-	check(actor.equipment.held_item() == remote and not ui.crane_control.active(), "Retrieving the pendant leaves it inactive")
+	tap(KEY_T)
+	ui.inventory.select_item(remote)
+	ui.inventory.perform_action(0)
+	tap(KEY_T)
+	check(actor.equipment.held_item() == remote and not ui.crane_control.active(), "Retrieving the pendant from the satchel leaves it inactive")
 	tap(KEY_V)
 	tap(KEY_X)
 	check(not ui.crane_control.active() and remote.state == InteractableObject.State.WORLD,

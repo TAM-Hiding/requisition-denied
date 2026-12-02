@@ -9,6 +9,9 @@ var bag: BagView
 var bag_panel: VBoxContainer
 var view_toggle: Button
 var _preview_column: VBoxContainer
+var belt_panel: WorkshopEquipmentPanel
+var belt_scroll: ScrollContainer
+var belt_toggle: Button
 var _dump_sequence := false
 var grid: GridContainer
 var grid_scroll: ScrollContainer
@@ -82,7 +85,26 @@ func _ready() -> void:
 	preview = InventoryPreview.new()
 	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	centre.add_child(preview)
-	centre.add_child(label("Q / E   ROTATE CHASSIS", 14))
+	var rotate_hint := label("Q / E   ROTATE CHASSIS", 14)
+	centre.add_child(rotate_hint)
+	belt_toggle = Button.new()
+	belt_toggle.text = "TOOL BELT"
+	centre.add_child(belt_toggle)
+	belt_scroll = ScrollContainer.new()
+	belt_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	centre.add_child(belt_scroll)
+	belt_panel = WorkshopEquipmentPanel.new()
+	belt_panel.screen = self
+	belt_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	belt_scroll.add_child(belt_panel)
+	belt_scroll.hide()
+	belt_toggle.pressed.connect(func() -> void:
+		belt_scroll.visible = not belt_scroll.visible
+		preview.visible = not belt_scroll.visible
+		rotate_hint.visible = preview.visible
+		belt_toggle.text = "CHASSIS VIEW" if belt_scroll.visible else "TOOL BELT"
+		belt_panel.refresh())
+
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 310
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -293,6 +315,7 @@ func refresh() -> void:
 		button.gui_input.connect(entry_input.bind(item))
 		grid.add_child(button)
 	preview.refresh(actor)
+	belt_panel.refresh()
 	if reopen:
 		bag.selected = selected if actor.equipment.container.contains(selected) else null
 		var issue := bag.open()

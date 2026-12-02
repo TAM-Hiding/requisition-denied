@@ -16,3 +16,4 @@ condition = "Intact"
 mobility = 2
 held_profile = SubResource("HeldProfile")
 available_actions = Array[StringName]([&"inspect"])
+properties = {"workshop_kind": &"wrench"}

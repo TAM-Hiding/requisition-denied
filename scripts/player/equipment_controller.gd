@@ -4,6 +4,7 @@ extends Node
 signal feedback(message: String)
 signal changed
 var container: InventoryContainer
+var workshop: WorkshopEquipment
 var world_drops := WorldDropPlacement.new()
 var dumping := false
 @export var dump_stagger_frames := 3
@@ -33,6 +34,9 @@ func _ready() -> void:
 	presentation.name = "HeldPresentation"
 	add_child(presentation)
 	presentation.configure(actor, anchor)
+	workshop = WorkshopEquipment.new()
+	workshop.equipment = self
+	add_child(workshop)
 
 func result(ok: bool, message: String) -> Dictionary:
 	feedback.emit(message)
@@ -52,8 +56,7 @@ func pick_up(item: InteractableObject) -> Dictionary:
 	_world_parent = actor.get_tree().current_scene as Node3D
 	if _world_parent == null:
 		return result(false, "No world available for equipment.")
-	_held = item
-	attach(item)
+	equip_from_storage(item)
 	return result(true, "Equipped %s. Hold E to stow; G to drop." % item.definition.display_name)
 
 func attach(item: InteractableObject) -> void:
@@ -74,7 +77,7 @@ func inventory_mass_kg() -> float:
 	return container.mass_kg()
 
 func equipped_mass_kg() -> float:
-	return _held.mass if is_instance_valid(_held) else 0.0
+	return (_held.mass if is_instance_valid(_held) else 0.0) + (workshop.belt.mass if workshop.available() else 0.0)
 
 func store_world(item: InteractableObject) -> Dictionary:
 	if is_instance_valid(item) and item.has_meta(CraneRigging.ATTACHED_META):
@@ -96,17 +99,21 @@ func stow() -> Dictionary:
 	var item := _held
 	if item.state != InteractableObject.State.HELD or item.equipment_owner != self:
 		return result(false, "Equipment ownership unavailable.")
-	var issue := container.admission(item)
-	if not issue.is_empty():
-		return result(false, issue)
-	if item is FasteningTool:
-		item.update_removal(0.0, false)
+	var issue := workshop.stow_hand()
+	return result(issue.is_empty(), "Stowed %s." % item.definition.display_name if issue.is_empty() else issue)
+
+func release_hand() -> void:
+	if _held is FasteningTool:
+		_held.update_removal(0.0, false)
+	actor.set_tool_aiming(false)
+	_held.equipment_owner = null
 	_held = null
-	item.equipment_owner = null
+	workshop.hand_origin = null
 	presentation.clear()
-	container.commit_insert(item)
-	container.changed.emit()
-	return result(true, "Stowed %s. Press 1 to retrieve." % item.definition.display_name)
+
+func equip_from_storage(item: InteractableObject) -> void:
+	_held = item
+	attach(item)
 
 func equipment_slot(item: InteractableObject) -> StringName:
 	for slot in item.compatible_equipment_slots():
@@ -135,14 +142,11 @@ func equip_item(item: InteractableObject) -> Dictionary:
 	var displaced := _held
 	container.commit_remove(item)
 	if displaced != null:
-		if displaced is FasteningTool:
-			displaced.update_removal(0.0, false)
-		displaced.equipment_owner = null
-		presentation.clear()
+		release_hand()
 		container.commit_insert(displaced)
 	_world_parent = actor.get_tree().current_scene as Node3D
-	_held = item
-	attach(item)
+	equip_from_storage(item)
+	workshop.hand_origin = container
 	container.changed.emit()
 	return result(true, "Equipped %s." % item.definition.display_name)
 
@@ -269,8 +273,10 @@ func finish_placement(pose: Transform3D) -> Dictionary:
 		return result(false, "No object in placement mode.")
 	return release_to_world(pose, true)
 
-func restore_world(item: InteractableObject, pose: Transform3D, precision: bool) -> void:
-	var parent := actor.get_tree().current_scene as Node3D
+func restore_world(item: InteractableObject, pose: Transform3D, precision: bool, parent: Node3D = null) -> void:
+	if parent == null:
+		parent = actor.get_tree().current_scene as Node3D
+	item.process_mode = Node.PROCESS_MODE_INHERIT
 	item.reparent(parent)
 	item.top_level = false
 	item.global_transform = pose
@@ -287,9 +293,8 @@ func restore_world(item: InteractableObject, pose: Transform3D, precision: bool)
 
 func release_to_world(pose: Transform3D, precision: bool) -> Dictionary:
 	var item := _held
+	release_hand()
 	restore_world(item, pose, precision)
-	_held = null
 	placing = false
-	presentation.clear()
 	var verb := "Placed" if precision else "Dropped"
 	return result(true, "%s %s." % [verb, item.definition.display_name])

@@ -15,6 +15,7 @@ var help: Label
 var debug_label: Label
 var crosshair: Control
 var tool_readout: Label
+var equipment_readout: Label
 var panel: PanelContainer
 var menu_items: VBoxContainer
 var title: Label
@@ -62,6 +63,18 @@ func _ready() -> void:
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	help.position += Vector2(24, -40)
 	hud.add_child(help)
+	equipment_readout = InventoryScreen.label("", 14)
+	equipment_readout.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	equipment_readout.position += Vector2(-655, -115)
+	equipment_readout.size.x = 630
+	equipment_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	equipment_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var equipment_background := InventoryScreen.style(Color(0.06, 0.10, 0.12, 0.88), 0)
+	equipment_background.set_content_margin_all(8)
+	equipment_readout.add_theme_stylebox_override("normal", equipment_background)
+	hud.add_child(equipment_readout)
+	otis.equipment.changed.connect(update_equipment_readout)
+	update_equipment_readout()
 	crosshair = Control.new()
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -138,6 +151,23 @@ func _ready() -> void:
 	apply_mechanical_settings()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+func update_equipment_readout() -> void:
+	var workshop := otis.equipment.workshop
+	equipment_readout.visible = workshop.available() or otis.equipment.held_item() != null
+	equipment_readout.text = workshop.summary()
+
+func equipment_digit(event: InputEvent) -> int:
+	if not event is InputEventKey or not event.pressed or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed:
+		return 0
+	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	return int(key) - KEY_0 if key >= KEY_1 and key <= KEY_9 else 0
+
+func use_equipment_hotkey(digit: int) -> void:
+	cancel_hold()
+	var issue := otis.equipment.workshop.choose(digit)
+	if not issue.is_empty():
+		show_feedback(issue)
+
 func _physics_process(delta: float) -> void:
 	crane_control.update(otis, crane_context_ready())
 	strap_mode.update(strap_context_ready())
@@ -185,7 +215,7 @@ func _physics_process(delta: float) -> void:
 	elif placing:
 		help.text = "Wheel Range  •  G Place  •  Esc Cancel"
 		if otis.placement.is_grabbing():
-			help.text += "  •  1 Stow  •  X Drop Tool" if tool != null else "  •  1 Equip Tool"
+			help.text += "  •  1 Stow  •  X Drop Tool" if tool != null else "  •  Tool belt hotkey"
 		if not otis.placement.is_supported_grab():
 			help.text += "  •  Hold Middle Mouse Rotate"
 	elif otis.view_camera.orbiting:
@@ -193,7 +223,7 @@ func _physics_process(delta: float) -> void:
 	elif tool != null:
 		help.text = "Hold G Grab  •  1 Stow  •  X Drop Tool  •  E Context  •  F3 Debug"
 	else:
-		help.text = "WASD Move / Shift+W Sprint / Space Jump-Climb / Alt Crouch-Hold Crawl  •  E Context  •  Hold E Stow  •  1 Equip  •  G Drop / hold to place or grab  •  Esc Cursor  •  F3 Debug  •  Terminal Settings"
+		help.text = "WASD Move / Shift+W Sprint / Space Jump-Climb / Alt Crouch-Hold Crawl  •  E Context  •  Hold E Stow  •  T Inventory  •  1 Stow  •  G Drop / hold to place or grab  •  Esc Cursor  •  F3 Debug  •  Terminal Settings"
 	if not crane_active and not strap_mode.active and not placing and not otis.view_camera.orbiting:
 		help.text += "  •  C Camera  •  K Orbit"
 		if layout_editor.can_enter():
@@ -356,6 +386,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_released("tool_secondary_aim"):
 		otis.set_tool_aiming(false)
+	var digit := equipment_digit(event)
+	if gameplay_input_allowed() and digit > 0:
+		use_equipment_hotkey(digit)
+		get_viewport().set_input_as_handled()
+		return
 	if gameplay_input_allowed() and handle_fastening_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -398,10 +433,6 @@ func _input(event: InputEvent) -> void:
 			if station == null or not station.enter():
 				open_menu(target)
 		cancel_hold()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("equip_first") and gameplay_input_allowed():
-		cancel_hold()
-		service.request_actor_action(&"equip_first", otis)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not menu_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -448,7 +479,7 @@ func handle_crane_input(event: InputEvent) -> bool:
 	if event.is_action_pressed(&"camera_orbit"):
 		crane_control.disconnect_remote()
 		return false
-	return crane_control.route(event) or event.is_action(&"interact") or event.is_action(&"drop_item") \
+	return crane_control.route(event) or equipment_digit(event) > 0 or event.is_action(&"interact") or event.is_action(&"drop_item") \
 		or event.is_action(&"precision_rotate")
 
 func strap_context_ready() -> bool:
@@ -500,22 +531,10 @@ func handle_placement_controls(event: InputEvent) -> bool:
 
 func handle_fastening_input(event: InputEvent) -> bool:
 	var tool := otis.equipped_tool()
-	if event.is_action_pressed("equip_first") and tool != null:
-		otis.set_tool_aiming(false)
-		tool.update_removal(0.0, false)
-		otis.equipment.stow()
-		return true
 	if event.is_action_pressed("drop_tool") and tool != null:
 		otis.set_tool_aiming(false)
 		tool.update_removal(0.0, false)
 		otis.equipment.drop()
-		return true
-	if otis.placement.is_grabbing() and event.is_action_pressed("equip_first"):
-		var targeted := otis.target_hit().get("collider") as FasteningTool
-		if otis.equipment.held_item() == null and targeted != null and otis.equipment.stored_items().is_empty():
-			otis.equipment.pick_up(targeted)
-		else:
-			service.request_actor_action(&"equip_first", otis)
 		return true
 	var ram: StructuralTestRam = get_parent().test_ram
 	if ram.handle_shortcut(event):
@@ -678,9 +697,13 @@ func apply_mechanical_settings() -> void:
 	otis.mouse_sensitivity = values.controls.mouse_sensitivity
 	otis.placement.rotation_sensitivity = values.controls.precision_rotation_sensitivity
 	otis.tool_aim_sensitivity = values.controls.ads_sensitivity_multiplier
-	var tool := get_parent().bolt_tool as FasteningTool
-	if is_instance_valid(tool):
-		tool.configure_removal(values.controls.removal_behavior, values.controls.removal_seconds)
+	var tools: Array[FasteningTool] = [get_parent().bolt_tool as FasteningTool]
+	var bench := get_parent().get("equipment_bench") as WorkshopEquipmentBench
+	if bench != null:
+		tools.append(bench.registry.get(WorkshopEquipmentBench.UNI) as FasteningTool)
+	for tool in tools:
+		if is_instance_valid(tool):
+			tool.configure_removal(values.controls.removal_behavior, values.controls.removal_seconds)
 	var fastening: FasteningSystem = get_parent().fastening
 	if is_instance_valid(fastening):
 		fastening.set_visual_scale_percent(values[MechanicalInteractionSettings.VISUAL_SCALE_KEY])
