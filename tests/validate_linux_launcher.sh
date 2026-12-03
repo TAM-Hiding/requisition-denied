@@ -24,6 +24,7 @@ ln -s ../snap-dispatch "$test_root/snap bin/godot"
 ln -s ../snap-dispatch "$test_root/snap bin/godot-compatible"
 cd -- "$test_root/other directory"
 export PATH="$test_root/snap bin:$PATH"
+unset GODOT_BIN
 if "$root/packaging/linux/install" > "$test_root/incompatible" 2>&1; then
   exit 1
 fi
