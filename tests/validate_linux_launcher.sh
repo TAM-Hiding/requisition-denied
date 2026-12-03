@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+test_root="$(mktemp -d)"
+trap 'rm -rf -- "$test_root"' EXIT
+export XDG_DATA_HOME="$test_root/data home"
+export RD_LAUNCH_LOG="$test_root/engine.log"
+mkdir -p -- "$test_root/snap bin" "$test_root/other directory"
+cat > "$test_root/snap-dispatch" <<'ENGINE'
+#!/usr/bin/env bash
+set -euo pipefail
+name="${0##*/}"
+printf '%s %s\n' "$name" "$*" >> "$RD_LAUNCH_LOG"
+if [[ "$1" == --version ]]; then
+  case "$name" in
+    godot) echo '3.1.stable.snap';;
+    godot-compatible) echo '4.7.2.stable.official.ed1daf0bf';;
+    *) echo 'snap dispatch name missing' >&2; exit 1;;
+  esac
+fi
+ENGINE
+chmod +x -- "$test_root/snap-dispatch"
+ln -s ../snap-dispatch "$test_root/snap bin/godot"
+ln -s ../snap-dispatch "$test_root/snap bin/godot-compatible"
+cd -- "$test_root/other directory"
+export PATH="$test_root/snap bin:$PATH"
+if "$root/packaging/linux/install" > "$test_root/incompatible" 2>&1; then
+  exit 1
+fi
+grep -q 'requires Godot 4.7.2' "$test_root/incompatible"
+grep -q '3.1.stable.snap' "$test_root/incompatible"
+test "$(cat "$RD_LAUNCH_LOG")" = 'godot --version'
+export GODOT_BIN="$test_root/snap bin/godot-compatible"
+"$root/packaging/linux/install"
+unset GODOT_BIN
+"$XDG_DATA_HOME/requisition-denied/launch" --headless --quit-after 1
+grep -q '^godot-compatible --headless --editor .* --import$' "$RD_LAUNCH_LOG"
+grep -q '^godot-compatible --path .* --headless --quit-after 1$' "$RD_LAUNCH_LOG"
+"$root/packaging/linux/install" --remove
+test ! -e "$XDG_DATA_HOME/applications/org.tamhiding.RequisitionDenied.desktop"
+printf '%s\n' 'RD-016A launcher: compatible and incompatible dispatch checks passed'

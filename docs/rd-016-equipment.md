@@ -1,6 +1,6 @@
 # RD-016 equipment and application guide
 
-[Main menu and Otis icon](equipment/main-menu.png) · [Modular belt inventory](equipment/belt-inventory.webp) · [Workshop and equipment HUD](equipment/equipment-hud.webp)
+[Main menu and Otis icon](equipment/main-menu.png) · [RD-016 inventory before the revision](equipment/belt-inventory.webp) · [RD-016A inventory with Bag View](equipment/rd-016a-inventory.webp) · [Rotated chassis and item grid](equipment/rd-016a-rotated.webp) · [Workshop and equipment HUD](equipment/equipment-hud.webp)
 
 ## Linux launcher
 
@@ -10,7 +10,13 @@ Use Godot **4.7.2** and keep the working checkout at a stable location. With `go
 ./packaging/linux/install
 ```
 
-The installer imports a fresh checkout, installs the scalable Otis icon, and registers **Requisition Denied** in the current user's Applications menu. It requires a writable checkout and uses the usual XDG user directory. If your engine has a different name or lives outside PATH, set `GODOT_BIN` when running the installer. Run the installer again after moving the checkout or engine.
+The installer imports a fresh checkout, installs the scalable Otis icon, and registers **Requisition Denied** in the current user's Applications menu. It requires a writable checkout and uses the usual XDG user directory. The installer checks the version before importing and preserves the selected executable's invocation path. If `godot` resolves to an older Snap, leave that installation in place and select your Godot 4.7.2 binary explicitly:
+
+```sh
+GODOT_BIN=/path/to/Godot_v4.7.2-stable_linux.x86_64 ./packaging/linux/install
+```
+
+Run the installer again after moving the checkout or engine.
 
 ```sh
 ./packaging/linux/install --remove
@@ -29,11 +35,11 @@ The first command opens the main menu. The second starts the Systems Test Chambe
 
 Use the main menu's direct Hall entry and face the bench on the west side. A service belt comes with a loaded Uni-Bolt holster, a loaded wrench holster, a utility pouch, and a long pouch with a hammer. Spare attachments, an inspection gauge, and a dense training block are loose on the work surface. The bench and floor are available for temporary placement.
 
-1. Look at the belt, tap **E**, and choose **Pick up**. Open the inventory with **T**, select **Tool Belt**, and select **Wear selected belt**. The belt can also be fitted from the satchel.
-2. Select a mounting cell to inspect the occupant or pick the start of a new attachment. With a loose attachment in hand or in the satchel, choose its first cell and orientation and select **Install**. Holsters have one valid orientation. Utility pouches can be reversed.
-3. To move a mounted pouch, choose **Detach → satchel** or **Detach → floor**. Reinstall it from the satchel or after picking it up. It keeps its contents. Taking off the whole belt preserves its attachments. A fully configured belt exceeds the satchel's volume rating, so put it down or remove attachments first.
-4. To stock a mounted pouch, choose an item from **Hands** or **Satchel**, select the pouch, and choose **Store selected item in attachment**. Use the contents selector to equip a specific item. Holsters accept only the corresponding tool type.
-5. Choose a number and **Assign** it to the selected attachment, or choose **Clear**. The number follows that attachment when reinstalled. Hotkeys retrieve the first compatible stored item in that attachment. An empty or detached attachment gives feedback and leaves the active tool in hand.
+1. Look at the belt, tap **E**, and choose **Pick up**. Open inventory with **T**. Bag View and the rotatable chassis open together. Click **Wear service belt**, or drag the belt from the hand slot onto the rail.
+2. Drag the body of a pouch or holster across the belt to move it. A two-cell attachment occupies a continuous span. Valid targets highlight in green. An overlap or an incompatible destination highlights in red and leaves the contents and position intact.
+3. Drag a loose attachment from the bag to the rail. Drag a mounted attachment onto the bag to remove it. Right-click an attachment for floor placement, orientation, or number-key assignment. Right-click the **Tool Belt** heading to take off the whole belt.
+4. Drag items from the physical bag or the expandable **Item grid** into compatible attachments. Drag the tool icon out of an attachment to move that tool without moving its pouch. Right-click a tool for actions such as drawing it into the hand.
+5. Right-click an attachment to assign a number. The number follows that attachment when moved. A fitting tool can go into the two-cell **Deep utility pouch** as well as its dedicated holster.
 
 | Key | Bench default |
 | --- | --- |
@@ -43,21 +49,23 @@ Use the main menu's direct Hall entry and face the bench on the west side. A ser
 | 4 | Long pouch with hammer |
 | 5–9 | Available to configure |
 
-Number keys use the physical number row. To switch, the current tool must fit its return location or the accessible satchel. The satchel can still equip a tool explicitly through its context menu. The crane pendant remains accessible through normal world and satchel interactions. Connected crane, orbit and precision interactions retain their input priority. An assigned Uni-Bolt can still be retrieved while holding a workpiece in a supported grab.
+Number keys use the physical number row. Press an occupied binding to draw or switch tools. Press an empty binding while holding a tool to put it into that exact attachment. If it will not fit, **DENIED** reports the reason and the tool stays in hand. To switch to another tool, the current tool must fit its return location or the accessible satchel. The satchel can still equip a tool explicitly through its context menu. The crane pendant remains accessible through normal world and satchel interactions. Connected crane, orbit and precision interactions retain their input priority. An assigned Uni-Bolt can still be retrieved while holding a workpiece in a supported grab.
 
 ### Checkpoint
 
-Choose **Save Hall equipment checkpoint** in the Tool Belt panel. This replaces the previous checkpoint at `user://equipment_checkpoint.json`. Continue restores the worn belt or its physical location, the mounting cells and orientations, the contents of each attachment, bindings, carried equipment and the current held item for the supported catalog. That catalog covers bench items and the Chamber's original wrench and Uni-Bolt. The Uni-Bolt keeps its ammunition grades and counts, with fresh round serials for the new Facility session. Move other temporarily carried objects out of your storage before saving.
+Choose **Save equipment** beside the satchel heading. This replaces the previous checkpoint at `user://equipment_checkpoint.json`. Continue restores the worn belt or its physical location, the mounting cells and orientations, the contents of each attachment, bindings, carried equipment and the current held item for the supported catalog. That catalog covers bench items and the Chamber's original wrench and Uni-Bolt. Each Uni-Bolt keeps its own ammunition grades and counts, with fresh round serials for the new Facility session. Move other temporarily carried objects out of your storage before saving.
 
-The checkpoint does not include the world, player position, installed fasteners, loose stock, gantry state, or generated items. Continue starts beside the equipment bench with the approved Hall layout. A missing or invalid checkpoint leaves the station's default equipment available.
+Continue starts a fresh Facility session beside the equipment bench with the approved Hall layout. RD-016 checkpoints remain readable. The new deep pouch appears in its usual bench location when loading one of those checkpoints. A missing or invalid checkpoint leaves the station's default equipment available.
 
 ## Acceptance checks
 
 - From a cold checkout, install and open the game through the desktop menu. Confirm the Otis icon and application title, launch the Hall, and then try the direct terminal command.
 - Wear the belt, press **2**, **3**, **4**, and **1** repeatedly. Assign the Uni-Bolt to **7**, clear **2**, and verify the HUD and tool changes.
-- Reinstall a loaded holster in a different free cell. Try overlapping a second attachment or reversing a keyed holster. Verify the correct rejection and unchanged contents.
+- Drag the gauge from the physical bag into the utility pouch, then drag its icon back. Drag a loaded holster to the bag, move a pouch on the rail, and drag the holster into a free mount.
 - Put the dense block into the satchel. Try to detach a loaded pouch into it, then detach it to a clear floor position. Retrieve and reinstall the same pouch.
 - Hold a tool, detach its empty return holster and leave the satchel nearly full. Selecting a different tool should leave the held tool and target holster unchanged.
+- Draw the Hall Uni-Bolt with **2**. Press **2** again to holster it. Try the empty wrench holster or shallow utility pouch with the Uni-Bolt in hand for a **DENIED** result, then try the assigned deep pouch.
+- Equip the gauge from the satchel while the Hall Uni-Bolt is in hand. The Hall unit returns to its holster. If you also stored the Chamber Uni-Bolt, it remains a separately named item. Rotate the chassis with **Q/E** to inspect the equipped and stored models.
 - Save with a reversed pouch, an active tool, and a rearranged binding. Relaunch and use **Continue**. Inspect the restored mount positions, tool origin, contents, and assignment.
 - Retrieve and stow the crane pendant through the inventory and verify it disconnects on stow. Use the Uni-Bolt on a supported workpiece grab, then put the tool away with **1**.
 
@@ -65,6 +73,6 @@ The checkpoint does not include the world, player position, installed fasteners,
 
 This branch starts from `main` at `2fe0089cff78fca52284205271a4b25a08299970` (RD-015C). [RD-015D / PR #20](https://github.com/TAM-Hiding/requisition-denied/pull/20) is the separate occupied-platform and character-contact dependency. Its reviewed implementation was `1ac79ff90d10aec20bc3fb01a98389b056dea8bc`. Its report found that a commanded 1.6 m lift raised the occupied 360 kg platform 0.171 m on the older baseline and 1.578 m with RD-015D. Camera-only pumping was not reproduced in its isolated fixture. It found no reason to retune heavy-beam inertia or crane dynamics. Use the #20 branch for occupied-platform acceptance until that dependency lands on `main`.
 
-RD-016 leaves the crane and rigid-body calculations on `main` intact. The worn belt and its contents contribute to the actor's carried mass through the existing load interface. The worn belt is represented in the inventory and HUD. Belt and attached-pouch geometry is visible when held or placed in the world.
+RD-016 leaves the crane and rigid-body calculations on `main` intact. The worn belt and its contents contribute to the actor's carried mass through the existing load interface. The simplified worn belt follows the chassis rig in exterior view and inventory inspection. It shows the mounting order and a representative tool for loaded attachments. The belt and attached pouches also have physical models for carrying and placement.
 
 The wrench and hammer are physical equipment. Seized and broken fasteners, the balance interaction, general hammer strikes, bent-panel correction, and the auxiliary generator example are deferred. These can build on the active-tool identity and the existing fastening and mechanical-mount interfaces.

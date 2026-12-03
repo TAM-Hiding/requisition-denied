@@ -115,10 +115,14 @@ static func validate(bench: WorkshopEquipmentBench, data: Dictionary) -> Diction
 
 	var occupied := {}
 	var order := {}
-	if data.equipment.size() != registry.size() or equipment.held_item() != null \
+	var legacy_catalog: bool = data.equipment.size() == registry.size() - 1 and not data.equipment.has(String(WorkshopEquipmentBench.DEEP))
+	if (data.equipment.size() != registry.size() and not legacy_catalog) or equipment.held_item() != null \
 			or equipment.workshop.available() or belt.mounts.size() > 0 or not equipment.container.items().is_empty():
 		return {"issue": "Checkpoint requires a fresh equipment station with the same item catalog."}
 	for id: StringName in registry:
+		# RD-016 checkpoints predate the deep pouch. Keep it on the authored bench.
+		if legacy_catalog and id == WorkshopEquipmentBench.DEEP:
+			continue
 		var item := registry[id]
 		var entry: Variant = data.equipment.get(String(id))
 		if not entry is Dictionary or not entry.get("where") is String or item.state != InteractableObject.State.WORLD:

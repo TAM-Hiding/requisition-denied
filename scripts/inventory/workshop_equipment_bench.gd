@@ -1,6 +1,7 @@
 class_name WorkshopEquipmentBench
 extends Node3D
 
+const DEEP := &"RD016-DEEP"
 const UNI := &"RD016-UNI"
 const BELT := &"RD016-BELT"
 const WRENCH := &"RD016-WRENCH"
@@ -32,8 +33,9 @@ func build(facility: Node3D) -> void:
 	var wrench := attachment(WRENCH_HOLSTER, "Wrench holster", 1, Vector3(0.365, 0.13, 0.09), 1.6, &"wrench", Vector3.ZERO)
 	var small := attachment(SMALL, "Utility pouch", 1, Vector3(0.19, 0.10, 0.10), 1.0, &"", Vector3.ZERO)
 	var large := attachment(LARGE, "Long utility pouch", 2, Vector3(0.30, 0.12, 0.11), 2.0, &"", Vector3.ZERO)
-	attachment(&"RD016-SPARE1", "Spare utility pouch", 1, small.storage_size, small.storage_mass, &"", Vector3(0.48, 1.03, 0.12))
-	attachment(&"RD016-SPARE2", "Spare long pouch", 2, large.storage_size, large.storage_mass, &"", Vector3(0.81, 1.04, 0.12))
+	attachment(&"RD016-SPARE1", "Spare utility pouch", 1, small.storage_size, small.storage_mass, &"", Vector3(0.48, 1.03, -0.32))
+	attachment(&"RD016-SPARE2", "Spare long pouch", 2, large.storage_size, large.storage_mass, &"", Vector3(0.94, 1.04, 0.12))
+	attachment(DEEP, "Deep utility pouch", 2, Vector3(0.40, 0.26, 0.17), 3.6, &"", Vector3(0.51, 1.07, 0.23))
 	attachment(&"RD016-SPAREW", "Spare wrench holster", 1, wrench.storage_size, wrench.storage_mass, &"wrench", Vector3(-0.65, 1.04, 0.13))
 	for item in registry.values():
 		var module := item as WorkshopWearable
@@ -45,6 +47,7 @@ func build(facility: Node3D) -> void:
 				Vector3(0, envelope.y * 0.18, envelope.z / 2.0), amber)
 
 	var tool: FasteningTool = facility.make_uni_bolt(UNI, "BenchUniBolt", self, Vector3(-0.4, 1.12, 0.0))
+	tool.definition.display_name = "Uni-Bolt™ / Hall bench"
 	register_item(tool)
 	var spanner := new_item(WRENCH, "Service wrench", 1.0, Vector3(0.086, 0.05, 0.30), Vector3(0.4, 1.0, -0.1))
 	spanner.definition.properties["workshop_kind"] = &"wrench"
@@ -54,7 +57,29 @@ func build(facility: Node3D) -> void:
 	facility.box(spanner, "Bridge", Vector3(0.086, 0.032, 0.038), Vector3(0, 0, -0.083), steel)
 	var hammer := new_item(HAMMER, "Ball-peen hammer", 0.9, Vector3(0.105, 0.052, 0.26), Vector3(0.85, 1.0, -0.18))
 	facility.box(hammer, "Handle", Vector3(0.034, 0.032, 0.22), Vector3(0, 0, 0.018), amber)
-	facility.box(hammer, "Head", Vector3(0.105, 0.048, 0.050), Vector3(0, 0, -0.097), steel)
+	hammer.definition.properties["workshop_kind"] = &"hammer"
+	facility.box(hammer, "Head", Vector3(0.072, 0.036, 0.036), Vector3(0, 0, -0.097), steel)
+	var face := CylinderMesh.new()
+	face.top_radius = 0.022
+	face.bottom_radius = 0.022
+	face.height = 0.019
+	face.radial_segments = 10
+	var striking_face := MeshInstance3D.new()
+	striking_face.mesh = face
+	striking_face.material_override = steel
+	striking_face.position = Vector3(0.042, 0, -0.097)
+	striking_face.rotation.z = PI / 2.0
+	hammer.add_child(striking_face)
+	var ball := SphereMesh.new()
+	ball.radius = 0.022
+	ball.height = 0.044
+	ball.radial_segments = 10
+	ball.rings = 5
+	var peen := MeshInstance3D.new()
+	peen.mesh = ball
+	peen.material_override = steel
+	peen.position = Vector3(-0.029, 0, -0.097)
+	hammer.add_child(peen)
 	var gauge := new_item(&"RD016-GAUGE", "Inspection gauge", 0.35, Vector3(0.105, 0.035, 0.065), Vector3(1.06, 1.0, -0.12))
 	facility.box(gauge, "Case", Vector3(0.105, 0.035, 0.065), Vector3.ZERO, steel)
 	var ballast := new_item(&"RD016-PLUG", "Satchel test block", 24.4, Vector3(0.23, 0.13, 0.21), Vector3(-1.01, 1.03, 0.05))

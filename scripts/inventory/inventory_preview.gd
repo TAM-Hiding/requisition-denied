@@ -70,15 +70,14 @@ func refresh(actor: OtisController) -> void:
 		var socket := core.get_node(hand_path) as Node3D
 		var projection := Node3D.new()
 		socket.add_child(projection)
-		projection.basis = socket.global_basis.inverse() * pivot.global_basis * Basis(Vector3.RIGHT, gaze)
-		var handle := Vector3(0, -0.035, 0.10) if item is FasteningTool else Vector3.ZERO
-		for source in item.find_children("*", "MeshInstance3D", true, false):
-			var mesh := MeshInstance3D.new()
-			mesh.mesh = source.mesh
-			mesh.material_override = source.material_override
-			mesh.transform = item.global_transform.affine_inverse() * source.global_transform
-			mesh.position -= handle
-			projection.add_child(mesh)
+		projection.name = "HeldEquipment"
+		projection.basis = socket.global_basis.inverse() * pivot.global_basis * Basis(Vector3.RIGHT, gaze) * WorkshopEquipmentVisual.grip_basis(item)
+		WorkshopEquipmentVisual.copy_model(item, projection, WorkshopEquipmentVisual.grip_center(item))
+	var worn := Node3D.new()
+	worn.name = "WornWorkshopBelt"
+	core.add_child(worn)
+	worn.transform = rig.belt_visual.transform
+	WorkshopEquipmentVisual.build_belt(worn, actor.equipment.workshop.belt)
 
 static func copy_visual(source: Node3D, parent: Node3D) -> Node3D:
 	var node: Node3D
@@ -102,6 +101,6 @@ static func copy_visual(source: Node3D, parent: Node3D) -> Node3D:
 	node.transform = source.transform
 	parent.add_child(node)
 	for child in source.get_children():
-		if child is Node3D and not child is Camera3D and not child is CollisionObject3D:
+		if child is Node3D and not child is Camera3D and not child is CollisionObject3D and child.name != &"WornWorkshopBelt" and not child.has_meta(&"transient_held_display"):
 			copy_visual(child, node)
 	return node

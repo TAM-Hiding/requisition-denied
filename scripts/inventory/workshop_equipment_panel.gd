@@ -2,194 +2,271 @@ class_name WorkshopEquipmentPanel
 extends VBoxContainer
 
 var screen: InventoryScreen
-var source := OptionButton.new()
-var mounted := OptionButton.new()
-var cell := SpinBox.new()
-var orientation := OptionButton.new()
-var hotkey := OptionButton.new()
-var active_mounts: Array[WorkshopWearable] = []
-var choices: Array[InteractableObject] = []
-var contents := OptionButton.new()
-var cells := HBoxContainer.new()
-var description := Label.new()
-var readiness := Label.new()
-var actions := VBoxContainer.new()
-var belt_actions := HBoxContainer.new()
-var wear_button: Button
-const MOUNT_COLORS := [Color("#344747"), Color("#4e4432"), Color("#394737"), Color("#364454")]
+var caption: Label
+var rail: Panel
+var status: Label
+var cards: Array[Button] = []
+var markers: Array[Panel] = []
+var highlight: Panel
+var menu: PopupMenu
+var pressed_actions: Dictionary[int, Callable] = {}
 
 func _ready() -> void:
-	var title := InventoryScreen.label("TOOL BELT", 17)
-	add_child(title)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(description)
-	add_child(cells)
-	add_child(source)
-	source.item_selected.connect(func(_index: int) -> void: update_details())
-	add_child(readiness)
-	readiness.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	wear_button = button(self, "Wear selected belt", func() -> String:
-		return workshop().wear(selected() as WorkshopWearable))
-	add_child(belt_actions)
-	button(belt_actions, "Belt → satchel", func() -> String: return workshop().take_off(false))
-	button(belt_actions, "Belt → floor", func() -> String: return workshop().take_off(true))
-	add_child(actions)
-	var position_row := HBoxContainer.new()
-	actions.add_child(position_row)
-	position_row.add_child(InventoryScreen.label("Mount cell", 14))
-	cell.min_value = 1
-	cell.max_value = 6
-	position_row.add_child(cell)
-	orientation.add_item("0°", 0)
-	orientation.add_item("180°", 180)
-	position_row.add_child(orientation)
-	button(position_row, "Install", func() -> String:
-		return workshop().install(selected() as WorkshopWearable, int(cell.value) - 1, orientation.get_selected_id()))
-	actions.add_child(mounted)
-	mounted.item_selected.connect(func(_index: int) -> void: update_details())
-	var transfer_row := HBoxContainer.new()
-	actions.add_child(transfer_row)
-	button(transfer_row, "Detach → satchel", func() -> String: return workshop().detach(selected_mount(), false))
-	button(transfer_row, "Detach → floor", func() -> String: return workshop().detach(selected_mount(), true))
-	button(actions, "Store selected item in attachment", func() -> String:
-		return workshop().store_in(selected(), selected_mount()))
-	actions.add_child(contents)
-	button(actions, "Equip selected attachment item", func() -> String:
-		var module := selected_mount()
-		var item: InteractableObject = null
-		if module != null and contents.selected >= 0 and contents.selected < module.storage.items().size():
-			item = module.storage.items()[contents.selected]
-		return workshop().retrieve_to_hand(module, item))
-	var binding_row := HBoxContainer.new()
-	actions.add_child(binding_row)
-	for digit in range(2, 10):
-		hotkey.add_item(str(digit), digit)
-	hotkey.custom_minimum_size.x = 180
-	binding_row.add_child(hotkey)
-	hotkey.item_selected.connect(func(_index: int) -> void: update_binding_label())
-	button(binding_row, "Assign", func() -> String:
-		if selected_mount() == null:
-			return "Select a mounted attachment first."
-		return workshop().assign(hotkey.get_selected_id(), selected_mount()))
-	button(binding_row, "Clear", func() -> String: return workshop().assign(hotkey.get_selected_id(), null))
-	var checkpoint := Button.new()
-	checkpoint.text = "Save Hall equipment checkpoint"
-	checkpoint.pressed.connect(func() -> void:
-		var bench := screen.actor.get_parent().get("equipment_bench") as WorkshopEquipmentBench
-		var issue := "Engineering Test Hall station unavailable." if bench == null else EquipmentCheckpoint.save(bench)
-		screen.feedback.text = "Equipment checkpoint saved. Use Continue after launch." if issue.is_empty() else issue)
-	add_child(checkpoint)
-
-func button(parent: Control, title: String, operation: Callable) -> Button:
-	var control := Button.new()
-	control.text = title
-	control.pressed.connect(func() -> void:
-		var issue: String = operation.call()
-		screen.refresh()
-		screen.feedback.text = "Equipment updated." if issue.is_empty() else issue)
-	parent.add_child(control)
-	return control
+	add_theme_constant_override("separation", 5)
+	caption = InventoryScreen.label("TOOL BELT", 17)
+	caption.mouse_filter = Control.MOUSE_FILTER_PASS
+	caption.tooltip_text = "Right-click for belt actions."
+	caption.gui_input.connect(rail_input)
+	add_child(caption)
+	rail = Panel.new()
+	rail.custom_minimum_size = Vector2(340, 107)
+	rail.add_theme_stylebox_override("panel", InventoryScreen.style(Color("#162428")))
+	add_child(rail)
+	rail.resized.connect(layout_rail)
+	rail.gui_input.connect(rail_input)
+	rail.set_drag_forwarding(Callable(), can_rail_drop, drop_on_rail)
+	highlight = Panel.new()
+	highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	highlight.hide()
+	rail.add_child(highlight)
+	status = InventoryScreen.label("", 13)
+	status.clip_text = true
+	add_child(status)
+	menu = PopupMenu.new()
+	menu.id_pressed.connect(func(id: int) -> void:
+		if pressed_actions.has(id):
+			finish(pressed_actions[id].call()))
+	add_child(menu)
 
 func workshop() -> WorkshopEquipment:
 	return screen.actor.equipment.workshop
 
-func selected() -> InteractableObject:
-	return choices[source.selected] if source.selected >= 0 and source.selected < choices.size() else null
-
-func selected_mount() -> WorkshopWearable:
-	return active_mounts[mounted.selected] if mounted.selected >= 0 and mounted.selected < active_mounts.size() else null
-
 func refresh() -> void:
-	var previous_source := selected()
-	var previous_mount := selected_mount()
-	choices = screen.actor.equipment.container.items()
-	var hand := screen.actor.equipment.held_item()
-	if hand != null:
-		choices.push_front(hand)
-	source.clear()
-	for item in choices:
-		var where := "Hands" if item == hand else "Satchel"
-		source.add_item("%s · %s" % [where, item.definition.display_name])
-	if choices.is_empty():
-		source.add_item("Hands and satchel empty")
-	elif choices.has(previous_source):
-		source.select(choices.find(previous_source))
-	mounted.clear()
-	active_mounts.clear()
-	for child in cells.get_children():
-		cells.remove_child(child)
-		child.queue_free()
+	for card in cards:
+		rail.remove_child(card)
+		card.queue_free()
+	cards.clear()
+	for marker in markers:
+		rail.remove_child(marker)
+		marker.queue_free()
+	markers.clear()
+	highlight.hide()
 	var belt := workshop().belt
-	var equipped := is_instance_valid(belt)
-	wear_button.visible = not equipped
-	belt_actions.visible = equipped
-	actions.visible = equipped
-	description.text = "Pick up a belt or store it in the satchel, then select it here." if not equipped else "%s  ·  %.2f kg loaded" % [belt.definition.display_name, belt.mass]
-	if equipped:
-		cell.max_value = belt.mounting_cells
-		for index in belt.mounting_cells:
-			var module := occupant(index)
-			var marker := Button.new()
-			marker.text = str(index + 1)
-			var start := belt.mounts[module].x if module != null else -1
-			var color: Color = MOUNT_COLORS[start % MOUNT_COLORS.size()] if module != null else Color("#152126")
-			var fill := InventoryScreen.style(color)
-			fill.set_content_margin_all(8)
-			marker.add_theme_stylebox_override("normal", fill)
-			marker.tooltip_text = module.definition.display_name if module != null else "Free mounting cell"
-			marker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			marker.pressed.connect(select_cell.bind(index, module))
-			cells.add_child(marker)
-			if module != null and not active_mounts.has(module):
-				active_mounts.append(module)
-				mounted.add_item("%d · %s" % [index + 1, module.definition.display_name])
-		if active_mounts.is_empty():
-			mounted.add_item("No attachments mounted")
-		elif active_mounts.has(previous_mount):
-			mounted.select(active_mounts.find(previous_mount))
-	update_details()
+	if not is_instance_valid(belt):
+		caption.text = "TOOL BELT"
+		var held := screen.actor.equipment.held_item() as WorkshopWearable
+		status.text = "Drag a belt here to wear it."
+		if is_instance_valid(held) and held.mounting_cells > 0:
+			var wear := Button.new()
+			wear.text = "Wear service belt"
+			wear.set_meta(&"rail_position", Vector2i(0, 1))
+			wear.set_drag_forwarding(Callable(), can_rail_drop, drop_on_rail)
+			wear.pressed.connect(func() -> void: finish(workshop().wear(held)))
+			rail.add_child(wear)
+			cards.append(wear)
+		layout_rail()
+		return
+	caption.text = "TOOL BELT   /   %.2f kg" % belt.mass
+	status.text = "Drag attachments to move them. Right-click for actions."
+	for cell in belt.mounting_cells:
+		var marker := Panel.new()
+		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var style := InventoryScreen.style(Color("#1d3033"))
+		style.border_color = Color("#344b4f")
+		marker.add_theme_stylebox_override("panel", style)
+		marker.set_meta(&"rail_position", Vector2i(cell, 1))
+		rail.add_child(marker)
+		markers.append(marker)
+	for attachment: WorkshopWearable in belt.mounts:
+		var card := Button.new()
+		card.set_meta(&"rail_position", Vector2i(belt.mounts[attachment].x, attachment.footprint))
+		var fill := Color("#4a4436") if not attachment.accepted_tools.is_empty() else Color("#34483d")
+		card.add_theme_stylebox_override("normal", InventoryScreen.style(fill))
+		card.add_theme_stylebox_override("hover", InventoryScreen.style(fill.lightened(0.14)))
+		card.add_theme_stylebox_override("pressed", InventoryScreen.style(fill.lightened(0.23)))
+		card.tooltip_text = attachment.definition.display_name
+		card.gui_input.connect(module_input.bind(attachment))
+		card.set_drag_forwarding(module_drag.bind(attachment, card), can_card_drop.bind(card), drop_on_card.bind(card))
+		rail.add_child(card)
+		cards.append(card)
+		var contents := attachment.storage.items()
+		var tools := FlowContainer.new()
+		tools.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tools.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		tools.offset_top = 23
+		card.add_child(tools)
+		for item in contents:
+			var tool := Button.new()
+			tool.custom_minimum_size = Vector2(33, 34)
+			tool.tooltip_text = item.definition.display_name
+			tools.add_child(tool)
+			var glyph := EquipmentGlyph.new()
+			glyph.item = item
+			tool.add_child(glyph)
+			glyph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			tool.gui_input.connect(tool_input.bind(attachment, item))
+			tool.set_drag_forwarding(tool_drag.bind(item), can_card_drop.bind(tool), drop_on_card.bind(tool))
+		var kind := "HOLSTER" if not attachment.accepted_tools.is_empty() else "POUCH"
+		var keys := PackedStringArray()
+		for digit in range(2, 10):
+			if workshop().bindings.get(digit) == attachment.definition.object_id:
+				keys.append(str(digit))
+		var title := InventoryScreen.label(kind if keys.is_empty() else "%s  [%s]" % [kind, "/".join(keys)], 11)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		title.offset_top = 5
+		card.add_child(title)
+		if contents.is_empty():
+			var empty := InventoryScreen.label("EMPTY", 11)
+			empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			empty.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+			empty.offset_top = 35
+			card.add_child(empty)
+	rail.move_child(highlight, -1)
+	layout_rail()
 
-func occupant(index: int) -> WorkshopWearable:
+func layout_rail() -> void:
 	var belt := workshop().belt
-	for module: WorkshopWearable in belt.mounts:
-		var start := belt.mounts[module].x
-		if index >= start and index < start + module.footprint:
-			return module
+	var count := belt.mounting_cells if is_instance_valid(belt) else 1
+	var width := (rail.size.x - 8.0) / count
+	for node in markers:
+		var offset: Vector2i = node.get_meta(&"rail_position")
+		node.position = Vector2(4.0 + offset.x * width, 5)
+		node.size = Vector2(width - 3.0, rail.size.y - 10)
+	for node in cards:
+		var offset: Vector2i = node.get_meta(&"rail_position")
+		node.position = Vector2(4.0 + offset.x * width, 5)
+		node.size = Vector2(width * offset.y - 3.0, rail.size.y - 10)
+
+func tool_drag(_at: Vector2, item: InteractableObject) -> Variant:
+	return screen.start_item_drag(item, self)
+
+func module_drag(at: Vector2, item: WorkshopWearable, card: Button) -> Variant:
+	var offset := clampi(floori(at.x / maxf(card.size.x, 1) * item.footprint), 0, item.footprint - 1)
+	return screen.start_item_drag(item, self, offset)
+
+func can_card_drop(at: Vector2, data: Variant, card: Control) -> bool:
+	return can_rail_drop(card.global_position + at - rail.global_position, data)
+
+func drop_on_card(at: Vector2, data: Variant, card: Control) -> void:
+	drop_on_rail(card.global_position + at - rail.global_position, data)
+
+func rail_cell(at: Vector2) -> int:
+	return clampi(floori((at.x - 4) / maxf(rail.size.x - 8, 1) * workshop().belt.mounting_cells), 0, workshop().belt.mounting_cells - 1)
+
+func occupant(cell: int) -> WorkshopWearable:
+	var belt := workshop().belt
+	for attachment: WorkshopWearable in belt.mounts:
+		var start := belt.mounts[attachment].x
+		if cell >= start and cell < start + attachment.footprint:
+			return attachment
 	return null
 
-func select_cell(index: int, module: WorkshopWearable) -> void:
-	cell.value = index + 1
-	if module != null:
-		mounted.select(active_mounts.find(module))
-		update_details()
+func destination(at: Vector2, data: Variant) -> Dictionary:
+	var item := screen.drag_item(data)
+	if item == null:
+		return {}
+	if not workshop().available():
+		if item is WorkshopWearable and item.mounting_cells > 0:
+			return {"issue": "", "cell": 0, "footprint": 1, "action": workshop().wear.bind(item)}
+		return {"issue": "Wear a service belt first.", "cell": 0, "footprint": 1}
+	var belt := workshop().belt
+	var cell := rail_cell(at)
+	if item is WorkshopWearable and item.footprint > 0:
+		var module := item as WorkshopWearable
+		var direction := belt.mounts[module].y if belt.mounts.has(module) else 0
+		var start := cell - int(data.get("offset", 0))
+		return {"issue": workshop().mount_issue(item, start, direction), "cell": start,
+			"footprint": item.footprint, "action": workshop().install.bind(item, start, direction)}
+	var attachment := occupant(cell)
+	if attachment == null:
+		return {"issue": "No pouch or holster at this position.", "cell": cell, "footprint": 1}
+	return {"issue": workshop().storage_issue(item, attachment.storage),
+		"cell": belt.mounts[attachment].x, "footprint": attachment.footprint,
+		"action": workshop().store_in.bind(item, attachment)}
 
-func update_details() -> void:
-	var item := selected() as WorkshopWearable
-	readiness.text = "" if item == null or item.footprint == 0 else "%d cells · %s · %.2f kg loaded" % [
-		item.footprint, "0° / 180°" if item.reversible else "0° only", item.mass]
-	readiness.visible = not readiness.text.is_empty()
-	contents.clear()
-	var module := selected_mount()
-	if module != null:
-		var slot := workshop().belt.mounts[module]
-		description.text = "%s · %.2f kg   |   %s · %d cells · %d°" % [
-			workshop().belt.definition.display_name, workshop().belt.mass, module.definition.display_name,
-			module.footprint, slot.y]
-		for content in module.storage.items():
-			contents.add_item(content.definition.display_name)
-	if contents.item_count == 0:
-		contents.add_item("Attachment empty")
-	update_binding_label()
+func can_rail_drop(at: Vector2, data: Variant) -> bool:
+	var target := destination(at, data)
+	if target.is_empty():
+		return false
+	var count := workshop().belt.mounting_cells if workshop().available() else 1
+	var cell_width := (rail.size.x - 8.0) / count
+	var valid: bool = target.issue.is_empty()
+	var first := clampi(target.cell, 0, count - 1)
+	var last := clampi(target.cell + target.footprint, first + 1, count)
+	highlight.position = Vector2(4 + first * cell_width, 5)
+	highlight.size = Vector2((last - first) * cell_width - 3, rail.size.y - 10)
+	var frame := InventoryScreen.style(Color("#50765f54") if valid else Color("#9b493c60"))
+	frame.border_color = Color("#8ad6af") if valid else Color("#f08e7c")
+	frame.set_border_width_all(2)
+	highlight.add_theme_stylebox_override("panel", frame)
+	highlight.show()
+	status.text = "Release to place." if valid else "DENIED · " + target.issue
+	return valid
 
-func update_binding_label() -> void:
-	var key := hotkey.get_selected_id()
-	var id: StringName = workshop().bindings.get(key, &"")
-	var attachment := workshop().find_attachment(id)
-	var title := "Unassigned" if id.is_empty() else "Unavailable"
-	if attachment != null:
-		title = attachment.definition.display_name
-	for index in hotkey.item_count:
-		hotkey.set_item_text(index, str(hotkey.get_item_id(index)))
-	if hotkey.selected >= 0:
-		hotkey.set_item_text(hotkey.selected, "%d · %s" % [key, title])
-	hotkey.tooltip_text = "Hotkey %d: %s" % [key, title]
+func drop_on_rail(at: Vector2, data: Variant) -> void:
+	var target := destination(at, data)
+	if not target.is_empty() and target.issue.is_empty():
+		var issue: String = target.action.call()
+		screen.transfer_finished.call_deferred(issue)
+
+func _process(_delta: float) -> void:
+	if highlight.visible and (not get_viewport().gui_is_dragging() or not rail.get_global_rect().has_point(get_global_mouse_position())):
+		highlight.hide()
+		if workshop().available():
+			status.text = "Drag attachments to move them. Right-click for actions."
+
+func module_input(event: InputEvent, attachment: WorkshopWearable) -> void:
+	if not event is InputEventMouseButton or not event.pressed:
+		return
+	screen.select_item(attachment)
+	status.text = "%s · %d cell(s) · %.2f kg" % [attachment.definition.display_name, attachment.footprint, attachment.mass]
+	if event.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	menu.clear()
+	pressed_actions.clear()
+	add_action("Move to satchel", workshop().detach.bind(attachment, false))
+	add_action("Place on floor", workshop().detach.bind(attachment, true))
+	if attachment.reversible:
+		var place := workshop().belt.mounts[attachment]
+		add_action("Reverse orientation", workshop().install.bind(attachment, place.x, 180 - place.y))
+	menu.add_separator()
+	for digit in range(2, 10):
+		var assigned: bool = workshop().bindings.get(digit) == attachment.definition.object_id
+		add_action(("Clear " if assigned else "Assign ") + str(digit), workshop().assign.bind(digit, null if assigned else attachment))
+	open_menu()
+
+func tool_input(event: InputEvent, attachment: WorkshopWearable, item: InteractableObject) -> void:
+	if not event is InputEventMouseButton or not event.pressed:
+		return
+	screen.select_item(item)
+	if event.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	menu.clear()
+	pressed_actions.clear()
+	add_action("Draw tool", workshop().retrieve_to_hand.bind(attachment, item))
+	add_action("Move to satchel", workshop().to_satchel.bind(item))
+	open_menu()
+
+func add_action(title: String, action: Callable) -> void:
+	var id := pressed_actions.size()
+	pressed_actions[id] = action
+	menu.add_item(title, id)
+
+func open_menu() -> void:
+	menu.position = Vector2i(get_viewport().get_mouse_position())
+	menu.popup()
+
+func finish(issue: String) -> void:
+	screen.transfer_finished(issue)
+
+func rail_input(event: InputEvent) -> void:
+	if not workshop().available() or not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_RIGHT:
+		return
+	menu.clear()
+	pressed_actions.clear()
+	add_action("Take off belt into satchel", workshop().take_off.bind(false))
+	add_action("Place belt on floor", workshop().take_off.bind(true))
+	open_menu()

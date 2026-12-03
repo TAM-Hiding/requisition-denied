@@ -83,7 +83,8 @@ func pose_origin_camera() -> Vector3:
 	if item is FasteningTool:
 		var aim := Vector3(0, -FasteningTool.REAR_SIGHT_TIP.y, -0.48)
 		return Vector3(0.27, -0.25, -0.56).lerp(aim, aim_blend)
-	return normal
+	var grip := WorkshopEquipmentVisual.grip_center(item)
+	return normal - actor.camera.global_basis.inverse() * (presentation_basis() * grip)
 
 func sight_replaces_crosshair() -> bool:
 	if uses_prone_grip() or not aim_requested or aim_blend < 0.999 or not is_instance_valid(item) or not item.visible:
@@ -92,7 +93,7 @@ func sight_replaces_crosshair() -> bool:
 	return absf(tip.x) < 0.001 and absf(tip.y) < 0.001 and -tip.z > actor.camera.near + 0.01
 
 func presentation_basis() -> Basis:
-	return actor.camera.global_basis if item is FasteningTool else anchor.global_basis
+	return actor.camera.global_basis if item is FasteningTool else anchor.global_basis * WorkshopEquipmentVisual.grip_basis(item)
 
 func retraction_origin_camera(normal: Vector3, amount: float, depth: float = 1.0) -> Vector3:
 	var direction := -1.0 if normal.x >= 0 else 1.0

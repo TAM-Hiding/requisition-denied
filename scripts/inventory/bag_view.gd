@@ -125,6 +125,13 @@ func end_drag() -> void:
 	if is_instance_valid(interior):
 		interior.end_drag()
 
+func take_pointer_transfer() -> InteractableObject:
+	if not _dragging or not is_instance_valid(interior):
+		return null
+	var item := interior.drag_item
+	end_drag()
+	return item
+
 func finish_pointer_drag() -> void:
 	var was_dragging := _dragging
 	_dragging = false

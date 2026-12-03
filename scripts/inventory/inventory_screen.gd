@@ -10,8 +10,9 @@ var bag_panel: VBoxContainer
 var view_toggle: Button
 var _preview_column: VBoxContainer
 var belt_panel: WorkshopEquipmentPanel
-var belt_scroll: ScrollContainer
-var belt_toggle: Button
+var satchel_surface: PanelContainer
+var grid_expanded := false
+var satchel_drop_tint: StyleBoxFlat
 var _dump_sequence := false
 var grid: GridContainer
 var grid_scroll: ScrollContainer
@@ -46,33 +47,33 @@ func _ready() -> void:
 	margin.add_child(content)
 	var header := HBoxContainer.new()
 	content.add_child(header)
-	var title := label("PERSONNEL STORAGE  /  OTIS", 25)
+	var title := label("PERSONNEL STORAGE  /  OTIS", 22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var close := Button.new()
 	close.text = "CLOSE  [T / ESC]"
 	close.pressed.connect(hide_inventory)
 	header.add_child(close)
-	content.add_child(label("ICF-01 WAYFARER     •     PERSONAL STORAGE AUTHORIZATION", 13))
 	var columns := HBoxContainer.new()
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation", 20)
 	content.add_child(columns)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 240
+	left.custom_minimum_size.x = 210
 	left.add_theme_constant_override("separation", 16)
 	columns.add_child(left)
 	left.add_child(label("EQUIPMENT", 17))
 	slot_button = Button.new()
-	slot_button.custom_minimum_size = Vector2(230, 75)
+	slot_button.custom_minimum_size = Vector2(210, 64)
 	slot_button.gui_input.connect(func(event: InputEvent) -> void:
 		entry_input(event, actor.equipment.held_item()))
 	left.add_child(slot_button)
+	slot_button.set_drag_forwarding(held_drag, Callable(), Callable())
 	load_label = label("", 15)
 	left.add_child(load_label)
 	details = label("Select an item to inspect its storage record.", 14)
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	details.custom_minimum_size.x = 230
+	details.custom_minimum_size.x = 200
 	var detail_scroll := ScrollContainer.new()
 	detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	detail_scroll.add_child(details)
@@ -87,63 +88,74 @@ func _ready() -> void:
 	centre.add_child(preview)
 	var rotate_hint := label("Q / E   ROTATE CHASSIS", 14)
 	centre.add_child(rotate_hint)
-	belt_toggle = Button.new()
-	belt_toggle.text = "TOOL BELT"
-	centre.add_child(belt_toggle)
-	belt_scroll = ScrollContainer.new()
-	belt_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	centre.add_child(belt_scroll)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = 390
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 1.45
+	columns.add_child(right)
 	belt_panel = WorkshopEquipmentPanel.new()
 	belt_panel.screen = self
-	belt_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	belt_scroll.add_child(belt_panel)
-	belt_scroll.hide()
-	belt_toggle.pressed.connect(func() -> void:
-		belt_scroll.visible = not belt_scroll.visible
-		preview.visible = not belt_scroll.visible
-		rotate_hint.visible = preview.visible
-		belt_toggle.text = "CHASSIS VIEW" if belt_scroll.visible else "TOOL BELT"
-		belt_panel.refresh())
-
-	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 310
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	columns.add_child(right)
-	collapse = Button.new()
-	collapse.text = "CONTENTS   ▾"
-	collapse.pressed.connect(func() -> void:
-		grid_scroll.visible = not grid_scroll.visible
-		collapse.text = "CONTENTS   ▾" if grid_scroll.visible else "CONTENTS   ▸")
-	right.add_child(collapse)
+	right.add_child(belt_panel)
+	var headers := HBoxContainer.new()
+	right.add_child(headers)
+	var satchel_header := label("SATCHEL", 17)
+	satchel_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	headers.add_child(satchel_header)
+	var checkpoint := Button.new()
+	checkpoint.text = "Save equipment"
+	checkpoint.pressed.connect(save_checkpoint)
+	headers.add_child(checkpoint)
 	view_toggle = Button.new()
-	view_toggle.text = "BAG VIEW"
+	view_toggle.text = "Hide bag"
 	view_toggle.pressed.connect(toggle_view)
-	right.add_child(view_toggle)
+	headers.add_child(view_toggle)
+	satchel_surface = PanelContainer.new()
+	satchel_surface.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	satchel_surface.set_drag_forwarding(Callable(), can_drop_satchel, drop_satchel)
+	right.add_child(satchel_surface)
+	satchel_drop_tint = style(Color("#182629"))
+	satchel_drop_tint.set_content_margin_all(5)
+	satchel_surface.add_theme_stylebox_override("panel", satchel_drop_tint)
+	var satchel_contents := VBoxContainer.new()
+	satchel_surface.add_child(satchel_contents)
+	satchel_contents.set_drag_forwarding(Callable(), can_drop_satchel, drop_satchel)
 	bag_panel = VBoxContainer.new()
 	bag_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_child(bag_panel)
+	bag_panel.set_drag_forwarding(Callable(), can_drop_satchel, drop_satchel)
+	satchel_contents.add_child(bag_panel)
 	bag = BagView.new()
 	bag.container = actor.equipment.container
 	bag.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bag.custom_minimum_size.y = 116
 	bag.item_selected.connect(select_item)
 	bag.context_requested.connect(bag_context)
 	bag.dump_requested.connect(dump_bag)
 	bag.drag_drop_requested.connect(drop_from_opening)
+	bag.set_drag_forwarding(Callable(), can_drop_satchel, drop_satchel)
 	bag_panel.add_child(bag)
-	var hold_hint := label("SELECT AN ITEM • CLICK EMPTY SPACE TO RELEASE", 12)
-	bag.manipulation_changed.connect(func(text: String) -> void: hold_hint.text = text)
-	bag_panel.add_child(hold_hint)
-	bag_panel.add_child(label("LMB DRAG • WHEEL DOWN RAISES / UP LOWERS\nRMB CLICK ACTIONS / HOLD PLOW • MMB TURN BAG", 12))
-	bag_panel.hide()
+	var idle_hint := "Drag items to the belt  ·  MMB turn bag  ·  RMB actions"
+	var bag_hint := label(idle_hint, 12)
+	bag.manipulation_changed.connect(func(hint: String) -> void:
+		bag_hint.text = idle_hint if hint.begins_with("SELECT AN ITEM") else hint)
+	bag_hint.clip_text = true
+	bag_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bag_panel.add_child(bag_hint)
+	collapse = Button.new()
+	collapse.pressed.connect(func() -> void: set_grid_expanded(not grid_expanded))
+	satchel_contents.add_child(collapse)
 	grid_scroll = ScrollContainer.new()
+	grid_scroll.custom_minimum_size.y = 100
 	grid_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_child(grid_scroll)
+	grid_scroll.set_drag_forwarding(Callable(), can_drop_satchel, drop_satchel)
+	satchel_contents.add_child(grid_scroll)
 	grid = GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 5)
+	grid.add_theme_constant_override("v_separation", 5)
+	grid.set_drag_forwarding(Callable(), can_drop_satchel, drop_satchel)
 	grid_scroll.add_child(grid)
+	set_grid_expanded(false)
 	feedback = label("Right-click an entry for available actions.", 15)
 	content.add_child(feedback)
 	content.add_child(label("PERSONAL STORAGE IS A PRIVILEGE. CONTAINER RATINGS ARE ENFORCED.", 12))
@@ -191,6 +203,7 @@ func show_inventory(hud: Control) -> bool:
 	_hud.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	refresh()
+	open_bag()
 	return true
 
 func hide_inventory(force := false) -> void:
@@ -201,9 +214,9 @@ func hide_inventory(force := false) -> void:
 	bag.close()
 	bag_panel.hide()
 	_preview_column.show()
-	grid_scroll.show()
-	collapse.show()
-	view_toggle.text = "BAG VIEW"
+	set_grid_expanded(false)
+	view_toggle.text = "Hide bag"
+	belt_panel.menu.hide()
 	active = false
 	turn_left = false
 	turn_right = false
@@ -221,11 +234,26 @@ func route(event: InputEvent) -> void:
 	if _dump_sequence:
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventMouseMotion and bag.active and not get_viewport().gui_is_dragging() and not bag.get_global_rect().has_point(event.position):
+		var outgoing := bag.take_pointer_transfer()
+		if outgoing != null:
+			bag.force_drag({"item": outgoing, "offset": 0}, drag_preview(outgoing))
+	# Finish drops here before the embedded 3D viewport consumes the release.
+	if event is InputEventMouse and bag.active and bag.get_global_rect().has_point(event.position) and get_viewport().gui_is_dragging():
+		var data: Variant = get_viewport().gui_get_drag_data()
+		if drag_item(data) != null:
+			var allowed := can_drop_satchel(Vector2.ZERO, data)
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+				if allowed:
+					drop_satchel(Vector2.ZERO, data)
+				get_viewport().gui_cancel_drag()
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
 		if not bag.get_global_rect().has_point(event.position):
 			bag.release_right(false)
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		if not bag.get_global_rect().has_point(event.position):
+		if not bag.get_global_rect().has_point(event.position) and not get_viewport().gui_is_dragging():
 			bag.finish_pointer_drag()
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE and not event.pressed:
 		bag.orbiting = false
@@ -245,6 +273,22 @@ func route(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if active:
 		preview.pivot.rotation.y += (float(turn_right) - float(turn_left)) * delta * 1.6
+		if not get_viewport().gui_is_dragging() or not satchel_surface.get_global_rect().has_point(satchel_surface.get_global_mouse_position()):
+			satchel_drop_tint.border_color = Color("#526467")
+
+func set_grid_expanded(expanded: bool) -> void:
+	grid_expanded = expanded
+	grid_scroll.visible = expanded
+	collapse.text = "Item grid  ▾" if expanded else "Item grid  ▸"
+
+func open_bag() -> void:
+	bag.selected = selected if actor.equipment.container.contains(selected) else null
+	var issue := bag.open()
+	bag_panel.visible = issue.is_empty()
+	view_toggle.text = "Hide bag" if bag.active else "Show bag"
+	if not issue.is_empty():
+		feedback.text = "DENIED · " + issue
+		set_grid_expanded(true)
 
 func toggle_view() -> void:
 	if _dump_sequence:
@@ -252,25 +296,72 @@ func toggle_view() -> void:
 	if bag.active:
 		bag.close()
 		bag_panel.hide()
-		_preview_column.show()
-		grid_scroll.show()
-		collapse.show()
-		view_toggle.text = "BAG VIEW"
+		view_toggle.text = "Show bag"
+		set_grid_expanded(true)
 	else:
-		bag.selected = selected if actor.equipment.container.contains(selected) else null
-		var issue := bag.open()
-		if not issue.is_empty():
-			feedback.text = issue
-			return
-		bag_panel.show()
-		_preview_column.hide()
-		grid_scroll.hide()
-		collapse.hide()
-		view_toggle.text = "GRID VIEW"
+		set_grid_expanded(false)
+		open_bag()
+
+func drag_item(data: Variant) -> InteractableObject:
+	if not data is Dictionary:
+		return null
+	var item: Variant = data.get("item")
+	return item if item is InteractableObject and is_instance_valid(item) else null
+
+func drag_preview(item: InteractableObject) -> Control:
+	var tile := HBoxContainer.new()
+	var glyph := EquipmentGlyph.new()
+	glyph.item = item
+	glyph.custom_minimum_size = Vector2(54, 37)
+	tile.add_child(glyph)
+	tile.add_child(label(item.definition.display_name, 14))
+	return tile
+
+func start_item_drag(item: InteractableObject, source: Control, offset := 0) -> Variant:
+	if not is_instance_valid(item) or _dump_sequence:
+		return null
+	source.set_drag_preview(drag_preview(item))
+	return {"item": item, "offset": offset}
+
+func held_drag(_at: Vector2) -> Variant:
+	return start_item_drag(actor.equipment.held_item(), slot_button)
+
+func grid_drag(_at: Vector2, item: InteractableObject, button: Button) -> Variant:
+	return start_item_drag(item, button)
+
+func can_drop_satchel(_at: Vector2, data: Variant) -> bool:
+	var item := drag_item(data)
+	if item == null:
+		return false
+	var issue := actor.equipment.workshop.satchel_issue(item)
+	satchel_drop_tint.border_color = Color("#8ad6af") if issue.is_empty() else Color("#f08e7c")
+	feedback.text = "Release to store in satchel." if issue.is_empty() else "DENIED · " + issue
+	return issue.is_empty()
+
+func drop_satchel(_at: Vector2, data: Variant) -> void:
+	var item := drag_item(data)
+	if item != null:
+		transfer_finished.call_deferred(actor.equipment.workshop.to_satchel(item))
+
+func transfer_finished(issue: String) -> void:
+	if not issue.is_empty():
+		feedback.text = "DENIED · " + issue
+		return
+	actor.equipment.presentation.set_station_active(true)
+	refresh()
+	feedback.text = "Equipment updated."
+
+func save_checkpoint() -> void:
+	var bench := actor.get_parent().get("equipment_bench") as WorkshopEquipmentBench
+	var issue := "Engineering Test Hall station unavailable." if bench == null else EquipmentCheckpoint.save(bench)
+	feedback.text = "Equipment saved. Use Continue after launch." if issue.is_empty() else "DENIED · " + issue
 
 func select_item(item: InteractableObject) -> void:
 	selected = item
 	bag.selected = item
+	if bag.active:
+		bag.interior.selected = item if bag.container.contains(item) else null
+		bag.interior.highlight()
 	var record := InventoryItem.from_body(item)
 	var size := record.dimensions()
 	details.text = "%s\n%s\n\n%s\n%.2f kg · %.2f L\n%.0f × %.0f × %.0f mm" % [
@@ -304,16 +395,25 @@ func refresh() -> void:
 		child.queue_free()
 	for item in container.items():
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(145, 104)
+		button.custom_minimum_size = Vector2(98, 77)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var icon: String = item.definition.properties.get("inventory_icon",
-			"⚙" if item is FasteningTool else ("⚒" if item.mobility() == ObjectDefinition.Mobility.CARRYABLE else "▰"))
-		button.text = "%s\n%s\n%s · %.2f kg" % [icon, item.definition.display_name, item.definition.condition, item.mass]
-		button.tooltip_text = "STORED · " + String(item.definition.object_id)
+		button.tooltip_text = "%s · %.2f kg" % [item.definition.display_name, item.mass]
 		button.add_theme_stylebox_override("normal", style(Color("#243439")))
 		button.gui_input.connect(entry_input.bind(item))
+		button.set_drag_forwarding(grid_drag.bind(item, button), can_drop_satchel, drop_satchel)
 		grid.add_child(button)
+		var glyph := EquipmentGlyph.new()
+		glyph.item = item
+		glyph.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		glyph.offset_bottom = 42
+		button.add_child(glyph)
+		var name_label := label(item.definition.display_name, 11)
+		name_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		name_label.offset_top = 43
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(name_label)
 	preview.refresh(actor)
 	belt_panel.refresh()
 	if reopen:
@@ -329,8 +429,10 @@ func entry_input(event: InputEvent, item: InteractableObject) -> void:
 	if event.button_index != MOUSE_BUTTON_RIGHT:
 		return
 	popup.clear()
+	if item is WorkshopWearable and item.mounting_cells > 0:
+		popup.add_item("Wear belt", 5)
 	if actor.equipment.held_item() == item:
-		popup.add_item("Unequip", 1)
+		popup.add_item("Stow", 1)
 		popup.add_item("Drop into world", 2)
 	else:
 		if actor.equipment.equipment_slot(item) != &"":
@@ -347,6 +449,9 @@ func perform_action(id: int) -> void:
 		feedback.text = "Inspection displayed."
 		return
 	if id == 4:
+		return
+	if id == 5:
+		transfer_finished(actor.equipment.workshop.wear(selected as WorkshopWearable))
 		return
 	var reopen := bag.active
 	if reopen:
@@ -375,6 +480,8 @@ func bag_context(item: InteractableObject) -> void:
 		return
 	select_item(item)
 	popup.clear()
+	if item is WorkshopWearable and item.mounting_cells > 0:
+		popup.add_item("Wear belt", 5)
 	if actor.equipment.equipment_slot(item) != &"":
 		popup.add_item("Equip", 0)
 	popup.add_item("Drop", 2)

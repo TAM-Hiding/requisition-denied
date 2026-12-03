@@ -471,6 +471,7 @@ func build_fastening_station(crate: InteractableObject, dark: Material, amber: M
 	fastening.bolt_failed.connect($InteractionUI.show_bolt_failure)
 	fastening.set_visual_scale_percent($Otis.placement.mechanical_settings.values[MechanicalInteractionSettings.VISUAL_SCALE_KEY])
 	bolt_tool = make_uni_bolt(&"RD-UNI-BOLT", "UniBoltTool", self, Vector3(-0.85, 0.14, 1.85))
+	bolt_tool.definition.display_name = "Uni-Bolt™ / Systems Chamber"
 
 	# Recess the lower sides to expose fastening skids within the crate's
 	# existing footprint. The main body still blocks overlength drill paths.

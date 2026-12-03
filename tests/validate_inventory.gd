@@ -224,9 +224,9 @@ func run() -> void:
 	screen.route(rotate)
 	screen._process(0.5)
 	check(screen.preview.pivot.rotation.y < -0.1 and actor.global_transform == pose, "Q rotates only the preview")
+	check(screen.bag.active and not screen.grid_scroll.visible, "Inventory defaults to Bag View with a collapsed grid")
 	screen.collapse.pressed.emit()
-	check(not screen.grid_scroll.visible, "Inventory grid collapses without modifying contents")
-	screen.collapse.pressed.emit()
+	check(screen.bag.active and screen.grid_scroll.visible, "Item grid expands alongside Bag View")
 	check(screen.grid.get_child_count() == container.items().size() and screen.grid.get_child_count() > 8,
 		"The scrollable grid has one entry per object without a fixed slot limit")
 	var count := tool.rounds.size()

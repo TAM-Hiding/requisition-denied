@@ -166,7 +166,7 @@ func use_equipment_hotkey(digit: int) -> void:
 	cancel_hold()
 	var issue := otis.equipment.workshop.choose(digit)
 	if not issue.is_empty():
-		show_feedback(issue)
+		show_feedback("DENIED · " + issue)
 
 func _physics_process(delta: float) -> void:
 	crane_control.update(otis, crane_context_ready())

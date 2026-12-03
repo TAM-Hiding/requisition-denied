@@ -38,7 +38,7 @@ func volume_m3() -> float:
 			total += record.volume_m3()
 	return total
 
-func admission(item: InteractableObject, outgoing: InteractableObject = null) -> String:
+func admission(item: InteractableObject, outgoing: InteractableObject = null, source: InventoryContainer = null, from_mount := false) -> String:
 	_prune_deleted()
 	if not accessible or not is_inside_tree():
 		return "Container inaccessible."
@@ -47,11 +47,11 @@ func admission(item: InteractableObject, outgoing: InteractableObject = null) ->
 	if not is_instance_valid(item) or not item.is_inside_tree() or item.is_queued_for_deletion() \
 			or item.definition == null or item.definition.object_id.is_empty():
 		return "Item identity unavailable."
-	if item.storage_owner != null or contains(item):
+	if item.storage_owner != source or contains(item) or (source != null and (not source.accessible or not source.contains(item))):
 		return "Item already belongs to a container."
 	if item.fastened or item.mobility() == ObjectDefinition.Mobility.FIXED:
 		return "Fixed equipment and connected assemblies cannot be stored."
-	if item.state not in [InteractableObject.State.WORLD, InteractableObject.State.HELD]:
+	if item.state not in [InteractableObject.State.WORLD, InteractableObject.State.HELD] and not ((source != null or from_mount) and item.state == InteractableObject.State.STOWED):
 		return "Finish manipulating this object before storing it."
 	for entry in _records:
 		if entry.body != outgoing and entry.body.definition.object_id == item.definition.object_id:

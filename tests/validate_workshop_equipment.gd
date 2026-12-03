@@ -41,7 +41,9 @@ func run() -> void:
 	check(equipment.pick_up(belt).ok and workshop.wear(belt).is_empty() and workshop.belt == belt, "Pick up and wear the same belt body")
 	check(equipment.held_item() == null and is_equal_approx(otis.carrying_loads().equipped, belt.mass), "Worn belt contributes to carried mass without occupying hands")
 	check(workshop.choose(2).is_empty() and equipment.held_item() == uni and uni.storage_owner == null, "Default Uni-Bolt hotkey retrieves from installed holster")
-	check(workshop.choose(2).is_empty() and equipment.held_item() == uni, "Repeated active binding preserves ownership")
+	check(workshop.choose(2).is_empty() and equipment.held_item() == null and uni_holster.storage.contains(uni),
+		"Pressing the empty return binding deliberately holsters the same physical tool")
+	check(workshop.choose(2).is_empty() and equipment.held_item() == uni, "Second press draws the tool again")
 	check(workshop.choose(3).is_empty() and uni_holster.storage.contains(uni) and equipment.held_item() == wrench, "Switch returns active item before retrieving the next")
 	check(workshop.choose(4).is_empty() and wrench_holster.storage.contains(wrench) and equipment.held_item() == hammer, "Default hammer binding retrieves from long pouch")
 	check(workshop.choose(1).is_empty() and equipment.held_item() == null and long_pouch.storage.contains(hammer), "Bare hands returns hammer to prior storage")
@@ -49,7 +51,7 @@ func run() -> void:
 	check(workshop.assign(9, small).is_empty() and not workshop.choose(9).is_empty(), "Empty attachment produces feedback")
 	check(workshop.assign(9, null).is_empty() and not workshop.bindings.has(9), "Clear hotkey")
 	check(not workshop.install(long_pouch, 0, 0).is_empty() and belt.mounts[long_pouch].x == 4,
-		"Installed modules cannot move directly")
+		"Direct rearrangement cannot overlap another module")
 	check(workshop.detach(wrench_holster, false).is_empty() and equipment.container.contains(wrench_holster), "Loaded holster moves through the satchel")
 	check(wrench.storage_owner == wrench_holster.storage and is_equal_approx(wrench_holster.mass, wrench_holster.definition.mass_kg + wrench.mass),
 		"Detached holster preserves physical contents and loaded mass")
@@ -104,6 +106,11 @@ func run() -> void:
 	var file := FileAccess.open(CHECKPOINT, FileAccess.READ)
 	var data: Dictionary = JSON.parse_string(file.get_as_text())
 	file.close()
+	var legacy := data.duplicate(true)
+	legacy.equipment.erase(String(WorkshopEquipmentBench.DEEP))
+	var legacy_plan := EquipmentCheckpoint.validate(bench, legacy)
+	check(not legacy_plan.has("issue") and not legacy_plan.world.has(bench.registry[WorkshopEquipmentBench.DEEP]),
+		"RD-016 checkpoint keeps existing item placements and leaves the new deep pouch at its authored location")
 	var invalid := data.duplicate(true)
 	invalid.equipment[String(WorkshopEquipmentBench.SMALL)].cell = 0
 	check(EquipmentCheckpoint.validate(bench, invalid).has("issue") and bench.packed_belt.mounts.is_empty(),

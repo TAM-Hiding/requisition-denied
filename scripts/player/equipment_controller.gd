@@ -133,22 +133,8 @@ func equip_item(item: InteractableObject) -> Dictionary:
 		return result(false, "No compatible equipment slot.")
 	if actor.placement.is_active() and (not actor.placement.is_grabbing() or not item is FasteningTool):
 		return result(false, "Place or cancel the current object first.")
-	if _held != null:
-		var issue := container.admission(_held, item)
-		if not issue.is_empty():
-			return result(false, "Cannot store displaced equipment. " + issue)
-	# All checks precede the transfer. No signal is emitted until both owners
-	# and the scene hierarchy agree.
-	var displaced := _held
-	container.commit_remove(item)
-	if displaced != null:
-		release_hand()
-		container.commit_insert(displaced)
-	_world_parent = actor.get_tree().current_scene as Node3D
-	equip_from_storage(item)
-	workshop.hand_origin = container
-	container.changed.emit()
-	return result(true, "Equipped %s." % item.definition.display_name)
+	var issue := workshop.equip_stored(container, item)
+	return result(issue.is_empty(), "Equipped %s." % item.definition.display_name if issue.is_empty() else issue)
 
 func first_equippable() -> InteractableObject:
 	for item in container.items():

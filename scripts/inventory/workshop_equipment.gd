@@ -45,19 +45,26 @@ func take_off(to_world: bool) -> String:
 		equipment.container.changed.emit()
 	return issue
 
-func install(item: WorkshopWearable, cell: int, direction: int) -> String:
+func mount_issue(item: WorkshopWearable, cell: int, direction: int) -> String:
 	if not ready_to_transfer() or not available():
 		return "Equip a belt and finish other transfers first."
 	var issue := belt.check_mount(item, cell, direction)
 	if not issue.is_empty():
 		return issue
 	var bag := equipment.container
+	if item == equipment.held_item() or belt.mounts.has(item) or (item.storage_owner == bag and bag.accessible and bag.contains(item)):
+		return ""
+	return "Take the attachment in hand or from your satchel."
+
+func install(item: WorkshopWearable, cell: int, direction: int) -> String:
+	var issue := mount_issue(item, cell, direction)
+	if not issue.is_empty():
+		return issue
+	var bag := equipment.container
 	if item == equipment.held_item():
 		equipment.release_hand()
-	elif item.storage_owner == bag and bag.accessible and bag.contains(item):
+	elif item.storage_owner == bag:
 		bag.commit_remove(item)
-	else:
-		return "Detach and retrieve this attachment before reinstalling it."
 	belt.mount(item, cell, direction)
 	bag.changed.emit()
 	return ""
@@ -71,10 +78,7 @@ func detach(item: WorkshopWearable, to_world: bool) -> String:
 	return issue
 
 func move_out(item: WorkshopWearable, to_world: bool) -> String:
-	# Admission expects an item in hand or in the world. Restore the stowed
-	# state before returning any rejection and commit only after validation.
 	var bag := equipment.container
-	item.state = InteractableObject.State.HELD
 	var destination: Variant = null
 	var issue := ""
 	if to_world:
@@ -82,8 +86,7 @@ func move_out(item: WorkshopWearable, to_world: bool) -> String:
 		if destination == null:
 			issue = "No clear space to place the item. Move and try again."
 	else:
-		issue = bag.admission(item)
-	item.state = InteractableObject.State.STOWED
+		issue = bag.admission(item, null, null, true)
 	if not issue.is_empty():
 		return issue
 	if item != belt:
@@ -112,30 +115,52 @@ func accessible_origin(source: InventoryContainer) -> bool:
 	return is_instance_valid(source) and source.accessible and (source == equipment.container or (
 		available() and belt.mounts.has(source.get_parent())))
 
-func store_in(item: InteractableObject, attachment: WorkshopWearable) -> String:
-	if not ready_to_transfer() or not available() or not belt.mounts.has(attachment):
-		return "That attachment is unavailable."
-	var bag := equipment.container
-	var from_bag := bag.contains(item) and bag.accessible
-	if item != equipment.held_item() and not from_bag:
-		return "Select an item in your hands or satchel."
-	if from_bag:
-		item.storage_owner = null
-		item.state = InteractableObject.State.HELD
-	var issue := attachment.storage.admission(item)
-	if from_bag:
-		item.storage_owner = bag
-		item.state = InteractableObject.State.STOWED
+func storage_issue(item: InteractableObject, destination: InventoryContainer, during_grab := false) -> String:
+	if not ready_to_transfer() and not (during_grab and equipment.actor.placement.is_grabbing() and not equipment.placing and not equipment.dumping):
+		return "Finish the current manipulation first."
+	if not is_instance_valid(item) or not accessible_origin(destination):
+		return "Storage unavailable."
+	var source := item.storage_owner
+	if source == null and item != equipment.held_item():
+		return "Item is neither in hand nor in accessible storage."
+	if source != null and not accessible_origin(source):
+		return "Item is in inaccessible storage."
+	return destination.admission(item, null, source)
+
+func transfer(item: InteractableObject, destination: InventoryContainer, during_grab := false) -> String:
+	var issue := storage_issue(item, destination, during_grab)
 	if not issue.is_empty():
 		return issue
-	if from_bag:
-		bag.commit_remove(item)
-	else:
+	var source := item.storage_owner
+	if source == null:
 		equipment.release_hand()
-	attachment.storage.commit_insert(item)
-	attachment.storage.changed.emit()
-	bag.changed.emit()
+	else:
+		source.commit_remove(item)
+	destination.commit_insert(item)
+	if source != null:
+		source.changed.emit()
+	destination.changed.emit()
+	if source != equipment.container and destination != equipment.container:
+		equipment.changed.emit()
 	return ""
+
+func store_in(item: InteractableObject, attachment: WorkshopWearable) -> String:
+	if not is_instance_valid(attachment):
+		return "That attachment is unavailable."
+	return transfer(item, attachment.storage)
+
+func satchel_issue(item: InteractableObject) -> String:
+	if item is WorkshopWearable and available() and belt.mounts.has(item):
+		if not ready_to_transfer():
+			return "Finish the current manipulation first."
+		# Mounted modules have no independent storage owner until the transaction commits.
+		return equipment.container.admission(item, null, null, true)
+	return storage_issue(item, equipment.container)
+
+func to_satchel(item: InteractableObject) -> String:
+	if item is WorkshopWearable and available() and belt.mounts.has(item):
+		return detach(item, false)
+	return transfer(item, equipment.container)
 
 func choose(key: int) -> String:
 	if key == 1 and equipment.held_item() == null:
@@ -149,8 +174,8 @@ func choose(key: int) -> String:
 	for item in attachment.storage.items():
 		if equipment.equipment_slot(item) == &"tool":
 			return retrieve_to_hand(attachment, item)
-	if hand_origin == attachment.storage and equipment.held_item() != null:
-		return ""
+	if attachment.storage.items().is_empty() and equipment.held_item() != null:
+		return transfer(equipment.held_item(), attachment.storage, true)
 	return "The assigned attachment contains no accessible equipment."
 
 func key_issue(key: int) -> String:
@@ -178,13 +203,17 @@ func stow_hand() -> String:
 	return ""
 
 func retrieve_to_hand(attachment: WorkshopWearable, item: InteractableObject) -> String:
-	if not is_instance_valid(item) or not available() or not belt.mounts.has(attachment) or not attachment.storage.contains(item) \
+	if not is_instance_valid(attachment) or not available() or not belt.mounts.has(attachment):
+		return "Attachment unavailable."
+	return equip_stored(attachment.storage, item)
+
+func equip_stored(source: InventoryContainer, item: InteractableObject) -> String:
+	if not is_instance_valid(item) or not accessible_origin(source) or not source.contains(item) or item.storage_owner != source \
 			or equipment.equipment_slot(item) != &"tool" or equipment.dumping or equipment.placing:
 		return "Equipment is unavailable."
 	if equipment.actor.placement.is_active() and (not equipment.actor.placement.is_grabbing() or not item is FasteningTool):
 		return "Finish the current manipulation first."
 	var active := equipment.held_item()
-	var source := attachment.storage
 	var destination := hand_origin if accessible_origin(hand_origin) else equipment.container
 	if active != null:
 		var issue := destination.admission(active, item if destination == source else null)

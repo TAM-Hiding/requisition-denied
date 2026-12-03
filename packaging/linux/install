@@ -14,8 +14,16 @@ mkdir -p -- "$data_dir"
 if [[ -n "${XDG_DATA_HOME:-}" ]]; then
   export XDG_DATA_HOME="$(readlink -f -- "$data_dir")"
 fi
-engine="$(command -v -- "${GODOT_BIN:-godot}")"
-engine="$(readlink -f -- "$engine")"
+if ! engine="$(command -v -- "${GODOT_BIN:-godot}")" || [[ ! -f "$engine" || ! -x "$engine" ]]; then
+  printf 'Godot executable unavailable. Set GODOT_BIN to the Godot 4.7.2 executable.\n' >&2
+  exit 1
+fi
+# Keep the final path component: Snap dispatches based on the invocation name.
+engine="$(cd -- "$(dirname -- "$engine")" && pwd)/$(basename -- "$engine")"
+if ! version="$("$engine" --version 2>&1)" || [[ ! "$version" =~ ^4\.7\.2(\.|$) ]]; then
+  printf 'Requisition Denied requires Godot 4.7.2. Selected %s reported: %s\nSet GODOT_BIN to the compatible executable and run this installer again.\n' "$engine" "$version" >&2
+  exit 1
+fi
 import_log="$(mktemp)"
 trap 'rm -f -- "$import_log"' EXIT
 if ! "$engine" --headless --editor --path "$root" --import > "$import_log" 2>&1 \

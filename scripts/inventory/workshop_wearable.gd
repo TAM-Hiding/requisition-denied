@@ -49,13 +49,16 @@ func check_mount(attachment: WorkshopWearable, cell: int, direction: int) -> Str
 	if cell < 0 or cell + attachment.footprint > mounting_cells:
 		return "Attachment extends beyond the mounting surface."
 	for installed: WorkshopWearable in mounts:
+		if installed == attachment:
+			continue
 		var start := mounts[installed].x
 		if cell < start + installed.footprint and start < cell + attachment.footprint:
 			return "Mounting cells are already occupied."
 	return ""
 
 func mount(attachment: WorkshopWearable, cell: int, direction: int) -> void:
-	keep_body(attachment, self)
+	if attachment.get_parent() != self:
+		keep_body(attachment, self)
 	mounts[attachment] = Vector2i(cell, direction)
 	attachment.transform = mount_pose(attachment, mounts[attachment])
 	attachment.show()
