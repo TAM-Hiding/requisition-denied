@@ -12,7 +12,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/facility.tscn", "Main scene configured")
+	check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/main_menu.tscn", "Application launches through the main menu")
 	check(InputMap.action_get_events("debug_overlay")[0].physical_keycode == KEY_F3, "F3 debug binding")
 	var ids: Array[StringName] = []
 	for kind in ["crate", "generator", "terminal"]:

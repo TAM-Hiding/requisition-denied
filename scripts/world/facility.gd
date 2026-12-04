@@ -16,6 +16,10 @@ var scrap_session: TerminalInteraction
 var scrap_supply: ScrapSupply
 var overhead_crane: BridgeCrane
 var crane_remote: CraneRemote
+var equipment_bench: WorkshopEquipmentBench
+var enter_at_hall := false
+var resume_equipment_checkpoint := false
+var equipment_checkpoint_path := EquipmentCheckpoint.PATH
 var _barrier_was_blocked := false
 
 
@@ -23,7 +27,27 @@ var _barrier_was_blocked := false
 var chassis_seed: Variant = null
 @export var load_approved_layout := true
 
+var rooms: Array[FacilityRoom] = []
+
+func location_at(point: Vector3) -> FacilityRoom:
+	for room in rooms:
+		if room.contains_point(point):
+			return room
+	return null
+
+func register_room(title: String, id: String, parent: Node3D, region: AABB) -> void:
+	var room := FacilityRoom.new()
+	room.title = title
+	room.room_id = id
+	room.bounds = region
+	parent.add_child(room)
+	rooms.append(room)
+
 func _ready() -> void:
+	var hall := $EngineeringTestHall
+	register_room("SYSTEMS TEST CHAMBER", "RD-001", self, AABB(Vector3(-6.2, -0.1, -6.2), Vector3(12.4, 4.2, 12.4)))
+	register_room("ENGINEERING TEST HALL", "ENG-02", hall,
+		AABB(Vector3(-hall.width / 2.0, -0.1, 0), Vector3(hall.width, hall.ceiling_height + 0.1, hall.depth)))
 	$Otis.chassis = AndroidChassis.generate(randi() if chassis_seed == null else int(chassis_seed))
 	var floor_mat := material(Color("343f46"))
 	var wall_mat := material(Color("697579"))
@@ -89,8 +113,23 @@ func _ready() -> void:
 	build_fastening_station(crate, dark, amber, steel)
 	build_scrap_rack(dark, amber, steel)
 	install_overhead_crane(dark, amber, steel)
+	equipment_bench = WorkshopEquipmentBench.new()
+	equipment_bench.name = "EquipmentBench"
+	equipment_bench.position = Vector3(-6.85, 0, 13.5)
+	$EngineeringTestHall.add_child(equipment_bench)
+	equipment_bench.build(self)
+	equipment_bench.register_item(wrench)
+	equipment_bench.register_item(bolt_tool)
+	if enter_at_hall:
+		$Otis.position = $EngineeringTestHall.position + equipment_bench.position + Vector3(0, 0.06, 2.15)
+	if load_approved_layout or resume_equipment_checkpoint:
+		finish_initialization.call_deferred()
+
+func finish_initialization() -> void:
 	if load_approved_layout:
-		install_approved_layout.call_deferred()
+		await install_approved_layout()
+	if resume_equipment_checkpoint:
+		equipment_bench.resume(equipment_checkpoint_path)
 
 func install_overhead_crane(dark: Material, amber: Material, steel: Material) -> void:
 	var hall: Node3D = $EngineeringTestHall
@@ -451,35 +490,8 @@ func build_fastening_station(crate: InteractableObject, dark: Material, amber: M
 	add_child(fastening)
 	fastening.bolt_failed.connect($InteractionUI.show_bolt_failure)
 	fastening.set_visual_scale_percent($Otis.placement.mechanical_settings.values[MechanicalInteractionSettings.VISUAL_SCALE_KEY])
-	bolt_tool = FasteningTool.new()
-	bolt_tool.name = "UniBoltTool"
-	bolt_tool.system = fastening
-	bolt_tool.definition = part_definition(&"RD-UNI-BOLT", "Uni-Bolt™ installation tool", 3.0)
-	bolt_tool.definition.mobility = ObjectDefinition.Mobility.CARRYABLE
-	bolt_tool.definition.description = "An industrial two-mode fastening tool. R controls removal mode. Hold RMB for sighting."
-	bolt_tool.position = Vector3(-0.85, 0.14, 1.85)
-	add_child(bolt_tool)
-	box(bolt_tool, "Housing", Vector3(0.15, 0.115, 0.23), Vector3(0, 0.04, 0.045), dark)
-	box(bolt_tool, "Barrel", Vector3(0.069, 0.070, 0.14), Vector3(0, 0.042, -0.12), steel)
-	box(bolt_tool, "Grip", Vector3(0.073, 0.145, 0.072), Vector3(0, -0.035, 0.10), dark)
-	box(bolt_tool, "Magazine", Vector3(0.11, 0.073, 0.12), Vector3(0, -0.055, -0.005), steel)
-	box(bolt_tool, "Identification", Vector3(0.152, 0.026, 0.08), Vector3(0, 0.041, 0.042), amber)
-	bolt_tool.indicator = material(Color("83d6a8"), true)
-	box(bolt_tool, "Status", Vector3(0.020, 0.010, 0.034), Vector3(0.043, 0.101, 0.085), bolt_tool.indicator)
-	build_uni_bolt_sights(dark, steel)
-	add_shape(bolt_tool, Vector3(0.155, 0.236, 0.39), Vector3(0, 0.008, -0.015))
-	var tool_shape := bolt_tool.get_child(bolt_tool.get_child_count() - 1) as CollisionShape3D
-	tool_shape.name = "CollisionShape3D"
-	var tool_profile := HeldItemProfile.new()
-	tool_profile.envelope = tool_shape.shape
-	tool_profile.envelope_transform = tool_shape.transform
-	tool_profile.retraction_offset = Vector3(0, 0, 0.32)
-	tool_profile.lateral_clearance_limit = 0.0
-	tool_profile.anticipation_margin = 0.025
-	bolt_tool.definition.held_profile = tool_profile
-	var controls: Dictionary = $Otis.placement.mechanical_settings.values.controls
-	bolt_tool.configure_removal(controls.removal_behavior, controls.removal_seconds)
-	bolt_tool.replenish()
+	bolt_tool = make_uni_bolt(&"RD-UNI-BOLT", "UniBoltTool", self, Vector3(-0.85, 0.14, 1.85))
+	bolt_tool.definition.display_name = "Uni-Bolt™ / Systems Chamber"
 
 	# Recess the lower sides to expose fastening skids within the crate's
 	# existing footprint. The main body still blocks overlength drill paths.
@@ -582,16 +594,90 @@ func build_ram_pillar(dark: Material, amber: Material) -> void:
 	ram_session.configure_ram($Otis, pillar, test_ram, screen, anchor, display)
 	ram_session.active_changed.connect($InteractionUI.set_terminal_active)
 
-func build_uni_bolt_sights(dark: Material, steel: Material) -> void:
+func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector3, revision_ii := false) -> FasteningTool:
+	var dark := material(Color("202c33"))
+	var amber := material(Color("c89a43"))
+	var steel := material(Color("b0bdc4"))
+	var tool := FasteningTool.new()
+	tool.name = node_name
+	tool.system = fastening
+	tool.definition = part_definition(id, "Uni-Bolt II™" if revision_ii else "Uni-Bolt™ installation tool", 3.0)
+	tool.definition.grip = preload("res://data/grips/uni_bolt.tres")
+	tool.definition.properties["hud_name"] = "UNI-BOLT II" if revision_ii else "UNI-BOLT"
+	if revision_ii:
+		tool.definition.properties["finish"] = "Cherry red"
+	tool.definition.mobility = ObjectDefinition.Mobility.CARRYABLE
+	tool.definition.description = "An industrial two-mode fastening tool. R controls removal mode. Hold RMB for sighting."
+	tool.position = at
+	parent.add_child(tool)
+	var housing := box(tool, "Housing", Vector3(0.15, 0.115, 0.23), Vector3(0, 0.04, 0.045),
+		material(Color("#b51e3b")) if revision_ii else dark)
+	if revision_ii:
+		var model := housing.get_child(0) as MeshInstance3D
+		model.mesh = revision_housing()
+		for mark in [-0.008, 0.008]:
+			box(tool, "RevisionInlay", Vector3(0.006, 0.002, 0.029),
+				Vector3(mark, 0.098, 0.086), material(Color("#eed3aa")))
+	box(tool, "Barrel", Vector3(0.069, 0.070, 0.14), Vector3(0, 0.042, -0.12), steel)
+	box(tool, "Grip", Vector3(0.073, 0.145, 0.072), Vector3(0, -0.035, 0.10), dark)
+	box(tool, "Magazine", Vector3(0.11, 0.073, 0.12), Vector3(0, -0.055, -0.005), steel)
+	box(tool, "Identification", Vector3(0.152, 0.026, 0.08), Vector3(0, 0.041, 0.042), amber)
+	tool.indicator = material(Color("83d6a8"), true)
+	box(tool, "Status", Vector3(0.020, 0.010, 0.034), Vector3(0.043, 0.101, 0.085), tool.indicator)
+	build_uni_bolt_sights(tool, dark, steel)
+	add_shape(tool, Vector3(0.155, 0.236, 0.39), Vector3(0, 0.008, -0.015))
+	var tool_shape := tool.get_child(tool.get_child_count() - 1) as CollisionShape3D
+	tool_shape.name = "CollisionShape3D"
+	var tool_profile := HeldItemProfile.new()
+	tool_profile.envelope = tool_shape.shape
+	tool_profile.envelope_transform = tool_shape.transform
+	tool_profile.retraction_offset = Vector3(0, 0, 0.32)
+	tool_profile.lateral_clearance_limit = 0.0
+	tool_profile.anticipation_margin = 0.025
+	tool.definition.held_profile = tool_profile
+	var controls: Dictionary = $Otis.placement.mechanical_settings.values.controls
+	tool.configure_removal(controls.removal_behavior, controls.removal_seconds)
+	tool.replenish()
+	return tool
+
+func revision_housing() -> ArrayMesh:
+	# Chamfered cross section with an inset edge band at both ends.
+	var ring := [Vector2(-0.066, -0.0575), Vector2(0.066, -0.0575), Vector2(0.075, -0.0485),
+		Vector2(0.075, 0.0485), Vector2(0.066, 0.0575), Vector2(-0.066, 0.0575),
+		Vector2(-0.075, 0.0485), Vector2(-0.075, -0.0485)]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces := [-0.115, -0.103, 0.103, 0.115]
+	var taper := [0.84, 1.0, 1.0, 0.84]
+	for band in 3:
+		for edge in 8:
+			var a: Vector2 = ring[edge]
+			var b: Vector2 = ring[(edge + 1) % 8]
+			var low_a := Vector3(a.x * taper[band], a.y * taper[band], faces[band])
+			var low_b := Vector3(b.x * taper[band], b.y * taper[band], faces[band])
+			var high_a := Vector3(a.x * taper[band + 1], a.y * taper[band + 1], faces[band + 1])
+			var high_b := Vector3(b.x * taper[band + 1], b.y * taper[band + 1], faces[band + 1])
+			for vertex in [low_a, high_a, high_b, low_a, high_b, low_b]:
+				surface.add_vertex(vertex)
+	for edge in 8:
+		var a: Vector2 = ring[edge] * 0.84
+		var b: Vector2 = ring[(edge + 1) % 8] * 0.84
+		for vertex in [Vector3(0, 0, -0.115), Vector3(a.x, a.y, -0.115), Vector3(b.x, b.y, -0.115),
+				Vector3(0, 0, 0.115), Vector3(b.x, b.y, 0.115), Vector3(a.x, a.y, 0.115)]:
+			surface.add_vertex(vertex)
+	surface.generate_normals()
+	return surface.commit()
+
+func build_uni_bolt_sights(tool: FasteningTool, dark: Material, steel: Material) -> void:
 	var insert := material(Color("78be8e"), true)
 	insert.emission_energy_multiplier = 0.40
-	box(bolt_tool, "ForkBase", Vector3(0.064, 0.012, 0.035), Vector3(0, 0.081, -0.161), steel)
+	box(tool, "ForkBase", Vector3(0.064, 0.012, 0.035), Vector3(0, 0.081, -0.161), steel)
 	for side in [-1, 1]:
-		box(bolt_tool, "ForkEar", Vector3(0.016, 0.038, 0.033), Vector3(side * 0.024, 0.101, -0.161), dark)
-		box(bolt_tool, "ForkInsert", Vector3(0.003, 0.008, 0.018), Vector3(side * 0.015, 0.111, -0.161), insert)
+		box(tool, "ForkEar", Vector3(0.016, 0.038, 0.033), Vector3(side * 0.024, 0.101, -0.161), dark)
+		box(tool, "ForkInsert", Vector3(0.003, 0.008, 0.018), Vector3(side * 0.015, 0.111, -0.161), insert)
 	var tip := FasteningTool.REAR_SIGHT_TIP
-	box(bolt_tool, "RearProng", Vector3(0.009, 0.010, 0.017), tip - Vector3.UP * 0.008, dark)
-	box(bolt_tool, "RearProngTip", Vector3(0.007, 0.004, 0.012), tip - Vector3.UP * 0.002, insert)
+	box(tool, "RearProng", Vector3(0.009, 0.010, 0.017), tip - Vector3.UP * 0.008, dark)
+	box(tool, "RearProngTip", Vector3(0.007, 0.004, 0.012), tip - Vector3.UP * 0.002, insert)
 
 func ram_rod(parent: Node3D, title: String, radius: float, surface: Material) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()

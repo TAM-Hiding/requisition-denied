@@ -59,6 +59,7 @@ func refresh(actor: OtisController) -> void:
 		var forearm := core.get_node(rig.core.get_path_to(limb.forearm)) as Node3D
 		var hand := core.get_node(rig.core.get_path_to(limb.hand)) as Node3D
 		var tool_hand: bool = holding and limb.side > 0
+		EquipmentGrip.pose_hand(hand, item.definition.grip if tool_hand else null)
 		shoulder.rotation.x = 0.38 if tool_hand else 0.0
 		shoulder.rotation.z = limb.side * (0.09 if tool_hand else 0.04)
 		forearm.rotation.x = 0.83 if tool_hand else 0.10
@@ -70,15 +71,14 @@ func refresh(actor: OtisController) -> void:
 		var socket := core.get_node(hand_path) as Node3D
 		var projection := Node3D.new()
 		socket.add_child(projection)
-		projection.basis = socket.global_basis.inverse() * pivot.global_basis * Basis(Vector3.RIGHT, gaze)
-		var handle := Vector3(0, -0.035, 0.10) if item is FasteningTool else Vector3.ZERO
-		for source in item.find_children("*", "MeshInstance3D", true, false):
-			var mesh := MeshInstance3D.new()
-			mesh.mesh = source.mesh
-			mesh.material_override = source.material_override
-			mesh.transform = item.global_transform.affine_inverse() * source.global_transform
-			mesh.position -= handle
-			projection.add_child(mesh)
+		projection.name = "HeldEquipment"
+		projection.basis = socket.global_basis.inverse() * pivot.global_basis * Basis(Vector3.RIGHT, gaze) * WorkshopEquipmentVisual.grip_basis(item)
+		WorkshopEquipmentVisual.copy_model(item, projection, WorkshopEquipmentVisual.grip_center(item))
+	var worn := Node3D.new()
+	worn.name = "WornWorkshopBelt"
+	core.add_child(worn)
+	worn.transform = rig.belt_visual.transform
+	WorkshopEquipmentVisual.build_belt(worn, actor.equipment.workshop.belt)
 
 static func copy_visual(source: Node3D, parent: Node3D) -> Node3D:
 	var node: Node3D
@@ -100,8 +100,10 @@ static func copy_visual(source: Node3D, parent: Node3D) -> Node3D:
 		node = Node3D.new()
 	node.name = source.name
 	node.transform = source.transform
+	if source.has_meta(&"relaxed_finger"):
+		node.set_meta(&"relaxed_finger", source.get_meta(&"relaxed_finger"))
 	parent.add_child(node)
 	for child in source.get_children():
-		if child is Node3D and not child is Camera3D and not child is CollisionObject3D:
+		if child is Node3D and not child is Camera3D and not child is CollisionObject3D and child.name != &"WornWorkshopBelt" and not child.has_meta(&"transient_held_display"):
 			copy_visual(child, node)
 	return node

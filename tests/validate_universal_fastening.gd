@@ -77,20 +77,22 @@ func concurrent_work() -> void:
 		"Empty rays reject fastening")
 	var single := system.probe(Vector3(3.3, 1.4, 3.3), Vector3.BACK, 2.0)
 	check(single.issue == "NO SECONDARY MATERIAL IN CONTACT", "Air gap rejects two visible bodies")
-	check(actor.equipment.pick_up(tool).ok and actor.equipment.stow().ok, "Tool can be stored before grabbing a part")
+	var bench: WorkshopEquipmentBench = facility.equipment_bench
+	var workshop := actor.equipment.workshop
+	var holster := bench.registry[WorkshopEquipmentBench.UNI_HOLSTER] as WorkshopWearable
+	check(actor.equipment.pick_up(bench.packed_belt).ok and workshop.wear(bench.packed_belt).is_empty(),
+		"Equip the configured belt")
+	check(workshop.choose(2).is_empty() and actor.equipment.drop().ok,
+		"Free the holster for the original test tool")
+	check(actor.equipment.pick_up(tool).ok and workshop.store_in(tool, holster).is_empty(),
+		"Tool can be holstered before grabbing a part")
 	actor.camera.look_at(panel.global_position)
 	check(actor.placement.begin_world(panel), "A lightweight panel enters precision manipulation")
 	actor.placement.set_physics_process(false)
 	panel.global_position = Vector3(3.3, 1.4, 4.47)
 	var pinned := panel.global_transform
 	var ui := facility.get_node("InteractionUI")
-	var equip := InputEventAction.new()
-	equip.action = &"equip_first"
-	equip.pressed = true
-	if DisplayServer.get_name() != "headless":
-		check(ui.handle_fastening_input(equip), "Equipment input is routed while precision manipulation is active")
-	else:
-		actor.equipment.equip_first()
+	ui.use_equipment_hotkey(2)
 	check(actor.equipped_tool() == tool and actor.placement.is_grabbing() and panel.global_transform == pinned,
 		"Equipping while grabbing preserves the workpiece")
 	var aim := InputEventAction.new()
@@ -453,7 +455,7 @@ func repeated_construction() -> void:
 			body.angular_velocity = Vector3.ZERO
 		await frames(2)
 		if reverse:
-			ui.handle_fastening_input(action(&"equip_first"))
+			ui.use_equipment_hotkey(1)
 		actor.camera.look_at(panel.global_position)
 		placement.press_drop(1000000)
 		placement.release_drop(1300000)
@@ -462,8 +464,8 @@ func repeated_construction() -> void:
 		if not placement.is_grabbing():
 			break
 		if reverse:
-			ui.handle_fastening_input(action(&"equip_first"))
-		check(actor.equipped_tool() == tool, "1 equips the tool during cycle %d" % cycle)
+			ui.use_equipment_hotkey(2)
+		check(actor.equipped_tool() == tool, "2 retrieves the holstered tool during cycle %d" % cycle)
 		var original_pose := panel.global_transform
 		var original_range := placement.distance
 		placement.adjust_distance(1)

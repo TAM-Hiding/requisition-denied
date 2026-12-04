@@ -3,6 +3,7 @@ var service := InteractionService.new()
 var crane_control := CraneRemoteControls.new()
 var strap_mode := StrapMode.new()
 var inventory: InventoryScreen
+var container_search: ContainerSearch
 var layout_editor: LayoutEditor
 var hud: Control
 var target: InteractableObject
@@ -15,6 +16,8 @@ var help: Label
 var debug_label: Label
 var crosshair: Control
 var tool_readout: Label
+var equipment_readout: EquipmentDiagnostics
+var location_readout: Label
 var panel: PanelContainer
 var menu_items: VBoxContainer
 var title: Label
@@ -35,6 +38,10 @@ func _ready() -> void:
 	inventory = InventoryScreen.new()
 	inventory.actor = get_parent().get_node("Otis")
 	add_child(inventory)
+	container_search = ContainerSearch.new()
+	container_search.actor = otis
+	inventory.add_child(container_search)
+	inventory.search_requested.connect(open_container_search)
 	inventory.opening.connect(cancel_hold)
 	inventory.opening.connect(crane_control.disconnect_remote)
 	inventory.opening.connect(strap_mode.leave)
@@ -62,6 +69,21 @@ func _ready() -> void:
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	help.position += Vector2(24, -40)
 	hud.add_child(help)
+	equipment_readout = EquipmentDiagnostics.new()
+	equipment_readout.workshop = otis.equipment.workshop
+	equipment_readout.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	equipment_readout.offset_left = 18
+	equipment_readout.offset_right = -18
+	equipment_readout.offset_top = -109
+	equipment_readout.offset_bottom = -82
+	hud.add_child(equipment_readout)
+	otis.equipment.changed.connect(update_equipment_readout)
+	update_equipment_readout()
+	location_readout = InventoryScreen.label("", 12)
+	location_readout.add_theme_color_override("font_color", EquipmentDiagnostics.READY)
+	location_readout.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	location_readout.position += Vector2(24, -144)
+	hud.add_child(location_readout)
 	crosshair = Control.new()
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -119,7 +141,7 @@ func _ready() -> void:
 	column.add_child(close)
 	status = Label.new()
 	status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	status.position += Vector2(24, -76)
+	status.position += Vector2(24, -178)
 	hud.add_child(status)
 	otis.equipment.feedback.connect(show_feedback)
 	otis.placement.grab_feedback.connect(show_feedback)
@@ -138,10 +160,30 @@ func _ready() -> void:
 	apply_mechanical_settings()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+func update_equipment_readout() -> void:
+	equipment_readout.refresh()
+
+func update_location_readout() -> void:
+	var room: FacilityRoom = get_parent().location_at(otis.global_position)
+	location_readout.text = room.readout() if room != null else "ICF-01 WAYFARER\nLOCATION UNREGISTERED"
+
+func equipment_digit(event: InputEvent) -> int:
+	if not event is InputEventKey or not event.pressed or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed:
+		return 0
+	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	return int(key) - KEY_0 if key >= KEY_1 and key <= KEY_9 else 0
+
+func use_equipment_hotkey(digit: int) -> void:
+	cancel_hold()
+	var issue := otis.equipment.workshop.choose(digit)
+	if not issue.is_empty():
+		show_feedback("DENIED · " + issue)
+
 func _physics_process(delta: float) -> void:
+	update_location_readout()
 	crane_control.update(otis, crane_context_ready())
 	strap_mode.update(strap_context_ready())
-	if inventory.active or layout_editor.active:
+	if inventory.active or container_search.visible or layout_editor.active:
 		return
 	var tool := otis.equipped_tool()
 	if tool != null:
@@ -185,7 +227,7 @@ func _physics_process(delta: float) -> void:
 	elif placing:
 		help.text = "Wheel Range  •  G Place  •  Esc Cancel"
 		if otis.placement.is_grabbing():
-			help.text += "  •  1 Stow  •  X Drop Tool" if tool != null else "  •  1 Equip Tool"
+			help.text += "  •  1 Stow  •  X Drop Tool" if tool != null else "  •  Tool belt hotkey"
 		if not otis.placement.is_supported_grab():
 			help.text += "  •  Hold Middle Mouse Rotate"
 	elif otis.view_camera.orbiting:
@@ -193,7 +235,7 @@ func _physics_process(delta: float) -> void:
 	elif tool != null:
 		help.text = "Hold G Grab  •  1 Stow  •  X Drop Tool  •  E Context  •  F3 Debug"
 	else:
-		help.text = "WASD Move / Shift+W Sprint / Space Jump-Climb / Alt Crouch-Hold Crawl  •  E Context  •  Hold E Stow  •  1 Equip  •  G Drop / hold to place or grab  •  Esc Cursor  •  F3 Debug  •  Terminal Settings"
+		help.text = "WASD Move / Shift+W Sprint / Space Jump-Climb / Alt Crouch-Hold Crawl  •  E Context  •  Hold E Stow  •  T Inventory  •  1 Stow  •  G Drop / hold to place or grab  •  Esc Cursor  •  F3 Debug  •  Terminal Settings"
 	if not crane_active and not strap_mode.active and not placing and not otis.view_camera.orbiting:
 		help.text += "  •  C Camera  •  K Orbit"
 		if layout_editor.can_enter():
@@ -306,6 +348,9 @@ func _input(event: InputEvent) -> void:
 	if not application_focused:
 		get_viewport().set_input_as_handled()
 		return
+	if container_search.visible:
+		container_search.route(event)
+		return
 	if inventory.active:
 		inventory.route(event)
 		return
@@ -356,6 +401,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_released("tool_secondary_aim"):
 		otis.set_tool_aiming(false)
+	var digit := equipment_digit(event)
+	if gameplay_input_allowed() and digit > 0:
+		use_equipment_hotkey(digit)
+		get_viewport().set_input_as_handled()
+		return
 	if gameplay_input_allowed() and handle_fastening_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -398,10 +448,6 @@ func _input(event: InputEvent) -> void:
 			if station == null or not station.enter():
 				open_menu(target)
 		cancel_hold()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("equip_first") and gameplay_input_allowed():
-		cancel_hold()
-		service.request_actor_action(&"equip_first", otis)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not menu_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -448,7 +494,7 @@ func handle_crane_input(event: InputEvent) -> bool:
 	if event.is_action_pressed(&"camera_orbit"):
 		crane_control.disconnect_remote()
 		return false
-	return crane_control.route(event) or event.is_action(&"interact") or event.is_action(&"drop_item") \
+	return crane_control.route(event) or equipment_digit(event) > 0 or event.is_action(&"interact") or event.is_action(&"drop_item") \
 		or event.is_action(&"precision_rotate")
 
 func strap_context_ready() -> bool:
@@ -500,22 +546,10 @@ func handle_placement_controls(event: InputEvent) -> bool:
 
 func handle_fastening_input(event: InputEvent) -> bool:
 	var tool := otis.equipped_tool()
-	if event.is_action_pressed("equip_first") and tool != null:
-		otis.set_tool_aiming(false)
-		tool.update_removal(0.0, false)
-		otis.equipment.stow()
-		return true
 	if event.is_action_pressed("drop_tool") and tool != null:
 		otis.set_tool_aiming(false)
 		tool.update_removal(0.0, false)
 		otis.equipment.drop()
-		return true
-	if otis.placement.is_grabbing() and event.is_action_pressed("equip_first"):
-		var targeted := otis.target_hit().get("collider") as FasteningTool
-		if otis.equipment.held_item() == null and targeted != null and otis.equipment.stored_items().is_empty():
-			otis.equipment.pick_up(targeted)
-		else:
-			service.request_actor_action(&"equip_first", otis)
 		return true
 	var ram: StructuralTestRam = get_parent().test_ram
 	if ram.handle_shortcut(event):
@@ -612,7 +646,7 @@ func rebuild_actions() -> void:
 		button.text = String(action).replace("_", " ").capitalize()
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
-		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store"] and not use_terminal and not repair_component
+		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search"] and not use_terminal and not repair_component
 		if repair_component:
 			button.text += "  [E]"
 		if button.disabled:
@@ -622,7 +656,17 @@ func rebuild_actions() -> void:
 	if menu_items.get_child_count() > 0:
 		menu_items.get_child(0).grab_focus()
 
+func open_container_search(item: InteractableObject) -> void:
+	var issue := container_search.enter(item, hud)
+	if not issue.is_empty():
+		show_feedback("DENIED · " + issue)
+
 func perform_action(action: StringName) -> void:
+	if action == &"open_search" and service.permitted(otis, otis.camera, menu_target, otis.interaction_distance):
+		var item := menu_target
+		close_menu()
+		open_container_search(item)
+		return
 	var station := station_for(menu_target)
 	if action == &"use_terminal" and station != null:
 		close_menu()
@@ -653,6 +697,7 @@ func _notification(what: int) -> void:
 		strap_mode.leave()
 		if is_instance_valid(inventory):
 			inventory.bag.cancel_gestures()
+			container_search.bag.cancel_gestures()
 			inventory.turn_left = false
 			inventory.turn_right = false
 		suspend_tool_input()
@@ -667,7 +712,7 @@ func _notification(what: int) -> void:
 		application_focused = true
 		cancel_hold()
 		if is_instance_valid(otis) and is_instance_valid(otis.placement):
-			otis.placement.set_input_suspended(active_station() != null or inventory.active or layout_editor.active)
+			otis.placement.set_input_suspended(active_station() != null or inventory.active or container_search.visible or layout_editor.active)
 		Input.mouse_mode = _mouse_mode_before_focus_loss
 
 func apply_mechanical_settings() -> void:
@@ -678,9 +723,13 @@ func apply_mechanical_settings() -> void:
 	otis.mouse_sensitivity = values.controls.mouse_sensitivity
 	otis.placement.rotation_sensitivity = values.controls.precision_rotation_sensitivity
 	otis.tool_aim_sensitivity = values.controls.ads_sensitivity_multiplier
-	var tool := get_parent().bolt_tool as FasteningTool
-	if is_instance_valid(tool):
-		tool.configure_removal(values.controls.removal_behavior, values.controls.removal_seconds)
+	var tools: Array[FasteningTool] = [get_parent().bolt_tool as FasteningTool]
+	var bench := get_parent().get("equipment_bench") as WorkshopEquipmentBench
+	if bench != null:
+		tools.append(bench.registry.get(WorkshopEquipmentBench.UNI) as FasteningTool)
+	for tool in tools:
+		if is_instance_valid(tool):
+			tool.configure_removal(values.controls.removal_behavior, values.controls.removal_seconds)
 	var fastening: FasteningSystem = get_parent().fastening
 	if is_instance_valid(fastening):
 		fastening.set_visual_scale_percent(values[MechanicalInteractionSettings.VISUAL_SCALE_KEY])

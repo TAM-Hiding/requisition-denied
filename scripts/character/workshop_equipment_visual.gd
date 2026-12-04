@@ -1,0 +1,91 @@
+class_name WorkshopEquipmentVisual
+extends RefCounted
+
+static func grip_basis(item: InteractableObject) -> Basis:
+	return item.definition.grip.model_basis() if item.definition.grip != null else Basis.IDENTITY
+
+static func grip_center(item: InteractableObject) -> Vector3:
+	return item.definition.grip.center if item.definition.grip != null else Vector3.ZERO
+
+## Ignore the hidden live root but cross only explicitly mounted child bodies.
+## Hidden contents have their own rendering policy in the worn rig.
+static func model_meshes(item: InteractableObject) -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	collect(item, result)
+	return result
+
+static func collect(node: Node3D, result: Array[MeshInstance3D]) -> void:
+	for child in node.get_children():
+		if not child is Node3D or not child.visible:
+			continue
+		if child is InteractableObject and not (node is WorkshopWearable and child is WorkshopWearable and node.mounts.has(child)):
+			continue
+		if child is MeshInstance3D:
+			result.append(child)
+		collect(child, result)
+
+static func copy_model(item: InteractableObject, parent: Node3D, reference := Vector3.ZERO) -> void:
+	var inverse := item.global_transform.affine_inverse()
+	for source in model_meshes(item):
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = source.mesh
+		mesh.material_override = source.material_override
+		parent.add_child(mesh)
+		mesh.transform = inverse * source.global_transform
+		mesh.position -= reference
+
+static func build_belt(parent: Node3D, belt: WorkshopWearable) -> void:
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()
+	if not is_instance_valid(belt):
+		return
+	var webbing := surface("#293638")
+	var hardware := surface("#a48c57")
+	for index in 16:
+		var angle := TAU * index / 16
+		var section := box(parent, Vector3(0.059, 0.039, 0.020),
+			Vector3(0.148 * sin(angle), 0, -0.125 * cos(angle)), webbing)
+		section.rotation.y = -angle
+	box(parent, Vector3(0.054, 0.042, 0.013), Vector3(0, 0, -0.139), hardware)
+	for module: WorkshopWearable in belt.mounts:
+		var mount := belt.mounts[module]
+		var center := (float(mount.x) + module.footprint * 0.5) / belt.mounting_cells
+		var angle := lerpf(-1.84, 1.84, center)
+		var socket := Node3D.new()
+		socket.name = String(module.definition.object_id)
+		parent.add_child(socket)
+		socket.position = Vector3(0.164 * sin(angle), -0.027, -0.146 * cos(angle))
+		socket.rotation.y = -angle
+		var holster := not module.accepted_tools.is_empty()
+		var width := 0.050 * module.footprint
+		var color := surface("#63543b" if holster else "#455448")
+		box(socket, Vector3(width, 0.079 if holster else 0.068, 0.045), Vector3.ZERO, color)
+		box(socket, Vector3(width * 0.86, 0.017, 0.010), Vector3(0, 0.019, -0.025), hardware)
+		var contents := module.storage.items()
+		if not contents.is_empty():
+			var item := contents[0]
+			var display := Node3D.new()
+			display.name = String(item.definition.object_id)
+			socket.add_child(display)
+			display.position = Vector3(0, 0.045, -0.011)
+			display.basis = Basis(Vector3.RIGHT, (1.0 if mount.y == 0 else -1.0) * PI / 2)
+			var dimensions := InventoryItem.from_body(item).dimensions()
+			var factor := minf(0.37, 0.094 / maxf(dimensions.z, 0.094))
+			display.scale = Vector3.ONE * factor
+			copy_model(item, display)
+
+static func surface(hex: String) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(hex)
+	return material
+
+static func box(parent: Node3D, size: Vector3, offset: Vector3, material: Material) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	var shape := BoxMesh.new()
+	shape.size = size
+	mesh.mesh = shape
+	mesh.material_override = material
+	parent.add_child(mesh)
+	mesh.position = offset
+	return mesh

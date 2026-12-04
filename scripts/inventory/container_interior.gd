@@ -72,7 +72,8 @@ func make_boundary(size: Vector3, at: Vector3, visible_shell: bool) -> void:
 	body.position = at
 	add_child(body)
 	if visible_shell:
-		var segments := 3 if size.x > size.z and size.y > 0.05 else 1
+		var flexible := container.definition.interior_style in [&"satchel", &"pouch"]
+		var segments := 3 if flexible and size.x > size.z and size.y > 0.05 else 1
 		for segment in segments:
 			make_wall_panel(size, at, segment, segments)
 
@@ -86,12 +87,18 @@ func make_wall_panel(size: Vector3, at: Vector3, segment: int, segments: int) ->
 		wall.set_meta(&"rest_position", wall.position)
 		wall.set_meta(&"long_face", segments > 1)
 		var material := StandardMaterial3D.new()
-		material.albedo_color = Color("#625d46")
+		var style := container.definition.interior_style
+		material.albedo_color = Color({"satchel": "#625d46", "pouch": "#455845", "box": "#5c7075",
+			"bin": "#52636e", "parts_box": "#596650"}.get(String(style), "#5c7075"))
+		if style not in [&"satchel", &"pouch"]:
+			material.metallic = 0.25
 		material.roughness = 0.95
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		wall.material_override = material
 		add_child(wall)
 		walls.append(wall)
+		if style not in [&"satchel", &"pouch"]:
+			return
 		for index in 4:
 			var seam := MeshInstance3D.new()
 			seam.mesh = BoxMesh.new()
@@ -135,7 +142,8 @@ func make_proxy(record: InventoryItem) -> void:
 func pick(camera: Camera3D, point: Vector2) -> Dictionary:
 	var start := camera.project_ray_origin(point)
 	var direction := camera.project_ray_normal(point)
-	var query := PhysicsRayQueryParameters3D.create(start, start + direction * 3.0, 1)
+	var mask := 1 if container.definition.interior_style == &"satchel" else 1 | 4
+	var query := PhysicsRayQueryParameters3D.create(start, start + direction * 3.0, mask)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return {}

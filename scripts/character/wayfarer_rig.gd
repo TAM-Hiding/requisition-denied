@@ -17,6 +17,7 @@ const REST_WRIST_CANT := deg_to_rad(12.0)
 const FIRST_PERSON_ITEM := 1 << 18
 const EXTERNAL_ONLY := 1 << 19
 var core: Node3D
+var belt_visual: Node3D
 var head: Node3D
 var limbs: Array[Dictionary] = []
 var gait_phase := 0.0
@@ -33,6 +34,10 @@ func _ready() -> void:
 	visible = false
 	core = mount(self, "CoreChassis", MODULES[&"core"], 0.0)
 	core.position.y = 0.94
+	belt_visual = Node3D.new()
+	belt_visual.name = "WornWorkshopBelt"
+	core.add_child(belt_visual)
+	belt_visual.position.y = 0.088
 	var satchel := Node3D.new()
 	satchel.set_script(preload("res://scripts/character/industrial_satchel.gd"))
 	satchel.name = "IndustrialSatchel"
@@ -90,6 +95,9 @@ func replace_forearm(side_index: int, definition: ChassisModuleDefinition) -> bo
 func _process(delta: float) -> void:
 	if actor.equipment == null:
 		return
+	if not actor.equipment.changed.is_connected(refresh_belt):
+		actor.equipment.changed.connect(refresh_belt)
+		refresh_belt()
 	var held := actor.equipment.held_item()
 	var holding := is_instance_valid(held) and not actor.equipment.placing
 	animate(delta, holding, actor.placement.is_active())
@@ -103,6 +111,13 @@ func _process(delta: float) -> void:
 		clear_display_item()
 	else:
 		update_display_item(held if holding and held.visible else null)
+
+func refresh_belt() -> void:
+	WorkshopEquipmentVisual.build_belt(belt_visual, actor.equipment.workshop.belt)
+	if not _exterior_mesh_layers.is_empty():
+		for mesh: MeshInstance3D in belt_visual.find_children("*", "MeshInstance3D", true, false):
+			_exterior_mesh_layers[mesh] = mesh.layers
+			mesh.layers = EXTERNAL_ONLY
 
 func update_eye_arm(active: bool) -> void:
 	if active and _exterior_mesh_layers.is_empty():
@@ -269,6 +284,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			if reaching:
 				wrist_goal = Basis(Vector3.RIGHT, clampf(gaze - shoulder.rotation.x - forearm.rotation.x, -0.70, 0.70)) if tool_hand else Basis.IDENTITY
 		hand.quaternion = hand.quaternion.slerp(wrist_goal.get_rotation_quaternion(), blend)
+		var item := actor.equipment.held_item()
+		EquipmentGrip.pose_hand(hand, item.definition.grip if tool_hand and item != null else null)
 
 func prone_tool_basis(aim_blend: float) -> Basis:
 	var carry_basis := actor.global_basis * Basis(Vector3.RIGHT, 0.06)
@@ -324,25 +341,26 @@ func update_display_item(item: InteractableObject) -> void:
 		displayed_item = item
 		if is_instance_valid(item):
 			var socket := right_grip()
-			for child in item.find_children("*", "MeshInstance3D", true, false):
+			for child in WorkshopEquipmentVisual.model_meshes(item):
 				var source := child as MeshInstance3D
 				original_layers[source] = source.layers
 				source.layers = FIRST_PERSON_ITEM
 				var display := MeshInstance3D.new()
+				display.set_meta(&"transient_held_display", true)
 				display.mesh = source.mesh
 				display.material_override = source.material_override
 				socket.add_child(display)
 				display_meshes[source] = display
 	if not is_instance_valid(item):
 		return
-	var handle := FasteningTool.HANDLE_CENTER if item is FasteningTool else Vector3.ZERO
+	var handle := WorkshopEquipmentVisual.grip_center(item)
 	for source: MeshInstance3D in display_meshes:
 		if not is_instance_valid(source):
 			continue
 		var display: MeshInstance3D = display_meshes[source]
 		var socket := display.get_parent() as Node3D
 		var gaze := clampf(actor.camera.rotation.x, -0.32, 0.38)
-		var compensation := socket.global_basis.inverse() * actor.global_basis * Basis(Vector3.RIGHT, gaze)
+		var compensation := socket.global_basis.inverse() * actor.global_basis * Basis(Vector3.RIGHT, gaze) * WorkshopEquipmentVisual.grip_basis(item)
 		var model_pose := item.global_transform.affine_inverse() * source.global_transform
 		model_pose.origin -= handle
 		display.transform = Transform3D(compensation, Vector3.ZERO) * model_pose

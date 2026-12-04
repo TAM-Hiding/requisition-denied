@@ -128,7 +128,8 @@ func use(camera: Camera3D, actor: PhysicsBody3D) -> String:
 	return "INSTALLED %s #%d" % [bolt.grade.title, bolt.id]
 
 func hud_text() -> String:
-	return "UNI-BOLT™  |  %s  |  %s  |  %d/%d  ·  %d IN RESERVE" % [
+	return "%s™  |  %s  |  %s  |  %d/%d  ·  %d IN RESERVE" % [
+		definition.properties.get("hud_name", "UNI-BOLT"),
 		"REMOVE" if removing else "INSTALL", GRADES[grade_index].title.to_upper(), rounds.size(), CAPACITY, recovered.size()]
 
 func inventory_state() -> Dictionary:
