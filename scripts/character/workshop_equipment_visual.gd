@@ -2,16 +2,10 @@ class_name WorkshopEquipmentVisual
 extends RefCounted
 
 static func grip_basis(item: InteractableObject) -> Basis:
-	if item.definition.properties.get("workshop_kind") == &"hammer":
-		return Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.FORWARD, PI / 2)
-	return Basis.IDENTITY
+	return item.definition.grip.model_basis() if item.definition.grip != null else Basis.IDENTITY
 
 static func grip_center(item: InteractableObject) -> Vector3:
-	if item is FasteningTool:
-		return FasteningTool.HANDLE_CENTER
-	if item.definition.properties.get("workshop_kind") == &"hammer":
-		return Vector3(0, 0, 0.055)
-	return Vector3.ZERO
+	return item.definition.grip.center if item.definition.grip != null else Vector3.ZERO
 
 ## Ignore the hidden live root but cross only explicitly mounted child bodies.
 ## Hidden contents have their own rendering policy in the worn rig.

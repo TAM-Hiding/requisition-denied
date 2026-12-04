@@ -8,6 +8,7 @@ var status: Label
 var cards: Array[Button] = []
 var markers: Array[Panel] = []
 var highlight: Panel
+var displacement: Array[Label] = []
 var menu: PopupMenu
 var pressed_actions: Dictionary[int, Callable] = {}
 
@@ -51,6 +52,7 @@ func refresh() -> void:
 		marker.queue_free()
 	markers.clear()
 	highlight.hide()
+	clear_displacement()
 	var belt := workshop().belt
 	if not is_instance_valid(belt):
 		caption.text = "TOOL BELT"
@@ -178,8 +180,9 @@ func destination(at: Vector2, data: Variant) -> Dictionary:
 		var module := item as WorkshopWearable
 		var direction := belt.mounts[module].y if belt.mounts.has(module) else 0
 		var start := cell - int(data.get("offset", 0))
-		return {"issue": workshop().mount_issue(item, start, direction), "cell": start,
-			"footprint": item.footprint, "action": workshop().install.bind(item, start, direction)}
+		var plan := workshop().plan_rearrangement(module, start, direction)
+		plan.merge({"cell": start, "footprint": module.footprint, "action": workshop().rearrange.bind(module, start, direction)})
+		return plan
 	var attachment := occupant(cell)
 	if attachment == null:
 		return {"issue": "No pouch or holster at this position.", "cell": cell, "footprint": 1}
@@ -203,6 +206,24 @@ func can_rail_drop(at: Vector2, data: Variant) -> bool:
 	frame.set_border_width_all(2)
 	highlight.add_theme_stylebox_override("panel", frame)
 	highlight.show()
+	clear_displacement()
+	if valid and target.has("mounts"):
+		for module: WorkshopWearable in target.mounts:
+			var next: Vector2i = target.mounts[module]
+			if not workshop().belt.mounts.has(module) or workshop().belt.mounts[module] == next:
+				continue
+			if module == screen.drag_item(data):
+				continue
+			var outline := InventoryScreen.label(module.definition.display_name, 11)
+			outline.clip_text = true
+			outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			outline.position = Vector2(4 + next.x * cell_width, rail.size.y - 29)
+			outline.size = Vector2(module.footprint * cell_width - 3, 24)
+			var planned := InventoryScreen.style(Color("#3e585c"))
+			planned.set_content_margin_all(4)
+			outline.add_theme_stylebox_override("normal", planned)
+			rail.add_child(outline)
+			displacement.append(outline)
 	status.text = "Release to place." if valid else "DENIED · " + target.issue
 	return valid
 
@@ -212,9 +233,16 @@ func drop_on_rail(at: Vector2, data: Variant) -> void:
 		var issue: String = target.action.call()
 		screen.transfer_finished.call_deferred(issue)
 
+func clear_displacement() -> void:
+	for label in displacement:
+		rail.remove_child(label)
+		label.queue_free()
+	displacement.clear()
+
 func _process(_delta: float) -> void:
 	if highlight.visible and (not get_viewport().gui_is_dragging() or not rail.get_global_rect().has_point(get_global_mouse_position())):
 		highlight.hide()
+		clear_displacement()
 		if workshop().available():
 			status.text = "Drag attachments to move them. Right-click for actions."
 
@@ -227,6 +255,9 @@ func module_input(event: InputEvent, attachment: WorkshopWearable) -> void:
 		return
 	menu.clear()
 	pressed_actions.clear()
+	var held := screen.actor.equipment.held_item()
+	if is_instance_valid(held) and not held is WorkshopWearable:
+		add_action("Store held item here", workshop().store_in.bind(held, attachment))
 	add_action("Move to satchel", workshop().detach.bind(attachment, false))
 	add_action("Place on floor", workshop().detach.bind(attachment, true))
 	if attachment.reversible:

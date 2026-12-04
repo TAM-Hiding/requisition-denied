@@ -18,6 +18,7 @@ var view_yaw := 0.0
 var view_tilt := 0.25
 var bag_angle := 0.0
 var dumping := false
+var allow_dump := true
 var inversion_time := 0.0
 var _rmb_pending := false
 var _rmb_consumed := false
@@ -173,13 +174,13 @@ func advance_gestures(delta: float) -> void:
 				return
 			interior.begin_plow(_press_hit.position + _press_hit.normal * 0.028)
 			update_pointer_target()
-	if orbiting:
+	if orbiting and allow_dump:
 		bag_angle = clampf(view_tilt - 0.65, 0.0, PI)
 	elif bag_angle > 0:
 		bag_angle = move_toward(bag_angle, 0.0, delta * 3.0)
 		view_tilt = 0.65 + bag_angle
 	update_bag_orientation()
-	if opening_direction().dot(Vector3.UP) <= cos(deg_to_rad(tuning.inversion_degrees)):
+	if allow_dump and opening_direction().dot(Vector3.UP) <= cos(deg_to_rad(tuning.inversion_degrees)):
 		inversion_time += delta
 		if inversion_time >= tuning.inversion_dwell and not container.items().is_empty():
 			dumping = true
@@ -315,7 +316,7 @@ func _gui_input(event: InputEvent) -> void:
 		queue_redraw()
 		if orbiting:
 			view_yaw += event.relative.x * 0.006
-			view_tilt = clampf(view_tilt + event.relative.y * 0.006, 0.08, PI + 0.65)
+			view_tilt = clampf(view_tilt + event.relative.y * 0.006, 0.08, PI + 0.65 if allow_dump else 0.85)
 			update_camera()
 		elif bag_angle <= 0.001:
 			var hit := interior.pick(camera, cursor)

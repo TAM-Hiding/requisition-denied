@@ -2,7 +2,7 @@ class_name EquipmentCheckpoint
 extends RefCounted
 ## A development checkpoint for the authored Hall equipment, not a world save.
 const PATH := "user://equipment_checkpoint.json"
-const VERSION := 1
+const VERSION := 2
 
 static func exists(path := PATH) -> bool:
 	return FileAccess.file_exists(path)
@@ -13,6 +13,9 @@ static func save(bench: WorkshopEquipmentBench, path := PATH) -> String:
 	if not workshop.ready_to_transfer():
 		return "Finish moving or emptying equipment before saving."
 	var definitions := bench.registry
+	for attachment: WorkshopWearable in bench.packed_belt.mounts:
+		if definitions.get(attachment.definition.object_id) != attachment:
+			return "Checkpoint supports registered belt attachments. Remove the demonstration pouch before saving."
 	var sources: Array[InventoryContainer] = [equipment.container]
 	for item in definitions.values():
 		if item is WorkshopWearable and item.storage != null:
@@ -40,6 +43,9 @@ static func save(bench: WorkshopEquipmentBench, path := PATH) -> String:
 			var mount := bench.packed_belt.mounts[item as WorkshopWearable]
 			record = {"where": "mounted", "cell": mount.x, "direction": mount.y}
 		elif item.storage_owner != null:
+			var source := item.storage_owner
+			if source != equipment.container and resolve_storage(bench, String(source.definition.container_id)) != source:
+				return "Return registered equipment from world containers before saving."
 			record.where = "bag" if item.storage_owner == equipment.container else String(item.storage_owner.definition.container_id)
 			record.order = item.storage_owner.items().find(item)
 		elif item.state == InteractableObject.State.WORLD and not item.fastened and not item.has_meta(CraneRigging.ATTACHED_META):
@@ -53,6 +59,9 @@ static func save(bench: WorkshopEquipmentBench, path := PATH) -> String:
 		records[String(id)] = record
 	var bindings := {}
 	for key in workshop.bindings:
+		var id := workshop.bindings[key]
+		if resolve_storage(bench, String(id)) == null:
+			return "Clear the binding for the demonstration pouch before saving."
 		bindings[str(key)] = String(workshop.bindings[key])
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
@@ -70,9 +79,23 @@ static func load_into(bench: WorkshopEquipmentBench, path := PATH) -> String:
 	if file == null or file.get_length() > 262144:
 		return "Missing or oversized checkpoint."
 	var data: Variant = JSON.parse_string(file.get_as_text())
-	if not data is Dictionary or data.get("version") != VERSION or not data.get("equipment") is Dictionary or not data.get("bindings") is Dictionary:
+	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != VERSION) or not data.get("equipment") is Dictionary or not data.get("bindings") is Dictionary:
 		return "Unsupported checkpoint format."
 	var plan := validate(bench, data)
+	var recovered_name := ""
+	if plan.has("legacy_unpack"):
+		var item: InteractableObject = plan.legacy_unpack
+		var recovery: Variant = recovery_pose(bench, plan.recovery_envelope, data.equipment, plan.planned_mounts)
+		if recovery != null:
+			var moved: Dictionary = data.duplicate(true)
+			var id := String(item.definition.object_id)
+			var old_order: int = int(moved.equipment[id].order)
+			for entry: Dictionary in moved.equipment.values():
+				if entry.get("where") == "bag" and int(entry.get("order", -1)) > old_order:
+					entry.order = int(entry.order) - 1
+			moved.equipment[id] = {"where": "world", "pose": InventoryItem.transform_array(recovery)}
+			plan = validate(bench, moved)
+			recovered_name = item.definition.display_name
 	if plan.has("issue"):
 		return plan.issue
 
@@ -99,7 +122,33 @@ static func load_into(bench: WorkshopEquipmentBench, path := PATH) -> String:
 		restore_tool(item, plan.tools[item])
 	workshop.bindings = plan.bindings
 	equipment.container.changed.emit()
+	if not recovered_name.is_empty():
+		equipment.feedback.emit("%s is beside the bench because its updated size exceeds the old satchel packing." % recovered_name)
 	return ""
+
+static func recovery_pose(bench: WorkshopEquipmentBench, envelope: AABB, records: Dictionary, mounts: Dictionary) -> Variant:
+	var occupied: Array[AABB] = []
+	for id in records:
+		var record: Variant = records[id]
+		if not record is Dictionary or record.get("where") != "world":
+			continue
+		var item := bench.registry.get(StringName(id)) as InteractableObject
+		var pose: Variant = InventoryItem.parse_pose(record.get("pose"))
+		if item != null and pose != null:
+			var bounds := bench.packed_belt.envelope(mounts) if item == bench.packed_belt else ContainerPacking.local_bounds(item)
+			occupied.append(pose * bounds)
+	var shape := BoxShape3D.new()
+	shape.size = envelope.size
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = 1 | 2 | 16
+	for offset: Vector3 in [Vector3(1.45, 0, 1.75), Vector3(1.75, 0, 2.20), Vector3(2.1, 0, 1.55)]:
+		var origin := bench.to_global(offset + Vector3.UP * (0.05 - envelope.position.y))
+		query.transform = Transform3D(Basis.IDENTITY, origin + envelope.get_center())
+		var candidate := AABB(origin + envelope.position, envelope.size).grow(0.005)
+		if bench.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty() 				and not occupied.any(func(box: AABB) -> bool: return candidate.intersects(box)):
+			return Transform3D(Basis.IDENTITY, origin)
+	return null
 
 static func restore_contents(source: InventoryContainer, items: Array) -> void:
 	for item in items:
@@ -115,7 +164,7 @@ static func validate(bench: WorkshopEquipmentBench, data: Dictionary) -> Diction
 
 	var occupied := {}
 	var order := {}
-	var legacy_catalog: bool = data.equipment.size() == registry.size() - 1 and not data.equipment.has(String(WorkshopEquipmentBench.DEEP))
+	var legacy_catalog: bool = data.get("version") == 1 and data.equipment.size() == registry.size() - 1 and not data.equipment.has(String(WorkshopEquipmentBench.DEEP))
 	if (data.equipment.size() != registry.size() and not legacy_catalog) or equipment.held_item() != null \
 			or equipment.workshop.available() or belt.mounts.size() > 0 or not equipment.container.items().is_empty():
 		return {"issue": "Checkpoint requires a fresh equipment station with the same item catalog."}
@@ -199,7 +248,18 @@ static func validate(bench: WorkshopEquipmentBench, data: Dictionary) -> Diction
 		var spec: ContainerDefinition = storage.definition
 		if mass_kg > spec.maximum_mass_kg + 0.000001 or volume > spec.effective_capacity_m3() + 0.000001 \
 				or ContainerPacking.plan(candidates, spec.packing_dimensions()).size() != candidates.size():
-			return {"issue": "Stored equipment exceeds physical container capacity."}
+			var failure := {"issue": "Stored equipment exceeds physical container capacity."}
+			if data.get("version") == 1 and storage == equipment.container:
+				failure.planned_mounts = plan.mounts
+				var long_pouch := registry.get(WorkshopEquipmentBench.LARGE) as WorkshopWearable
+				if placed.has(long_pouch):
+					failure.legacy_unpack = long_pouch
+					var size := InventoryItem.from_body(long_pouch).dimensions()
+					failure.recovery_envelope = AABB(-size / 2.0, size)
+				elif placed.has(belt) and plan.mounts.has(long_pouch):
+					failure.legacy_unpack = belt
+					failure.recovery_envelope = belt.envelope(plan.mounts)
+			return failure
 	plan.bindings.clear()
 	for key in data.bindings:
 		if key not in ["2", "3", "4", "5", "6", "7", "8", "9"] or not data.bindings[key] is String:

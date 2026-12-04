@@ -284,6 +284,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			if reaching:
 				wrist_goal = Basis(Vector3.RIGHT, clampf(gaze - shoulder.rotation.x - forearm.rotation.x, -0.70, 0.70)) if tool_hand else Basis.IDENTITY
 		hand.quaternion = hand.quaternion.slerp(wrist_goal.get_rotation_quaternion(), blend)
+		var item := actor.equipment.held_item()
+		EquipmentGrip.pose_hand(hand, item.definition.grip if tool_hand and item != null else null)
 
 func prone_tool_basis(aim_blend: float) -> Basis:
 	var carry_basis := actor.global_basis * Basis(Vector3.RIGHT, 0.06)

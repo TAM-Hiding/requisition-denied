@@ -67,7 +67,9 @@ func admission(item: InteractableObject, outgoing: InteractableObject = null, so
 	for index in 3:
 		if not is_finite(opening[index]) or item_axes[index] > opening[index] + 0.000001:
 			return "Item dimensions exceed the container opening."
-	var mass := mass_kg() - (outgoing.mass if contains(outgoing) else 0.0) + item.mass
+	var nested_owner := source.get_parent() as InteractableObject if source != null else null
+	var carried := nested_owner != null and nested_owner.storage_owner == self and contains(nested_owner)
+	var mass := mass_kg() - (outgoing.mass if contains(outgoing) else 0.0) + (0.0 if carried else item.mass)
 	if not is_finite(item.mass) or item.mass <= 0 or mass > definition.maximum_mass_kg + 0.000001:
 		return "Container structural mass rating exceeded."
 	var volume := volume_m3() + record.volume_m3()

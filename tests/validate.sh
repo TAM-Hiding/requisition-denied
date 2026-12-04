@@ -30,6 +30,7 @@ run_check --headless --path . --script tests/validate_wayfarer.gd
 run_check --headless --path . --script tests/validate_inventory.gd
 run_check --headless --path . --script tests/validate_workshop_equipment.gd
 run_check --headless --path . --script tests/validate_equipment_interaction.gd
+run_check --headless --path . --script tests/validate_equipment_refinement.gd
 run_check --headless --path . --script tests/validate_main_menu.gd
 bash tests/validate_linux_launcher.sh
 run_check --headless --path . --script tests/validate_satchel.gd

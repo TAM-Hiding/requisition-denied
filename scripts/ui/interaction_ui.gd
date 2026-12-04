@@ -3,6 +3,7 @@ var service := InteractionService.new()
 var crane_control := CraneRemoteControls.new()
 var strap_mode := StrapMode.new()
 var inventory: InventoryScreen
+var container_search: ContainerSearch
 var layout_editor: LayoutEditor
 var hud: Control
 var target: InteractableObject
@@ -15,7 +16,8 @@ var help: Label
 var debug_label: Label
 var crosshair: Control
 var tool_readout: Label
-var equipment_readout: Label
+var equipment_readout: EquipmentDiagnostics
+var location_readout: Label
 var panel: PanelContainer
 var menu_items: VBoxContainer
 var title: Label
@@ -36,6 +38,10 @@ func _ready() -> void:
 	inventory = InventoryScreen.new()
 	inventory.actor = get_parent().get_node("Otis")
 	add_child(inventory)
+	container_search = ContainerSearch.new()
+	container_search.actor = otis
+	inventory.add_child(container_search)
+	inventory.search_requested.connect(open_container_search)
 	inventory.opening.connect(cancel_hold)
 	inventory.opening.connect(crane_control.disconnect_remote)
 	inventory.opening.connect(strap_mode.leave)
@@ -63,18 +69,21 @@ func _ready() -> void:
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	help.position += Vector2(24, -40)
 	hud.add_child(help)
-	equipment_readout = InventoryScreen.label("", 14)
-	equipment_readout.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	equipment_readout.position += Vector2(-655, -115)
-	equipment_readout.size.x = 630
-	equipment_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	equipment_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var equipment_background := InventoryScreen.style(Color(0.06, 0.10, 0.12, 0.88), 0)
-	equipment_background.set_content_margin_all(8)
-	equipment_readout.add_theme_stylebox_override("normal", equipment_background)
+	equipment_readout = EquipmentDiagnostics.new()
+	equipment_readout.workshop = otis.equipment.workshop
+	equipment_readout.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	equipment_readout.offset_left = 18
+	equipment_readout.offset_right = -18
+	equipment_readout.offset_top = -109
+	equipment_readout.offset_bottom = -82
 	hud.add_child(equipment_readout)
 	otis.equipment.changed.connect(update_equipment_readout)
 	update_equipment_readout()
+	location_readout = InventoryScreen.label("", 12)
+	location_readout.add_theme_color_override("font_color", EquipmentDiagnostics.READY)
+	location_readout.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	location_readout.position += Vector2(24, -144)
+	hud.add_child(location_readout)
 	crosshair = Control.new()
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -132,7 +141,7 @@ func _ready() -> void:
 	column.add_child(close)
 	status = Label.new()
 	status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	status.position += Vector2(24, -76)
+	status.position += Vector2(24, -178)
 	hud.add_child(status)
 	otis.equipment.feedback.connect(show_feedback)
 	otis.placement.grab_feedback.connect(show_feedback)
@@ -152,9 +161,11 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func update_equipment_readout() -> void:
-	var workshop := otis.equipment.workshop
-	equipment_readout.visible = workshop.available() or otis.equipment.held_item() != null
-	equipment_readout.text = workshop.summary()
+	equipment_readout.refresh()
+
+func update_location_readout() -> void:
+	var room: FacilityRoom = get_parent().location_at(otis.global_position)
+	location_readout.text = room.readout() if room != null else "ICF-01 WAYFARER\nLOCATION UNREGISTERED"
 
 func equipment_digit(event: InputEvent) -> int:
 	if not event is InputEventKey or not event.pressed or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed:
@@ -169,9 +180,10 @@ func use_equipment_hotkey(digit: int) -> void:
 		show_feedback("DENIED · " + issue)
 
 func _physics_process(delta: float) -> void:
+	update_location_readout()
 	crane_control.update(otis, crane_context_ready())
 	strap_mode.update(strap_context_ready())
-	if inventory.active or layout_editor.active:
+	if inventory.active or container_search.visible or layout_editor.active:
 		return
 	var tool := otis.equipped_tool()
 	if tool != null:
@@ -335,6 +347,9 @@ func _physics_process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not application_focused:
 		get_viewport().set_input_as_handled()
+		return
+	if container_search.visible:
+		container_search.route(event)
 		return
 	if inventory.active:
 		inventory.route(event)
@@ -631,7 +646,7 @@ func rebuild_actions() -> void:
 		button.text = String(action).replace("_", " ").capitalize()
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
-		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store"] and not use_terminal and not repair_component
+		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search"] and not use_terminal and not repair_component
 		if repair_component:
 			button.text += "  [E]"
 		if button.disabled:
@@ -641,7 +656,17 @@ func rebuild_actions() -> void:
 	if menu_items.get_child_count() > 0:
 		menu_items.get_child(0).grab_focus()
 
+func open_container_search(item: InteractableObject) -> void:
+	var issue := container_search.enter(item, hud)
+	if not issue.is_empty():
+		show_feedback("DENIED · " + issue)
+
 func perform_action(action: StringName) -> void:
+	if action == &"open_search" and service.permitted(otis, otis.camera, menu_target, otis.interaction_distance):
+		var item := menu_target
+		close_menu()
+		open_container_search(item)
+		return
 	var station := station_for(menu_target)
 	if action == &"use_terminal" and station != null:
 		close_menu()
@@ -672,6 +697,7 @@ func _notification(what: int) -> void:
 		strap_mode.leave()
 		if is_instance_valid(inventory):
 			inventory.bag.cancel_gestures()
+			container_search.bag.cancel_gestures()
 			inventory.turn_left = false
 			inventory.turn_right = false
 		suspend_tool_input()
@@ -686,7 +712,7 @@ func _notification(what: int) -> void:
 		application_focused = true
 		cancel_hold()
 		if is_instance_valid(otis) and is_instance_valid(otis.placement):
-			otis.placement.set_input_suspended(active_station() != null or inventory.active or layout_editor.active)
+			otis.placement.set_input_suspended(active_station() != null or inventory.active or container_search.visible or layout_editor.active)
 		Input.mouse_mode = _mouse_mode_before_focus_loss
 
 func apply_mechanical_settings() -> void:

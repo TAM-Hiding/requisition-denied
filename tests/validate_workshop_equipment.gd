@@ -107,6 +107,7 @@ func run() -> void:
 	var data: Dictionary = JSON.parse_string(file.get_as_text())
 	file.close()
 	var legacy := data.duplicate(true)
+	legacy.version = 1
 	legacy.equipment.erase(String(WorkshopEquipmentBench.DEEP))
 	var legacy_plan := EquipmentCheckpoint.validate(bench, legacy)
 	check(not legacy_plan.has("issue") and not legacy_plan.world.has(bench.registry[WorkshopEquipmentBench.DEEP]),
@@ -146,6 +147,42 @@ func run() -> void:
 	check(workshop.wear(bench.packed_belt).is_empty() and workshop.choose(3).is_empty(), "Re-equip stored belt with the same loaded attachment and binding")
 	facility.queue_free()
 	await process_frame
+	await legacy_tight_pack(data)
 	DirAccess.remove_absolute(CHECKPOINT)
 	print("RD-016 equipment: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+func legacy_tight_pack(original: Dictionary) -> void:
+	var data := original.duplicate(true)
+	data.version = 1
+	var bag_ids := ["RD016-P2", "RD016-UHOL", "RD016-P1", "RD016-SPARE1", "RD-UNI-BOLT"]
+	var ballast := Transform3D(Basis.IDENTITY, Vector3(-7.0, 1.1, 18.0))
+	data.equipment["RD016-PLUG"] = {"where": "world", "pose": InventoryItem.transform_array(ballast)}
+	var first_spot := Transform3D(Basis.IDENTITY, Vector3(-5.40, 0.09, 21.45))
+	data.equipment["RD016-GAUGE"] = {"where": "world", "pose": InventoryItem.transform_array(first_spot)}
+	data.equipment["RD016-UNI"].erase("origin")
+	for index in bag_ids.size():
+		var entry: Dictionary = data.equipment[bag_ids[index]]
+		entry.where = "bag"
+		entry.order = index
+	var file := FileAccess.open(CHECKPOINT, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	var facility := FACILITY.instantiate()
+	facility.enter_at_hall = true
+	facility.resume_equipment_checkpoint = true
+	facility.equipment_checkpoint_path = CHECKPOINT
+	root.add_child(facility)
+	current_scene = facility
+	await physics_frame
+	await physics_frame
+	await process_frame
+	var bench: WorkshopEquipmentBench = facility.equipment_bench
+	var long_pouch := bench.registry[WorkshopEquipmentBench.LARGE] as WorkshopWearable
+	check(long_pouch.state == InteractableObject.State.WORLD and long_pouch.global_position.distance_to(bench.global_position) < 3.0
+		and long_pouch.storage.contains(bench.registry[WorkshopEquipmentBench.HAMMER])
+		and long_pouch.global_position.distance_to(first_spot.origin) > 0.30
+		and bench.equipment.container.items().size() == 4 and bench.equipment.workshop.available(),
+		"Tight legacy checkpoint keeps the loaded long pouch beside the bench and restores the other records")
+	facility.queue_free()
+	await process_frame

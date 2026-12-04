@@ -59,6 +59,7 @@ func refresh(actor: OtisController) -> void:
 		var forearm := core.get_node(rig.core.get_path_to(limb.forearm)) as Node3D
 		var hand := core.get_node(rig.core.get_path_to(limb.hand)) as Node3D
 		var tool_hand: bool = holding and limb.side > 0
+		EquipmentGrip.pose_hand(hand, item.definition.grip if tool_hand else null)
 		shoulder.rotation.x = 0.38 if tool_hand else 0.0
 		shoulder.rotation.z = limb.side * (0.09 if tool_hand else 0.04)
 		forearm.rotation.x = 0.83 if tool_hand else 0.10
@@ -99,6 +100,8 @@ static func copy_visual(source: Node3D, parent: Node3D) -> Node3D:
 		node = Node3D.new()
 	node.name = source.name
 	node.transform = source.transform
+	if source.has_meta(&"relaxed_finger"):
+		node.set_meta(&"relaxed_finger", source.get_meta(&"relaxed_finger"))
 	parent.add_child(node)
 	for child in source.get_children():
 		if child is Node3D and not child is Camera3D and not child is CollisionObject3D and child.name != &"WornWorkshopBelt" and not child.has_meta(&"transient_held_display"):

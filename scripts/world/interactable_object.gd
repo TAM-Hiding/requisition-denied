@@ -72,6 +72,8 @@ func query_actions() -> Array[StringName]:
 	for action in definition.available_actions:
 		if action not in [&"pick_up", &"move", &"stow", &"lift"]:
 			actions.append(action)
+	if state == State.WORLD and PhysicalContainer.contents_of(self) != null:
+		actions.append(&"open_search")
 	if state == State.WORLD and mobility() != ObjectDefinition.Mobility.FIXED:
 		var root_body := assembly_root() as InteractableObject
 		if not fastened and mobility() == ObjectDefinition.Mobility.CARRYABLE:
@@ -95,4 +97,6 @@ func inspection_information() -> Dictionary:
 	var information := definition.inspection_information()
 	if fastened or mobility() != ObjectDefinition.Mobility.FIXED:
 		information.description += "\n\nFasteners: " + ("Connected assembly" if fastened else "Independent")
+	if PhysicalContainer.contents_of(self) != null:
+		information.description += "\n\n" + PhysicalContainer.exterior(self)
 	return information

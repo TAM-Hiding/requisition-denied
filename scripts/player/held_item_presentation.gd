@@ -18,6 +18,7 @@ var _previous_origin: Vector3
 var _previous_valid: bool = false
 var _at_prone_grip := false
 var _sweep_envelope: SphereShape3D
+var first_person_hand: Node3D
 
 func request_pose(pose: Pose) -> void:
 	requested_pose = pose
@@ -28,6 +29,10 @@ func configure(owner_actor: OtisController, equipment_anchor: Node3D) -> void:
 	process_priority = 5
 
 func track(held: InteractableObject) -> void:
+	if is_instance_valid(first_person_hand):
+		first_person_hand.hide()
+		first_person_hand.queue_free()
+	first_person_hand = null
 	item = held
 	profile = held.definition.held_profile
 	if profile == null:
@@ -44,9 +49,25 @@ func track(held: InteractableObject) -> void:
 		var bounds := profile.envelope.get_debug_mesh().get_aabb()
 		var corner := bounds.position.abs().max(bounds.end.abs())
 		_sweep_envelope.radius = (corner * profile.envelope_transform.basis.get_scale().abs()).length() + profile.envelope_transform.origin.length()
+	if held.definition.grip != null:
+		var rig := actor.get_node("ICF01_Wayfarer") as WayfarerRig
+		first_person_hand = InventoryPreview.copy_visual(rig.right_grip().get_parent(), anchor)
+		EquipmentGrip.pose_hand(first_person_hand, held.definition.grip)
+		if held.definition.grip.camera_aligned:
+			var steel := WorkshopEquipmentVisual.surface("#546167")
+			var dark := WorkshopEquipmentVisual.surface("#303b41")
+			WorkshopEquipmentVisual.box(first_person_hand, Vector3(0.061, 0.24, 0.057), Vector3(0, 0.125, 0), dark)
+			WorkshopEquipmentVisual.box(first_person_hand, Vector3(0.067, 0.17, 0.055), Vector3(0, 0.150, 0.009), steel)
+		for mesh: MeshInstance3D in first_person_hand.find_children("*", "MeshInstance3D", true, false):
+			mesh.layers = WayfarerRig.FIRST_PERSON_ITEM
 	update_pose(0)
+	update_first_person_hand()
 
 func clear() -> void:
+	if is_instance_valid(first_person_hand):
+		first_person_hand.hide()
+		first_person_hand.queue_free()
+	first_person_hand = null
 	item = null
 	profile = null
 	_at_prone_grip = false
@@ -58,6 +79,18 @@ func _process(delta: float) -> void:
 	# Runs after input and physics, before rendering: rotation is checked even
 	# on render frames between physics ticks, including sudden camera turns.
 	update_pose(delta)
+	update_first_person_hand()
+
+func update_first_person_hand() -> void:
+	if not is_instance_valid(first_person_hand):
+		return
+	var show_hand := is_instance_valid(item) and item.visible and actor.camera.is_current() and not station_active and not uses_prone_grip()
+	first_person_hand.visible = show_hand
+	if show_hand:
+		var grip := first_person_hand.get_node("ToolAlignment") as Node3D
+		var socket := Transform3D(WorkshopEquipmentVisual.grip_basis(item).inverse(), WorkshopEquipmentVisual.grip_center(item))
+		var wrist := Basis(Vector3.RIGHT, deg_to_rad(item.definition.grip.camera_wrist_pitch_degrees))
+		first_person_hand.global_transform = item.global_transform * socket * Transform3D(wrist, Vector3.ZERO) * grip.transform.affine_inverse()
 
 func set_station_active(active: bool) -> void:
 	station_active = active
@@ -66,6 +99,7 @@ func set_station_active(active: bool) -> void:
 		item.hide()
 	elif not active:
 		update_pose(0.0)
+	update_first_person_hand()
 
 func query(shape: Shape3D, transform: Transform3D, motion: Vector3 = Vector3.ZERO) -> PhysicsShapeQueryParameters3D:
 	var parameters := PhysicsShapeQueryParameters3D.new()
@@ -83,6 +117,8 @@ func pose_origin_camera() -> Vector3:
 	if item is FasteningTool:
 		var aim := Vector3(0, -FasteningTool.REAR_SIGHT_TIP.y, -0.48)
 		return Vector3(0.27, -0.25, -0.56).lerp(aim, aim_blend)
+	if item.definition.grip == null or not item.definition.grip.camera_aligned:
+		return normal
 	var grip := WorkshopEquipmentVisual.grip_center(item)
 	return normal - actor.camera.global_basis.inverse() * (presentation_basis() * grip)
 
@@ -93,7 +129,9 @@ func sight_replaces_crosshair() -> bool:
 	return absf(tip.x) < 0.001 and absf(tip.y) < 0.001 and -tip.z > actor.camera.near + 0.01
 
 func presentation_basis() -> Basis:
-	return actor.camera.global_basis if item is FasteningTool else anchor.global_basis * WorkshopEquipmentVisual.grip_basis(item)
+	var aligned := item.definition.grip != null and item.definition.grip.camera_aligned
+	var frame := actor.camera.global_basis if item is FasteningTool or aligned else anchor.global_basis
+	return frame * WorkshopEquipmentVisual.grip_basis(item)
 
 func retraction_origin_camera(normal: Vector3, amount: float, depth: float = 1.0) -> Vector3:
 	var direction := -1.0 if normal.x >= 0 else 1.0
@@ -127,8 +165,8 @@ func uses_prone_grip() -> bool:
 func prone_grip_pose() -> Transform3D:
 	var rig := actor.get_node("ICF01_Wayfarer") as WayfarerRig
 	var grip := rig.right_grip()
-	var tool_handle := FasteningTool.HANDLE_CENTER if item is FasteningTool else Vector3.ZERO
-	return grip.global_transform * Transform3D(Basis.IDENTITY, -tool_handle)
+	var basis := WorkshopEquipmentVisual.grip_basis(item)
+	return grip.global_transform * Transform3D(basis, -(basis * WorkshopEquipmentVisual.grip_center(item)))
 
 func prone_pose_clear(pose: Transform3D) -> bool:
 	if profile == null or profile.envelope == null:

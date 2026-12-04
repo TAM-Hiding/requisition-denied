@@ -24,6 +24,7 @@ func _ready() -> void:
 	storage.definition = ContainerDefinition.new()
 	storage.definition.container_id = definition.object_id
 	storage.definition.container_type = &"belt_attachment"
+	storage.definition.interior_style = &"pouch"
 	storage.definition.insertion_dimensions = storage_size
 	storage.definition.capacity_m3 = storage_size.x * storage_size.y * storage_size.z
 	storage.definition.maximum_mass_kg = storage_mass
@@ -34,7 +35,7 @@ func _ready() -> void:
 
 func check_contents(record: InventoryItem) -> String:
 	var item := record.body
-	if item is WorkshopWearable or item is CraneRemote:
+	if item is WorkshopWearable or item is PhysicalContainer or item is CraneRemote:
 		return "This attachment cannot hold another container or the crane remote."
 	var kind: StringName = item.definition.properties.get("workshop_kind", &"uni_bolt" if item is FasteningTool else &"")
 	if not accepted_tools.is_empty() and not accepted_tools.has(kind):
@@ -62,6 +63,17 @@ func mount(attachment: WorkshopWearable, cell: int, direction: int) -> void:
 	mounts[attachment] = Vector2i(cell, direction)
 	attachment.transform = mount_pose(attachment, mounts[attachment])
 	attachment.show()
+	update_envelope()
+	update_mass()
+
+## A validated arrangement keeps existing modules on the same parent.
+func apply_mounts(arrangement: Dictionary) -> void:
+	for attachment: WorkshopWearable in arrangement:
+		if attachment.get_parent() != self:
+			keep_body(attachment, self)
+		mounts[attachment] = arrangement[attachment]
+		attachment.transform = mount_pose(attachment, mounts[attachment])
+		attachment.show()
 	update_envelope()
 	update_mass()
 

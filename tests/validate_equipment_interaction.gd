@@ -93,7 +93,7 @@ func run() -> void:
 	panel.drop_on_rail(point(panel, 2), small_data)
 	await frames(2)
 	check(belt.mounts[small] == Vector2i(2, 0), "Direct rearrangement moves the same pouch")
-	check(not panel.can_rail_drop(point(panel, 0), {"item": long}) and belt.mounts[long].x == 4, "Overlapping multi-cell positions are rejected")
+	check(not panel.can_rail_drop(point(panel, 5), {"item": long}) and belt.mounts[long].x == 4, "A footprint beyond the rail is rejected")
 	check(panel.can_rail_drop(point(panel, 3), wrench_data), "Loose holster from satchel can be remounted")
 	panel.drop_on_rail(point(panel, 3), wrench_data)
 	await frames(2)

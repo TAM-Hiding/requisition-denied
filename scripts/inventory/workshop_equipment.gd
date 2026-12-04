@@ -69,6 +69,30 @@ func install(item: WorkshopWearable, cell: int, direction: int) -> String:
 	bag.changed.emit()
 	return ""
 
+func plan_rearrangement(item: WorkshopWearable, cell: int, direction: int) -> Dictionary:
+	if not ready_to_transfer() or not available() or not is_instance_valid(item):
+		return {"issue": "Equip a belt and finish other transfers first."}
+	var bag := equipment.container
+	if item != equipment.held_item() and not belt.mounts.has(item) and (item.storage_owner != bag or not bag.accessible or not bag.contains(item)):
+		return {"issue": "Take the attachment in hand or from your satchel."}
+	var mounts := BeltArrangement.place(belt, item, cell, direction)
+	if mounts.is_empty():
+		return {"issue": "No belt arrangement fits at this position."}
+	return {"issue": "", "mounts": mounts}
+
+func rearrange(item: WorkshopWearable, cell: int, direction: int) -> String:
+	var proposal := plan_rearrangement(item, cell, direction)
+	if not proposal.issue.is_empty():
+		return proposal.issue
+	var bag := equipment.container
+	if item == equipment.held_item():
+		equipment.release_hand()
+	elif item.storage_owner == bag:
+		bag.commit_remove(item)
+	belt.apply_mounts(proposal.mounts)
+	bag.changed.emit()
+	return ""
+
 func detach(item: WorkshopWearable, to_world: bool) -> String:
 	if not ready_to_transfer() or not available() or not belt.mounts.has(item):
 		return "That attachment is unavailable."

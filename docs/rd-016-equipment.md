@@ -76,3 +76,24 @@ This branch starts from `main` at `2fe0089cff78fca52284205271a4b25a08299970` (RD
 RD-016 leaves the crane and rigid-body calculations on `main` intact. The worn belt and its contents contribute to the actor's carried mass through the existing load interface. The simplified worn belt follows the chassis rig in exterior view and inventory inspection. It shows the mounting order and a representative tool for loaded attachments. The belt and attached pouches also have physical models for carrying and placement.
 
 The wrench and hammer are physical equipment. Seized and broken fasteners, the balance interaction, general hammer strikes, bent-panel correction, and the auxiliary generator example are deferred. These can build on the active-tool identity and the existing fastening and mechanical-mount interfaces.
+
+## RD-016B playtesting
+
+The belt rail previews a complete arrangement when a drop would displace other attachments. Look for the proposed footprint and the destination labels of moved modules. Existing pouch order is preferred. If that order cannot fit, the solver searches for a deterministic alternative. A placement beyond the end of the rail or over the belt's total capacity is denied before any item moves.
+
+The empty **Long utility pouch** fits either service wrench. Its previous internal length was 300 mm. The Chamber wrench is 350 mm long, and the Hall wrench needs clearance beyond its nominal 300 mm length. The revised pouch has a 366 mm usable length. The fit check continues to include the other dimensions, contents, and mass. Checkpoints are saved as version 2 and version 1 remains readable. A tight legacy satchel that relied on the old long pouch envelope may leave the loaded pouch, or the belt containing it, on a clear spot beside the bench. Continue reports the relocation.
+
+The Hall tool is now **Uni-Bolt II™**, with a beveled cherry-red housing and the same fastening specifications as the Chamber tool. The Hall unit keeps its existing item ID and its own ammunition. Use **2** to draw that unit from the preconfigured belt and **4** to check the hammer grip. Press **C** to check the exterior camera, or open inventory and turn the chassis with **Q/E**. The equipment row compacts as the window narrows. The room label tracks Otis across the Hall threshold.
+
+### Physical searching
+
+Find the parts box, maintenance box, open bin, and loaded spares pouch on the personnel equipment bench's lower shelf.
+
+1. Look at the **Maintenance box** and open the **E** menu. **Inspect** shows its condition, dimensions, gross mass, and rating. **Open Search** opens its physical interior. For a held or satchel-stored container, right-click it in inventory and choose **Open / search**.
+2. Use **MMB** to orbit and **LMB** to move a visible item. Hold and move **RMB** to plow items aside. A loose cover plate obscures the gauge pack. Move the plate to see the gauge.
+3. Use wheel down to raise a selected item until it clears the mouth. Release it or select **Retrieve lifted item**. A fitting tool goes to empty hands. Retrieval with occupied hands requires room in the satchel.
+4. With a compatible item held, select **Put held item inside**. Close search with **Esc**, then carry, place, and reopen the same container. The records and gross mass travel with it.
+
+World search uses the physical view. The satchel retains its item grid. Contents stay with the live container for the session. Saved checkpoints cover the registered equipment catalog. Return registered equipment from the demonstration containers and clear any demonstration-pouch binding before saving.
+
+[Automatic displacement](equipment/rd-016b-displacement.webp) · [Uni-Bolt II™ and room/equipment HUD](equipment/rd-016b-uni-bolt-ii.webp) · [Hammer in first person](equipment/rd-016b-hammer-fps.webp) · [Hammer grip in chassis inspection](equipment/rd-016b-hammer-grip.webp) · [Maintenance box with obscured gauge](equipment/rd-016b-container.webp) · [Loaded pouch inspection](equipment/rd-016b-pouch.webp)

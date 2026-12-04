@@ -1,6 +1,7 @@
 class_name InventoryScreen
 extends CanvasLayer
 signal opening
+signal search_requested(item: InteractableObject)
 var actor: OtisController
 var active := false
 var panel: PanelContainer
@@ -429,6 +430,8 @@ func entry_input(event: InputEvent, item: InteractableObject) -> void:
 	if event.button_index != MOUSE_BUTTON_RIGHT:
 		return
 	popup.clear()
+	if PhysicalContainer.contents_of(item) != null:
+		popup.add_item("Open / search", 6)
 	if item is WorkshopWearable and item.mounting_cells > 0:
 		popup.add_item("Wear belt", 5)
 	if actor.equipment.held_item() == item:
@@ -449,6 +452,11 @@ func perform_action(id: int) -> void:
 		feedback.text = "Inspection displayed."
 		return
 	if id == 4:
+		return
+	if id == 6:
+		var target := selected
+		hide_inventory()
+		search_requested.emit(target)
 		return
 	if id == 5:
 		transfer_finished(actor.equipment.workshop.wear(selected as WorkshopWearable))
@@ -480,6 +488,8 @@ func bag_context(item: InteractableObject) -> void:
 		return
 	select_item(item)
 	popup.clear()
+	if PhysicalContainer.contents_of(item) != null:
+		popup.add_item("Open / search", 6)
 	if item is WorkshopWearable and item.mounting_cells > 0:
 		popup.add_item("Wear belt", 5)
 	if actor.equipment.equipment_slot(item) != &"":

@@ -27,7 +27,27 @@ var _barrier_was_blocked := false
 var chassis_seed: Variant = null
 @export var load_approved_layout := true
 
+var rooms: Array[FacilityRoom] = []
+
+func location_at(point: Vector3) -> FacilityRoom:
+	for room in rooms:
+		if room.contains_point(point):
+			return room
+	return null
+
+func register_room(title: String, id: String, parent: Node3D, region: AABB) -> void:
+	var room := FacilityRoom.new()
+	room.title = title
+	room.room_id = id
+	room.bounds = region
+	parent.add_child(room)
+	rooms.append(room)
+
 func _ready() -> void:
+	var hall := $EngineeringTestHall
+	register_room("SYSTEMS TEST CHAMBER", "RD-001", self, AABB(Vector3(-6.2, -0.1, -6.2), Vector3(12.4, 4.2, 12.4)))
+	register_room("ENGINEERING TEST HALL", "ENG-02", hall,
+		AABB(Vector3(-hall.width / 2.0, -0.1, 0), Vector3(hall.width, hall.ceiling_height + 0.1, hall.depth)))
 	$Otis.chassis = AndroidChassis.generate(randi() if chassis_seed == null else int(chassis_seed))
 	var floor_mat := material(Color("343f46"))
 	var wall_mat := material(Color("697579"))
@@ -574,19 +594,30 @@ func build_ram_pillar(dark: Material, amber: Material) -> void:
 	ram_session.configure_ram($Otis, pillar, test_ram, screen, anchor, display)
 	ram_session.active_changed.connect($InteractionUI.set_terminal_active)
 
-func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector3) -> FasteningTool:
+func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector3, revision_ii := false) -> FasteningTool:
 	var dark := material(Color("202c33"))
 	var amber := material(Color("c89a43"))
 	var steel := material(Color("b0bdc4"))
 	var tool := FasteningTool.new()
 	tool.name = node_name
 	tool.system = fastening
-	tool.definition = part_definition(id, "Uni-Bolt™ installation tool", 3.0)
+	tool.definition = part_definition(id, "Uni-Bolt II™" if revision_ii else "Uni-Bolt™ installation tool", 3.0)
+	tool.definition.grip = preload("res://data/grips/uni_bolt.tres")
+	tool.definition.properties["hud_name"] = "UNI-BOLT II" if revision_ii else "UNI-BOLT"
+	if revision_ii:
+		tool.definition.properties["finish"] = "Cherry red"
 	tool.definition.mobility = ObjectDefinition.Mobility.CARRYABLE
 	tool.definition.description = "An industrial two-mode fastening tool. R controls removal mode. Hold RMB for sighting."
 	tool.position = at
 	parent.add_child(tool)
-	box(tool, "Housing", Vector3(0.15, 0.115, 0.23), Vector3(0, 0.04, 0.045), dark)
+	var housing := box(tool, "Housing", Vector3(0.15, 0.115, 0.23), Vector3(0, 0.04, 0.045),
+		material(Color("#b51e3b")) if revision_ii else dark)
+	if revision_ii:
+		var model := housing.get_child(0) as MeshInstance3D
+		model.mesh = revision_housing()
+		for mark in [-0.008, 0.008]:
+			box(tool, "RevisionInlay", Vector3(0.006, 0.002, 0.029),
+				Vector3(mark, 0.098, 0.086), material(Color("#eed3aa")))
 	box(tool, "Barrel", Vector3(0.069, 0.070, 0.14), Vector3(0, 0.042, -0.12), steel)
 	box(tool, "Grip", Vector3(0.073, 0.145, 0.072), Vector3(0, -0.035, 0.10), dark)
 	box(tool, "Magazine", Vector3(0.11, 0.073, 0.12), Vector3(0, -0.055, -0.005), steel)
@@ -608,6 +639,34 @@ func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector
 	tool.configure_removal(controls.removal_behavior, controls.removal_seconds)
 	tool.replenish()
 	return tool
+
+func revision_housing() -> ArrayMesh:
+	# Chamfered cross section with an inset edge band at both ends.
+	var ring := [Vector2(-0.066, -0.0575), Vector2(0.066, -0.0575), Vector2(0.075, -0.0485),
+		Vector2(0.075, 0.0485), Vector2(0.066, 0.0575), Vector2(-0.066, 0.0575),
+		Vector2(-0.075, 0.0485), Vector2(-0.075, -0.0485)]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces := [-0.115, -0.103, 0.103, 0.115]
+	var taper := [0.84, 1.0, 1.0, 0.84]
+	for band in 3:
+		for edge in 8:
+			var a: Vector2 = ring[edge]
+			var b: Vector2 = ring[(edge + 1) % 8]
+			var low_a := Vector3(a.x * taper[band], a.y * taper[band], faces[band])
+			var low_b := Vector3(b.x * taper[band], b.y * taper[band], faces[band])
+			var high_a := Vector3(a.x * taper[band + 1], a.y * taper[band + 1], faces[band + 1])
+			var high_b := Vector3(b.x * taper[band + 1], b.y * taper[band + 1], faces[band + 1])
+			for vertex in [low_a, high_a, high_b, low_a, high_b, low_b]:
+				surface.add_vertex(vertex)
+	for edge in 8:
+		var a: Vector2 = ring[edge] * 0.84
+		var b: Vector2 = ring[(edge + 1) % 8] * 0.84
+		for vertex in [Vector3(0, 0, -0.115), Vector3(a.x, a.y, -0.115), Vector3(b.x, b.y, -0.115),
+				Vector3(0, 0, 0.115), Vector3(b.x, b.y, 0.115), Vector3(a.x, a.y, 0.115)]:
+			surface.add_vertex(vertex)
+	surface.generate_normals()
+	return surface.commit()
 
 func build_uni_bolt_sights(tool: FasteningTool, dark: Material, steel: Material) -> void:
 	var insert := material(Color("78be8e"), true)
