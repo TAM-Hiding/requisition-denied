@@ -102,7 +102,7 @@ static func door(parent: Node3D, size: Vector3, side: float, locker: bool) -> vo
 	for x in [-1, 1]:
 		s.block(Vector3(x*(size.x*0.5-0.012), 0, z-0.001), Vector3(0.009, size.y-0.026, 0.003), &"graphite")
 	for y in [-1, 1]:
-		s.block(Vector3(0, y*(size.y*0.5-0.015), z-0.001), Vector3(size.x-0.029, 0.007, 0.003), &"graphite")
+		s.block(Vector3(0, y*(size.y*0.5-0.015), z-0.001), Vector3(size.x-0.034, 0.007, 0.003), &"graphite")
 	var pull := Vector3(side*size.x*0.33, 0.02, z-0.001)
 	s.casting(pull, Vector3(size.x*0.20, 0.119, 0.006), &"graphite", 0.004)
 	s.block(pull+Vector3(0, 0.032, -0.005), Vector3(size.x*0.14, 0.026, 0.009), &"machined")
@@ -157,25 +157,91 @@ static func shelving(parent: Node3D) -> void:
 		s.tube(Vector3(b.x, a.y, a.z), Vector3(a.x, b.y, b.z), 0.009, &"slate", 6)
 	s.fit(parent, "ShelfBraces", "shelf_braces")
 
+## The same visual tree is mounted on the world body and instanced in the search
+## viewport. Its interior floor and wall faces match the packing volume exactly.
 static func carry_case(body: PhysicalContainer, size: Vector3) -> void:
+	var model := Node3D.new()
+	model.name = "CaseModel"
+	body.add_child(model)
+	body.case_model = model
+	var inner := body.capacity
+	var half := size * 0.5
+	var floor_y := -inner.y * 0.5
+	var style := body.interior_style
+	var finish := &"slate" if style == &"bin" else &"olive"
 	var s := MachineSkin.new()
-	var half := size*0.5
-	var finish := &"slate" if body.interior_style == &"bin" else &"olive"
-	for x in [-1, 1]:
-		s.block(Vector3(x*(half.x-0.007), half.y-0.011, 0), Vector3(0.017, 0.014, size.z-0.010), finish)
-	for z in [-1, 1]:
-		s.block(Vector3(0, half.y-0.011, z*(half.z-0.007)), Vector3(size.x-0.008, 0.014, 0.017), finish)
-		for x in [-0.35, 0.35]:
-			s.block(Vector3(size.x*x, -half.y+0.019, z*(half.z-0.002)), Vector3(0.022, 0.030, 0.010), &"graphite")
-	s.fit(body, "FoldedRim", "rim%s%s" % [str(size), body.interior_style])
-	if body.lid_visual == null:
+	var gauge := (size.x - inner.x) * 0.5
+	s.block(Vector3(0, (floor_y-half.y)*0.5, 0), Vector3(size.x, half.y+floor_y, size.z), &"graphite")
+	for side: float in [-1, 1]:
+		s.block(Vector3(side*(half.x-gauge*0.5), 0, 0), Vector3(gauge,inner.y,size.z), finish)
+		s.block(Vector3(0, 0, side*(half.z-gauge*0.5)), Vector3(inner.x,inner.y,gauge), finish)
+		# Center the folded rim across the wall thickness, clear of the opening.
+		s.block(Vector3(side*(half.x-gauge*0.5),inner.y*0.5+0.002,0),Vector3(gauge,0.004,size.z),&"cast")
+		s.block(Vector3(0,inner.y*0.5+0.002,side*(half.z-gauge*0.5)),Vector3(inner.x,0.004,gauge),&"cast")
+		if style == &"crate":
+			for end: float in [-1, 1]:
+				s.casting(Vector3(side*(half.x-0.008),0,end*(half.z-0.008)),Vector3(0.021,inner.y-0.003,0.022),&"graphite",0.002)
+			s.casting(Vector3(side*(half.x+0.002),0.009,0),Vector3(0.005,0.034,size.z*0.33),&"graphite",0.003)
+			for end: float in [-1, 1]:
+				s.block(Vector3(side*(half.x+0.006),0.007,end*size.z*0.13),Vector3(0.014,0.024,0.012),&"machined")
+			s.block(Vector3(side*(half.x+0.012),0.014,0),Vector3(0.009,0.012,size.z*0.28),&"cast")
+	s.fit(model,"CaseShell")
+	var front := Vector3(0,-inner.y*0.12,half.z)
+	case_badge(model, body.markings, front, size.x*0.62)
+	if style == &"bin":
 		return
+	var hinge := Node3D.new()
+	hinge.name = "LidHinge"
+	hinge.position = Vector3(0,inner.y*0.5+0.009,-half.z)
+	model.add_child(hinge)
+	body.lid_hinge = hinge
+	var lid := Node3D.new()
+	lid.name = "Lid"
+	hinge.add_child(lid)
+	lid.position.z = half.z
+	body.lid_visual = lid
 	s = MachineSkin.new()
-	for x in [-0.32, 0.32]:
-		s.casting(Vector3(size.x*x, 0.008, 0), Vector3(0.014, 0.010, size.z*0.76), finish, 0.003)
-	if body.interior_style == &"toolbox":
-		for x in [-0.055, 0.055]:
-			s.casting(Vector3(x, 0.013, -0.001), Vector3(0.025, 0.016, 0.036), &"graphite", 0.004)
-			s.tube(Vector3(x, 0.018, 0), Vector3(x, 0.021, 0.040), 0.005, &"machined", 10)
-		s.tube(Vector3(-0.055, 0.021, 0.04), Vector3(0.055, 0.021, 0.04), 0.008, &"rubber", 14)
-	s.fit(body.lid_visual, "PressedLid", "lid%s%s" % [str(size), body.interior_style])
+	s.casting(Vector3.ZERO,Vector3(size.x,0.010,size.z),finish,0.004)
+	for side: float in [-1, 1]:
+		s.casting(Vector3(side*size.x*0.32,0.006,0), Vector3(0.014,0.009,size.z*0.77),finish,0.003)
+		s.block(Vector3(side*size.x*0.36,-0.0065,0),Vector3(0.008,0.003,size.z*0.78),&"cast")
+		var joint := Vector3(side*size.x*0.31,0,-half.z)
+		s.tube(joint-Vector3.RIGHT*0.018,joint+Vector3.RIGHT*0.018,0.0065,&"machined",10)
+		if style == &"toolbox":
+			s.casting(Vector3(side*0.055,0.011,-0.001),Vector3(0.025,0.013,0.036),&"graphite",0.004)
+			s.tube(Vector3(side*0.055,0.017,0),Vector3(side*0.055,0.023,0.040),0.005,&"machined",10)
+	if style == &"toolbox":
+		s.tube(Vector3(-0.055,0.023,0.040),Vector3(0.055,0.023,0.040),0.008,&"rubber",14)
+	s.fit(lid,"PressedLid")
+	# A maker's strip on the underside becomes readable as the lid swings up.
+	var strip := Node3D.new()
+	lid.add_child(strip)
+	strip.transform = Transform3D(Basis(Vector3.RIGHT, PI*0.5),Vector3(0,-0.005,0))
+	case_badge(strip,body.markings,Vector3.ZERO,size.x*0.57)
+	s = MachineSkin.new()
+	for side: float in [-1, 1]:
+		var latch := Vector3(side*size.x*0.31, inner.y*0.34,half.z+0.002)
+		s.casting(latch,Vector3(0.023,0.030,0.007),&"machined",0.002)
+		s.block(latch+Vector3(0,0.001,0.005),Vector3(0.012,0.017,0.003),&"cast")
+	s.fit(model,"Latches")
+
+static func case_badge(parent: Node3D, caption: String, at: Vector3, width: float) -> void:
+	var height := width * 0.12
+	var plate := MachineSkin.new()
+	plate.block(at + Vector3.BACK * 0.0006, Vector3(width, height, 0.0012), &"graphite")
+	plate.fit(parent, "AssetTag")
+	# Mesh lettering also travels through the held-item mesh projection.
+	var type := TextMesh.new()
+	type.text = caption
+	type.depth = 0.0
+	type.pixel_size = 0.001
+	type.font_size = 32
+	var bounds := type.get_aabb()
+	var factor := minf(width * 0.91 / bounds.size.x, height * 0.68 / bounds.size.y)
+	var letters := MeshInstance3D.new()
+	letters.name = "AssetMarking"
+	letters.mesh = type
+	letters.material_override = FacilityPalette.get_surface(&"ivory")
+	letters.scale = Vector3.ONE * factor
+	letters.position = at + Vector3.BACK * 0.0018 - bounds.get_center() * factor
+	parent.add_child(letters)

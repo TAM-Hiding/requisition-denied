@@ -43,6 +43,7 @@ func wear(item: WorkshopWearable, from_world := false) -> String:
 	else:
 		return "Pick up the belt or select it in the satchel first."
 	belt = item
+	FacilitySound.play(equipment.actor, &"belt", 0.75, equipment.rig().belt_visual.global_position)
 	WorkshopWearable.keep_body(belt, equipment.actor)
 	bag.changed.emit()
 	return ""
@@ -54,6 +55,7 @@ func take_off(to_world: bool) -> String:
 	var issue := move_out(item, to_world)
 	if issue.is_empty():
 		belt = null
+		FacilitySound.play(equipment.actor, &"belt", 0.57, equipment.rig().belt_visual.global_position)
 		equipment.container.changed.emit()
 	return issue
 
@@ -79,6 +81,7 @@ func install(item: WorkshopWearable, cell: int, direction: int) -> String:
 		bag.commit_remove(item)
 	belt.mount(item, cell, direction)
 	bag.changed.emit()
+	FacilitySound.play(equipment.actor, &"pouch", 0.65, equipment.rig().worn_anchor(item).global_position)
 	return ""
 
 func plan_rearrangement(item: WorkshopWearable, cell: int, direction: int) -> Dictionary:
@@ -101,15 +104,20 @@ func rearrange(item: WorkshopWearable, cell: int, direction: int) -> String:
 		equipment.release_hand()
 	elif item.storage_owner == bag:
 		bag.commit_remove(item)
+	var changed_mounts: bool = belt.mounts != proposal.mounts
 	belt.apply_mounts(proposal.mounts)
 	bag.changed.emit()
+	if changed_mounts:
+		FacilitySound.play(equipment.actor, &"pouch", 0.65, equipment.rig().worn_anchor(item).global_position)
 	return ""
 
 func detach(item: WorkshopWearable, to_world: bool) -> String:
 	if not ready_to_transfer() or not available() or not belt.mounts.has(item):
 		return "That attachment is unavailable."
+	var socket_point := equipment.rig().worn_anchor(item).global_position
 	var issue := move_out(item, to_world)
 	if issue.is_empty():
+		FacilitySound.play(equipment.actor, &"pouch", 0.55, socket_point)
 		equipment.container.changed.emit()
 	return issue
 
@@ -173,6 +181,7 @@ func transfer(item: InteractableObject, destination: InventoryContainer, during_
 	else:
 		source.commit_remove(item)
 	destination.commit_insert(item)
+	storage_sound(item, destination, false)
 	if source != null:
 		source.changed.emit()
 	destination.changed.emit()
@@ -233,6 +242,7 @@ func stow_hand() -> String:
 		return "Cannot stow active equipment. " + issue
 	equipment.release_hand()
 	source.commit_insert(held)
+	storage_sound(held, source, false)
 	source.changed.emit()
 	if source != equipment.container:
 		equipment.changed.emit()
@@ -265,12 +275,23 @@ func equip_stored(source: InventoryContainer, item: InteractableObject) -> Strin
 		destination.commit_insert(active)
 	equipment.equip_from_storage(item)
 	hand_origin = source
+	if active != null:
+		storage_sound(active, destination, false)
+	storage_sound(item, source, true)
 	if active != null and destination != source:
 		destination.changed.emit()
 	source.changed.emit()
 	if active == null or destination != equipment.container:
 		equipment.changed.emit()
 	return ""
+
+func storage_sound(item: InteractableObject, slot: InventoryContainer, drawn: bool) -> void:
+	var docked := is_instance_valid(thigh_socket) and slot == thigh_socket.storage and item is FasteningTool
+	var cue := (&"dock_out" if drawn else &"dock_in") if docked else (&"tool_draw" if drawn else &"tool_stow")
+	var weight := clampf(0.48 + 0.12 * item.mass, 0.48, 0.78)
+	var rig := equipment.rig()
+	var mount := rig.satchel_visual if slot == equipment.container else rig.worn_anchor(slot.get_parent() as WorkshopWearable)
+	FacilitySound.play(equipment.actor, cue, weight, mount.global_position)
 
 func summary() -> String:
 	var active := equipment.held_item()

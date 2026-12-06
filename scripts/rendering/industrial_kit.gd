@@ -178,18 +178,21 @@ func fasten_plate(at: Vector3, width: float, height: float) -> void:
 			var stud := at + Vector3(side * width * 0.5, level * height * 0.5, 0)
 			pipe(stud, stud + Vector3.BACK * 0.012, minf(0.018, height * 0.15), "machined", "rivet")
 
-func panel_box(at: Vector3, size: Vector2, finish_key: String, disconnect := false) -> void:
+func panel_box(at: Vector3, size: Vector2, finish_key: String, machine := &"") -> void:
 	box(at + Vector3.BACK * 0.092, Vector3(size.x, size.y, 0.184), "graphite")
 	box(at + Vector3.BACK * 0.196, Vector3(size.x - 0.032, size.y - 0.035, 0.038), finish_key)
 	for y in [-0.31, 0.31]:
 		pipe(at + Vector3(-size.x * 0.48, y * size.y - 0.045, 0.20), at + Vector3(-size.x * 0.48, y * size.y + 0.045, 0.20), 0.017, "machined")
-	if disconnect:
-		box(at + Vector3(0.10, -0.10, 0.231), Vector3(0.17,0.22,0.028), "graphite")
-		box(at + Vector3(0.10, -0.071, 0.273), Vector3(0.042,0.12,0.066), "red", Basis(Vector3.RIGHT, -0.35))
+	if machine != &"":
+		var control := PlantSwitch.new()
+		control.name = "Disconnect"
+		mount.add_child(control)
+		control.position = at + Vector3(0.06, -0.04, 0.225)
+		control.build(machine)
 	else:
 		box(at + Vector3(size.x * 0.33, -0.048, 0.236), Vector3(0.028,0.115,0.043), "graphite")
-	for i in 3:
-		box(at + Vector3(-size.x * 0.20 + i * 0.055, size.y * 0.30, 0.22), Vector3(0.035,0.03,0.014), "warm_lamp" if i == 0 else "plastic")
+		for i in 3:
+			box(at + Vector3(-size.x * 0.20 + i * 0.055, size.y * 0.30, 0.22), Vector3(0.035,0.03,0.014), "plastic")
 
 func grille(at: Vector3, size: Vector2, finish_key := "slate") -> void:
 	box(at, Vector3(size.x, size.y, 0.10), finish_key)
@@ -207,13 +210,15 @@ func pump(at: Vector3) -> void:
 	box(at + Vector3(0,-0.29,0), Vector3(1.82,0.07,0.53), "slate")
 	for x in [-0.72,-0.25,0.48]:
 		box(at + Vector3(x,-0.21,0), Vector3(0.11,0.14,0.41), "cast")
-	pipe(at + Vector3(-0.91,0,0), at + Vector3(-0.16,0,0), 0.22, "teal")
+	var motor := IndustrialKit.new(mount, "PumpMotor", at)
+	motor.pipe(Vector3(-0.91,0,0), Vector3(-0.16,0,0), 0.22, "teal")
 	for i in 12:
 		var angle := i * TAU / 12.0
 		var ridge := Vector3(0,cos(angle),sin(angle)) * 0.219
-		pipe(at + Vector3(-0.80,0,0) + ridge, at + Vector3(-0.24,0,0) + ridge, 0.020,"teal")
-	flange(at + Vector3(-0.87,0,0), Vector3.LEFT, 0.227)
-	box(at + Vector3(-0.56,0.245,0), Vector3(0.24,0.12,0.20), "graphite")
+		motor.pipe(Vector3(-0.80,0,0) + ridge, Vector3(-0.24,0,0) + ridge, 0.020,"teal")
+	motor.flange(Vector3(-0.87,0,0), Vector3.LEFT, 0.227)
+	motor.box(Vector3(-0.56,0.245,0), Vector3(0.24,0.12,0.20), "graphite")
+	motor.finish()
 	pipe(at + Vector3(-0.16,0,0), at + Vector3(0.29,0,0), 0.11, "yellow")
 	pipe(at + Vector3(0.26,0,0), at + Vector3(0.60,0,0), 0.26, "cast")
 	flange(at + Vector3(0.61,0,0), Vector3.RIGHT, 0.20, true)
@@ -221,16 +226,18 @@ func pump(at: Vector3) -> void:
 func extractor(at: Vector3, radius: float) -> void:
 	var front := Vector3.BACK
 	var axis := Basis(Vector3.RIGHT, PI * 0.5)
-	# A dark intake throat sits behind individually pitched stationary fan blades.
+	# A dark intake throat sits behind individually pitched rotor blades.
 	pipe(at - front * 0.08, at + front * 0.07, radius * 1.13, "graphite", "octagon")
 	pipe(at + front * 0.07, at + front * 0.115, radius * 1.05, "rubber")
 	var ring_scale := Basis.from_scale(Vector3(radius * 1.16, radius * 0.45, radius * 1.16))
 	part("octagonal_rim","slate", Transform3D(axis * ring_scale,at + front * 0.15))
 	var inner_scale := Basis.from_scale(Vector3(radius * 1.02,radius * 0.30,radius * 1.02))
 	part("rim","cast",Transform3D(axis * inner_scale,at + front * 0.16))
+	var rotor := IndustrialKit.new(mount, "ExtractorRotor", at + front * 0.28)
 	for i in 7:
 		var blade_basis := Basis(front,TAU * i / 7.0 + 0.16) * Basis.from_scale(Vector3.ONE * radius)
-		part("blade","cream",Transform3D(blade_basis,at + front * 0.28))
+		rotor.part("blade","cream",Transform3D(blade_basis,Vector3.ZERO))
+	rotor.finish()
 	for i in 8:
 		var angle := TAU * (i + 0.5) / 8.0
 		var radial := Vector3(cos(angle),sin(angle),0)
@@ -263,13 +270,14 @@ func lettering(caption: String, at: Vector3, width: float, height: float, ink: C
 
 func enamel(at: Vector3, size: Vector2, title: String, code := "") -> void:
 	box(at, Vector3(size.x, size.y, 0.048), "ivory")
-	var face := at + Vector3.BACK * 0.027
+	var face := at + Vector3.BACK * 0.024
 	var ink := Color("#263635")
 	if code.is_empty():
-		lettering(title, face, size.x * 0.86, size.y * 0.54, ink)
+		lettering(title, face + Vector3.BACK * 0.0012, size.x * 0.86, size.y * 0.54, ink)
 	else:
 		var tab := size.x * 0.21
-		box(face + Vector3(-(size.x - tab) * 0.5, 0, 0), Vector3(tab,size.y,0.005), "teal")
-		lettering(code, face + Vector3(-(size.x - tab) * 0.5, 0, 0.006), tab * 0.79, size.y * 0.77, Color("#f0e8cd"))
-		lettering(title, face + Vector3(tab * 0.5, 0, 0.002), (size.x - tab) * 0.89, size.y * 0.46, ink)
+		var center := face + Vector3(-(size.x - tab) * 0.5 + 0.001, 0, 0)
+		box(center + Vector3.BACK * 0.0006, Vector3(tab - 0.002, size.y - 0.002, 0.0012), "teal")
+		lettering(code, center + Vector3.BACK * 0.0024, tab * 0.79, size.y * 0.77, Color("#f0e8cd"))
+		lettering(title, face + Vector3(tab * 0.5, 0, 0.0012), (size.x - tab) * 0.89, size.y * 0.46, ink)
 	fasten_plate(face, size.x - 0.075, size.y - 0.06)

@@ -5,6 +5,7 @@ static func build(generator: MechanicalComponent, module: MechanicalComponent, p
 	generator.get_node("Model").hide()
 	module.get_node("Model").hide()
 	build_housing(generator)
+	build_fan(generator)
 	build_cartridge(module)
 	build_cover(panel)
 	plate_text(generator, "AUX   /   01", Vector3(-0.468, 0.49, 0.610), 0.00225, 32, Color("#253535"))
@@ -26,12 +27,6 @@ static func build_housing(generator: Node3D) -> void:
 			skin.tube(Vector3(x + 0.088, -0.853, z), Vector3(x + 0.088, -0.837, z), 0.020, &"machined", 6)
 	var fan := Vector3(-0.48, 0.012, 0.598)
 	skin.tube(fan, fan+Vector3.BACK*0.008, 0.373, &"graphite", 36)
-	for i in 8:
-		var angle := i*TAU/8.0
-		var rotation := Basis(Vector3.BACK, angle)
-		skin.casting(fan+rotation*Vector3(0.155, 0.070, 0.012), Vector3(0.225, 0.055, 0.009), &"slate",
-			0.013, rotation*Basis(Vector3.BACK, 0.37))
-	skin.tube(fan+Vector3.BACK*0.018, fan+Vector3.BACK*0.040, 0.082, &"cast", 24)
 	for radius in [0.148, 0.222, 0.298, 0.369]:
 		skin.tube(fan+Vector3.BACK*0.042, fan+Vector3.BACK*0.052, radius, &"machined", 40, radius-0.009)
 	for i in 6:
@@ -55,6 +50,22 @@ static func build_housing(generator: Node3D) -> void:
 	skin.block(Vector3(-0.47, 0.485, 0.602), Vector3(0.68, 0.145, 0.011), &"ivory")
 	skin.block(Vector3(-0.782, 0.486, 0.61), Vector3(0.036, 0.142, 0.005), &"yellow")
 	skin.fit(generator, "GeneratorCasting", "generator")
+
+static func build_fan(generator: Node3D) -> void:
+	var rotor := Node3D.new()
+	rotor.name = "CoolingFan"
+	generator.add_child(rotor)
+	rotor.position = Vector3(-0.48, 0.012, 0.598)
+	if MachineSkin.cached(rotor, "Impeller", "generator_impeller"):
+		return
+	var skin := MachineSkin.new()
+	for i in 8:
+		var angle := i*TAU/8.0
+		var rotation := Basis(Vector3.BACK, angle)
+		skin.casting(rotation*Vector3(0.155, 0.070, 0.012), Vector3(0.225, 0.055, 0.009), &"slate",
+			0.013, rotation*Basis(Vector3.BACK, 0.37))
+	skin.tube(Vector3.BACK*0.018, Vector3.BACK*0.040, 0.082, &"cast", 24)
+	skin.fit(rotor, "Impeller", "generator_impeller")
 
 static func build_cartridge(module: Node3D) -> void:
 	if MachineSkin.cached(module, "PowerCartridge", "generator_module"):

@@ -3,9 +3,12 @@ extends Node3D
 ## Temporary physics representations. The records retain gameplay ownership.
 const PLOW_ACCELERATION := 6.0
 const PLOW_SPEED := 0.45
+var sound_source: Node3D
+var _next_rummage := 0
 var container: InventoryContainer
 var proxies: Dictionary = {}
 var safe_poses: Dictionary = {}
+var case_model: Node3D
 var walls: Array[Node3D] = []
 var pusher: AnimatableBody3D
 var lid: StaticBody3D
@@ -38,6 +41,10 @@ func _ready() -> void:
 	_highlight.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_highlight.albedo_color = Color(0.45, 0.85, 0.76, 0.25)
 	_highlight.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var carrier := container.get_parent() as PhysicalContainer
+	if carrier != null and carrier.case_model != null:
+		case_model = carrier.make_search_model()
+		add_child(case_model)
 	make_boundary(Vector3(extent.x + 0.06, 0.03, extent.z + 0.06), Vector3(0, -0.015, 0), true)
 	for sign_value in [-1.0, 1.0]:
 		make_boundary(Vector3(0.03, extent.y, extent.z + 0.06),
@@ -72,7 +79,7 @@ func make_boundary(size: Vector3, at: Vector3, visible_shell: bool) -> void:
 	body.add_child(shape)
 	body.position = at
 	add_child(body)
-	if visible_shell:
+	if visible_shell and case_model == null:
 		var flexible := container.definition.interior_style in [&"satchel", &"pouch"]
 		var segments := 3 if flexible and size.x > size.z and size.y > 0.05 else 1
 		for segment in segments:
@@ -95,7 +102,14 @@ func make_wall_panel(size: Vector3, at: Vector3, segment: int, segments: int) ->
 			material.metallic = 0.25
 		material.roughness = 0.95
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		wall.material_override = material
+		var pouch := container.get_parent() as WorkshopWearable
+		wall.material_override = pouch.fabric if pouch != null and pouch.fabric != null else material
+		if pouch != null and pouch.webbing_visual != null and segments == 3 and segment == 1 and at.z > extent.z*0.5:
+			# Mount the original strip to the center front pleat so it follows the canvas.
+			var trim := pouch.webbing_visual.duplicate(0) as Node3D
+			trim.name = "PouchWebbing"
+			trim.position = Vector3(0, pouch.webbing_visual.position.y, size.z * 0.5 + 0.003)
+			wall.add_child(trim)
 		add_child(wall)
 		walls.append(wall)
 		if style not in [&"satchel", &"pouch"]:
@@ -224,6 +238,13 @@ func contained(box: AABB, item: InteractableObject) -> bool:
 		envelope.y += box.size.y + exit_clearance + 0.08
 	return ContainerPacking.inside(box, envelope, containment_tolerance)
 
+func rummage(strength: float) -> void:
+	var frame := Engine.get_physics_frames()
+	if not is_instance_valid(sound_source) or frame < _next_rummage:
+		return
+	FacilitySound.play(sound_source, &"rummage", clampf(strength, 0.25, 0.60))
+	_next_rummage = frame + ceili(0.34 * Engine.physics_ticks_per_second)
+
 func _physics_process(delta: float) -> void:
 	if is_instance_valid(drag_item) and proxies.has(drag_item):
 		var body: RigidBody3D = proxies[drag_item]
@@ -237,6 +258,10 @@ func _physics_process(delta: float) -> void:
 			extent.z / 2) - relative_max - Vector3.ONE * 0.003
 		drag_goal = drag_goal.clamp(low, high)
 		var desired := ((drag_goal - body.position) * 9.0).limit_length(0.45)
+		if not returning and desired.length_squared() > 0.03 and body.linear_velocity.length_squared() > 0.01:
+			var contact_state := PhysicsServer3D.body_get_direct_state(body.get_rid())
+			if contact_state != null and contact_state.get_contact_count() > 0:
+				rummage(body.linear_velocity.length())
 		var change := (desired - body.linear_velocity).limit_length(12.0 * delta)
 		body.apply_central_impulse((change + Vector3.UP * 9.8 * delta) * body.mass)
 	if plowing:
@@ -273,6 +298,8 @@ func _physics_process(delta: float) -> void:
 					maxf(0.0, PLOW_SPEED - body.linear_velocity.dot(direction)))
 				var impulse := direction * body.mass * change
 				body.apply_impulse(impulse, contact.point - body.global_position)
+				if impulse.length() > 0.003:
+					rummage(push.length() / delta)
 			motion -= contact.normal * minf(0.0, motion.dot(contact.normal))
 		pusher.position += motion * fractions[0]
 	for source in proxies:

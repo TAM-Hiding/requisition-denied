@@ -20,6 +20,7 @@ var core: Node3D
 var thigh_visual := Node3D.new()
 var thigh_occupied := false
 var belt_visual: Node3D
+var satchel_visual := preload("res://scripts/character/industrial_satchel.gd").new()
 var head: Node3D
 var limbs: Array[Dictionary] = []
 var gait_phase := 0.0
@@ -45,11 +46,9 @@ func _ready() -> void:
 	belt_visual.name = "WornWorkshopBelt"
 	core.add_child(belt_visual)
 	belt_visual.position.y = 0.088
-	var satchel := Node3D.new()
-	satchel.set_script(preload("res://scripts/character/industrial_satchel.gd"))
-	satchel.name = "IndustrialSatchel"
-	core.get_node("RearEquipmentMount").add_child(satchel)
-	satchel.transform = satchel.tuning.attachment_transform()
+	satchel_visual.name = "IndustrialSatchel"
+	core.get_node("RearEquipmentMount").add_child(satchel_visual)
+	satchel_visual.transform = satchel_visual.tuning.attachment_transform()
 	head = mount(core.get_node("HeadMount"), "HeadModule", MODULES[&"head"], 0.0)
 	for side in [-1.0, 1.0]:
 		var label := "Left" if side < 0.0 else "Right"
@@ -152,6 +151,15 @@ func update_eye_arm(active: bool) -> void:
 		_exterior_mesh_layers.clear()
 		if _restore_exterior_eye_layer:
 			actor.camera.cull_mask |= EXTERNAL_ONLY
+
+func worn_anchor(attachment: WorkshopWearable = null) -> Node3D:
+	if attachment != null:
+		if attachment == actor.equipment.workshop.thigh_socket:
+			return thigh_visual
+		var socket := belt_visual.get_node_or_null(NodePath(String(attachment.definition.object_id))) as Node3D
+		if socket != null:
+			return socket
+	return belt_visual
 
 func right_grip() -> Marker3D:
 	return limbs[1].hand.get_node("ToolAlignment") as Marker3D

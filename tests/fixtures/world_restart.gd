@@ -281,6 +281,33 @@ func run() -> void:
 		await setup_session()
 		RenderingServer.render_loop_enabled = true
 	var snapshot := inspect_session()
+	if OS.get_environment("RD_PLANT_RESTART") == "1":
+		var expected_on := stage == "terminal"
+		for id in [&"extractor", &"coolant", &"generator"]:
+			var machine: Node3D = scene.plant[id]
+			var required := not expected_on if id == &"generator" else expected_on
+			check(machine.commanded == required, "Restored " + String(id) + " command")
+			if stage == "desktop":
+				machine.toggle_machine()
+				check(machine.commanded != required, "Operated " + String(id) + " switch")
+		var witness: Dictionary = {}
+		for id in [&"extractor", &"coolant", &"generator"]:
+			witness[id] = scene.plant[id].commanded
+		snapshot.plant = witness
+		if stage == "terminal":
+			await frames(24)
+			var cues: Array = []
+			for voice: AudioStreamPlayer3D in scene.find_children("*", "AudioStreamPlayer3D", true, false):
+				if voice.playing and voice.bus == &"Machinery":
+					cues.append({"voice":str(voice.get_path()),"position":str(voice.global_position)})
+			snapshot.machinery_voices = cues
+			for id in [&"extractor", &"coolant", &"generator"]:
+				var voice := scene.get_node_or_null("FacilityAudio/" + String(id)) as AudioStreamPlayer3D
+				if id == &"generator":
+					check(voice == null or not voice.playing, "Restored disabled generator stays silent")
+				else:
+					var motor: Node3D = scene.plant[id].moving_part
+					check(voice != null and voice.playing and voice.global_position.distance_to(motor.global_position) < 0.01, "Restored spatial voice at " + String(id) + " motor")
 	if stage in ["desktop", "terminal", "recover"]:
 		var load_body: RigidBody3D = scene.overhead_crane.rigged_body()
 		if load_body != null:

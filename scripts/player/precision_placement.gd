@@ -39,7 +39,6 @@ var _world_anchor: Variant = null
 var _resume_offset := Vector3.ZERO
 var _supported := false
 var _supported_was_locked := false
-var _resting_pickup := false
 var input_suspended := false
 var _clearance: PlacementClearance
 @onready var actor: OtisController = get_parent() as OtisController
@@ -169,7 +168,7 @@ func begin_world(target: InteractableObject) -> bool:
 	var pose := item.global_transform
 	# The player is part of the clearance volume. For overweight objects,
 	# diagnose the lift path separately while retaining the supported drag.
-	if not supported or not clearance.clear(pose):
+	if not clearance.release_clear(pose):
 		var recovered := clearance.pickup_pose(pose, pickup_debug, actor.camera.global_position - pose.origin)
 		var obstructed := not clearance.physically_clear(recovered)
 		if obstructed:
@@ -181,9 +180,7 @@ func begin_world(target: InteractableObject) -> bool:
 				return false
 		if not supported:
 			pose = recovered
-	_resting_pickup = false
 	if not supported:
-		_resting_pickup = not clearance.clear(pose)
 		item.freeze = true
 		item.global_transform = pose
 		item.state = InteractableObject.State.CARRIED
@@ -210,7 +207,7 @@ func begin_world(target: InteractableObject) -> bool:
 	set_rotating(false)
 	if actor.tool_aiming:
 		pin_workpiece()
-	valid = not _resting_pickup
+	valid = supported or clearance.release_clear(pose)
 	report_grab(" ".join(details))
 	return true
 
@@ -239,7 +236,7 @@ func fastening_workpiece() -> InteractableObject:
 	return _grab if is_grabbing() and not _grab.fastened and not _supported and not is_seating() else null
 
 func can_handoff_workpiece(item: InteractableObject) -> bool:
-	return fastening_workpiece() == item and _clearance.clear(item.global_transform)
+	return fastening_workpiece() == item and _clearance.release_clear(item.global_transform)
 
 func handoff_workpiece(item: InteractableObject) -> bool:
 	if not can_handoff_workpiece(item):
@@ -269,7 +266,6 @@ func _release_grab() -> void:
 			item.angular_velocity = Vector3.ZERO
 		item.sleeping = false
 	_supported = false
-	_resting_pickup = false
 	actor.equipment.presentation.request_pose(HeldItemPresentation.Pose.NORMAL)
 
 func cancel() -> void:
@@ -356,13 +352,6 @@ func update_preview(delta: float) -> void:
 	var pose := item.global_transform
 	_resume_offset *= exp(-5.0 * delta)
 	var displacement := (target_position() - pose.origin) * (1.0 - exp(-follow_speed * response * delta))
-	if _resting_pickup:
-		if not _clearance.clear(pose):
-			pose = _clearance.depart_resting_pose(pose, displacement)
-			item.global_transform = pose
-		valid = _clearance.clear(pose)
-		_resting_pickup = not valid
-		return
 	# Let a preview that Otis has walked into escape along a clear world route.
 	# The displayed pose still has to clear Otis before it can be released.
 	var mask := 3 if is_grabbing() or _clearance.clear(pose) else 1
@@ -391,7 +380,7 @@ func update_preview(delta: float) -> void:
 		else:
 			_pending_turns[0] = (turn.inverse() * pending).normalized()
 	item.global_transform = pose
-	valid = _clearance.clear(pose)
+	valid = _clearance.release_clear(pose)
 
 func installation_candidate() -> MechanicalMount:
 	if input_suspended or is_seating() or not is_grabbing() or not _grab is MechanicalComponent or _supported:
@@ -498,7 +487,7 @@ func clear_seating() -> void:
 func interrupt_seating(message: String) -> void:
 	clear_seating()
 	if is_instance_valid(_grab):
-		valid = _clearance.clear(_grab.global_transform)
+		valid = _clearance.release_clear(_grab.global_transform)
 	grab_feedback.emit(message)
 
 func confirm() -> bool:
@@ -507,19 +496,21 @@ func confirm() -> bool:
 	if is_grabbing():
 		if not refresh_assembly_grab():
 			return false
-		if not _supported and not _clearance.clear(_grab.global_transform):
+		if not _supported and not _clearance.release_clear(_grab.global_transform):
 			valid = false
-			grab_feedback.emit("Placement blocked.")
+			report_grab(_clearance.blocked_reason(_grab.global_transform))
 			return false
+		var released := _grab
 		cancel()
+		PhysicalContactSound.placed(released)
 		return true
 	var item := actor.equipment.held_item()
 	if not actor.equipment.placing or item == null:
 		return false
 	# Recheck current geometry at the input event, including moving barriers.
-	if not _clearance.clear(item.global_transform):
+	if not _clearance.release_clear(item.global_transform):
 		valid = false
-		actor.equipment.result(false, "Placement blocked.")
+		actor.equipment.result(false, _clearance.blocked_reason(item.global_transform))
 		return false
 	actor.equipment.finish_placement(item.global_transform)
 	set_rotating(false)

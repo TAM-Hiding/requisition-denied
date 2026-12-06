@@ -7,7 +7,6 @@ static func install(facility: Node3D) -> void:
 	east_run(hall)
 	rear_exchange(hall)
 	chamber_service(facility)
-	mark_bench(facility.equipment_bench)
 
 static func bench_bay(hall: Node3D) -> void:
 	# The personnel bench and mill share the western perimeter beneath this service run.
@@ -32,14 +31,11 @@ static func bench_bay(hall: Node3D) -> void:
 	k.valve(Vector3(0.65,4.32,0.66),0.114)
 	for i in 3:
 		var x := 1.9 + i * 0.64
-		k.panel_box(Vector3(x,2.67,0.059),Vector2(0.57,0.86),"olive" if i == 2 else "teal",i == 2)
-		k.route([Vector3(x,3.15,0.18), Vector3(x,3.55 + i * 0.12,0.18), Vector3(4.04 + i * 0.15,3.55 + i * 0.12,0.18), Vector3(4.04 + i * 0.15,5.36,0.18), Vector3(4.04 + i * 0.15,5.36,0.72)],0.033,0.12,"machined")
-	k.enamel(Vector3(2.54,3.30,0.072),Vector2(1.92,0.22),"COOLANT RETURN", "P2")
-	k.enamel(Vector3(-0.25,1.95,0.08),Vector2(2.7,0.36),"PERSONNEL EQUIPMENT","02")
+		var panel_y := 1.52 if i == 2 else 2.67
+		k.panel_box(Vector3(x,panel_y,0.059),Vector2(0.57,0.86),"olive" if i == 2 else "teal",&"coolant" if i == 2 else &"")
+		k.route([Vector3(x,panel_y + 0.44,0.18), Vector3(x,3.55 + i * 0.12,0.18), Vector3(4.04 + i * 0.15,3.55 + i * 0.12,0.18), Vector3(4.04 + i * 0.15,5.36,0.18), Vector3(4.04 + i * 0.15,5.36,0.72)],0.033,0.12,"machined")
+	k.enamel(Vector3(-0.25,1.95,0.0),Vector2(2.7,0.36),"PERSONNEL EQUIPMENT","02")
 	k.grille(Vector3(-3.49,3.23,0.09),Vector2(2.05,1.05),"slate")
-	k.enamel(Vector3(-3.49,2.54,0.072),Vector2(1.57,0.17),"EXTRACTION   /   E-12")
-	# Hall compartment index. This is a painted wall face, not a billboard.
-	k.lettering("02", Vector3(5.08,3.14,0.014), 1.4, 1.05, Color("#b9b387"))
 	k.finish()
 
 static func east_run(hall: Node3D) -> void:
@@ -55,7 +51,6 @@ static func east_run(hall: Node3D) -> void:
 		k.flange(Vector3(x,main_y,0.65),Vector3.RIGHT,0.19)
 	for x: float in [2.15,8.1,14.15]:
 		k.grille(Vector3(x,4.36,0.055),Vector2(2.02,0.69),"slate")
-	k.enamel(Vector3(5.28,3.72,0.064),Vector2(2.28,0.28),"INDUSTRIAL DELIVERY","D")
 	k.finish()
 
 static func rear_exchange(hall: Node3D) -> void:
@@ -66,10 +61,9 @@ static func rear_exchange(hall: Node3D) -> void:
 		k.route([center + Vector3.UP * 0.54,center + Vector3.UP * 1.65,Vector3(side * 7.62,7.8,0.165),Vector3(side * 7.62,8.85,0.165),Vector3(side * 7.62,8.85,-0.13)],0.12,0.25,"slate")
 		k.bracket(Vector3(side * 7.03,7.51,0),0.38)
 	k.extractor(Vector3(1.70,7.40,0.08),1.80)
-	k.panel_box(Vector3(4.50,7.02,0.06),Vector2(0.88,1.12),"olive",true)
-	k.route([Vector3(4.50,7.60,0.19),Vector3(4.50,8.39,0.19),Vector3(3.16,8.39,0.19)],0.052,0.18,"machined")
-	k.enamel(Vector3(1.70,5.12,0.07),Vector2(2.65,0.31),"AIR EXCHANGE","EX 2")
-	k.enamel(Vector3(-3.90,4.56,0.072),Vector2(3.30,0.27),"TEMPORARY PLANT   /   PERMANENT ACCESS")
+	k.panel_box(Vector3(4.50,4.88,0.06),Vector2(0.88,1.12),"olive",&"extractor")
+	k.route([Vector3(4.50,5.44,0.19),Vector3(4.50,8.39,0.19),Vector3(3.16,8.39,0.19)],0.052,0.18,"machined")
+	k.enamel(Vector3(4.50, 4.15, -0.005), Vector2(2.44, 0.22), "LOG ISOLATION BEFORE ENTRY", "EX 2")
 	k.finish()
 
 static func chamber_service(facility: Node3D) -> void:
@@ -80,18 +74,12 @@ static func chamber_service(facility: Node3D) -> void:
 		k.bracket(Vector3(x,2.68,0),0.40)
 		k.flange(Vector3(x,2.92,0.25),Vector3.RIGHT,0.096)
 	k.grille(Vector3(-3.28,2.22,0.085),Vector2(1.56,0.59),"slate")
-	k.panel_box(Vector3(3.86,2.27,0.05),Vector2(0.53,0.71),"teal",true)
-	k.route([Vector3(3.86,2.64,0.18),Vector3(3.86,3.33,0.18)],0.035,0.10,"machined")
-	k.enamel(Vector3(3.02,2.28,0.06),Vector2(0.92,0.22),"AUXILIARY POWER")
+	k.panel_box(Vector3(3.86,1.60,0.05),Vector2(0.53,0.71),"teal",&"generator")
+	k.route([Vector3(3.86,1.96,0.18),Vector3(3.86,3.33,0.18)],0.035,0.10,"machined")
 	k.finish()
 	var north := IndustrialKit.new(facility,"ChamberTerminalWall",Vector3(0,0,-5.984))
-	north.enamel(Vector3(0,3.04,0.035),Vector2(3.18,0.36),"SYSTEMS TEST CHAMBER","01")
+	north.enamel(Vector3(0, 2.91, 0.009), Vector2(2.36, 0.26), "RECORD EVERY INTERVENTION", "QA")
 	for side: float in [-1,1]:
 		north.grille(Vector3(side*2.10,2.99,0.04),Vector2(0.68,0.37))
 		north.route([Vector3(side*1.40,0.08,0.076),Vector3(side*1.40,2.44,0.076),Vector3(side*0.63,2.44,0.076),Vector3(side*0.63,1.60,0.076)],0.031,0.095,"slate")
 	north.finish()
-
-static func mark_bench(bench: Node3D) -> void:
-	var k := IndustrialKit.new(bench,"BenchIdentification",Vector3.ZERO)
-	k.enamel(Vector3(0,0.912,0.422),Vector2(1.24,0.076),"PERSONNEL EQUIPMENT   /   ENG-02")
-	k.finish()

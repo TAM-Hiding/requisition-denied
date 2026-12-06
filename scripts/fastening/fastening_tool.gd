@@ -110,13 +110,16 @@ func aim_feedback(camera: Camera3D, actor: PhysicsBody3D) -> Dictionary:
 func use(camera: Camera3D, actor: PhysicsBody3D) -> String:
 	var ray := aim_ray(camera, actor)
 	if not ray.issue.is_empty():
+		FacilitySound.play(self,&"denied")
 		return ray.issue
 	if removing:
 		system.reconcile()
 		var target := system.target_bolt(ray.origin, ray.direction, RANGE, actor)
 		if target != null and not system.assembly_available(target.a):
+			FacilitySound.play(self,&"denied")
 			return "PLACE ASSEMBLY BEFORE REMOVING FASTENERS"
 		if not system.remove(target):
+			FacilitySound.play(self,&"denied")
 			return "NO INTACT FASTENER TARGETED"
 		if target.grade == GRADES[grade_index] and rounds.size() < CAPACITY:
 			rounds.append(target)
@@ -124,16 +127,21 @@ func use(camera: Camera3D, actor: PhysicsBody3D) -> String:
 			recovered.append(target)
 		if removal_behavior == "Timed":
 			removal_remaining = removal_seconds
+		FacilitySound.play(self,&"uni_remove")
 		return "RECOVERED %s #%d" % [target.grade.title, target.id]
 	if rounds.is_empty():
+		FacilitySound.play(self,&"uni_empty")
 		return "MAGAZINE EMPTY"
 	var bolt := rounds.back() as InstalledFastener
 	var issue := system.install(bolt, ray.origin, ray.direction, RANGE, actor)
 	if not issue.is_empty():
+		FacilitySound.play(self,&"denied")
 		return issue
 	rounds.pop_back()
 	var message := "INSTALLED %s #%d" % [bolt.grade.title, bolt.id]
-	return message + " · STRUCTURALLY ANCHORED" if system.structural_anchor(bolt.a) != null else message
+	var anchored := system.structural_anchor(bolt.a) != null
+	FacilitySound.play(self,&"uni_anchor" if anchored else &"uni_install",1.0,bolt.head())
+	return message + " · STRUCTURALLY ANCHORED" if anchored else message
 
 func hud_text() -> String:
 	return "%s™  |  %s  |  %s  |  %d/%d  ·  %d IN RESERVE" % [

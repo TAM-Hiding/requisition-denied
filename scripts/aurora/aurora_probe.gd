@@ -22,6 +22,7 @@ const LINES := {
 	"idle": ["Are we waiting for something, or have you simply stopped?", "Take your time. The machinery already has."],
 	"return": ["There you are. I was beginning to enjoy the silence.", "I'm here. What requires a second opinion?"]}
 signal transmission(line: String)
+var presentation := AuroraPresentation.new()
 var chassis := ProbeChassis.new()
 var actor: OtisController
 var behavior := "Investigate"
@@ -96,6 +97,7 @@ func _ready() -> void:
 	hull.radius = CORE_RADIUS
 	hit.shape = hull
 	add_child(hit)
+	presentation.subtitle.connect(transmission.emit)
 	add_child(chassis)
 	flight_shape.radius = 0.36
 	proximity_shape.radius = 0.61
@@ -205,7 +207,7 @@ func speak(kind: String) -> void:
 	choices.erase(last_line)
 	last_line = choices[rng.randi_range(0, choices.size() - 1)]
 	speech_at = age + rng.randf_range(43, 72)
-	transmission.emit(last_line)
+	presentation.present(self, kind, last_line)
 
 func ordinary_activity() -> void:
 	var facility := get_parent()
@@ -357,6 +359,8 @@ func _physics_process(delta: float) -> void:
 			set_goal("Recover", "clearance", global_position, attention)
 			dwell_until = age + 2.5
 	chassis.express(age, behavior in ["Investigate", "Observe"], linear_velocity.length(), delta, age - optic_shake_at)
+
+	presentation.tick(self,delta)
 
 func contact_with_otis(impulse: Vector3, world_point: Vector3, delta: float) -> void:
 	var frame := Engine.get_physics_frames()

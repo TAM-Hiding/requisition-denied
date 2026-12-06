@@ -115,7 +115,25 @@ func run() -> void:
 		var interior := search.bag.interior
 		for step in 5:
 			await physics_frame
-		check(interior.walls.all(func(wall: Node3D) -> bool: return wall.position == wall.get_meta("rest_position")), "Rigid walls retain fixed dimensions")
+		var model := interior.case_model
+		check(is_instance_valid(model) and model != box.case_model and model.get_node("CaseShell").mesh == box.case_model.get_node("CaseShell").mesh,
+			"Open search reuses the live toolbox's render meshes")
+		check(model.get_node("LidHinge/Lid/PressedLid").mesh == box.lid_visual.get_node("PressedLid").mesh
+			and is_equal_approx(model.get_node("LidHinge").rotation.x, box.lid_hinge.rotation.x),
+			"Toolbox lid and reinforcing ribs share their world mesh and open pose")
+		check(model.get_node("AssetMarking").mesh == box.case_model.get_node("AssetMarking").mesh
+			and model.get_node("AssetMarking").mesh.text == box.markings, "The original case marking remains on the search model")
+		check(is_equal_approx(model.position.y, interior.extent.y * 0.5) and model.find_children("*", "CollisionObject3D", true, false).is_empty(),
+			"Case floor aligns with the original packing floor without adding collision")
+		check(interior.find_children("*", "StaticBody3D", true, false).filter(func(wall: StaticBody3D) -> bool: return wall != interior.pusher).size() == 6 and interior.walls.is_empty(),
+			"The same fixed walls and extraction gate enclose the physical contents")
+		for item: InteractableObject in bench.search_fixtures:
+			if not item is PhysicalContainer:
+				continue
+			var duplicate: Node3D = item.make_search_model()
+			check(duplicate.get_node("CaseShell").mesh == item.case_model.get_node("CaseShell").mesh
+				and duplicate.has_node("LidHinge") == (item.interior_style != &"bin"), "Shared open model for " + item.definition.display_name)
+			duplicate.free()
 		search.leave()
 	door.toggle()
 	for step in 100:

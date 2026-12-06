@@ -23,6 +23,7 @@ const LIMITS := {
 const DEFAULTS := {
 	"schema_version": VERSION,
 	"lighting": "shift",
+	"audio": FacilitySound.DEFAULT_LEVELS,
 	"fastener_visual_scale_percent": 100,
 	"controls": {
 		"removal_behavior": "Timed",
@@ -67,6 +68,14 @@ func apply(candidate: Variant) -> String:
 	if typeof(version) not in [TYPE_INT, TYPE_FLOAT] or version != VERSION:
 		return "Unsupported mechanical settings schema version: %s." % str(version)
 	var validated := DEFAULTS.duplicate(true)
+	var audio: Variant = candidate.get("audio", {})
+	if not audio is Dictionary:
+		return "Audio settings must be an object."
+	for category: String in FacilitySound.CATEGORIES:
+		var level: Variant = audio.get(category, DEFAULTS.audio[category])
+		if not numeric_in_range(level,0,100):
+			return "Invalid volume for " + category
+		validated.audio[category] = roundi(float(level))
 	var lighting: Variant = candidate.get("lighting", DEFAULTS.lighting)
 	if lighting not in FacilityLighting.MODES:
 		return "Unknown Facility lighting preset."

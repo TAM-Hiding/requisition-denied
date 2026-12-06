@@ -27,8 +27,18 @@ func sample(supply: ScrapSupply, part_index: int, surface: Transform3D) -> void:
 		push_error("Unsupported stock clearance shape.")
 		stock.queue_free()
 		return
+	var roll := 0.0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--roll-deg="):
+			roll = arg.trim_prefix("--roll-deg=").to_float()
+	surface.basis = surface.basis.rotated(surface.basis.x, deg_to_rad(roll))
 	var half_height: float = supply.catalog[part_index].size.y * 0.5
 	var start := surface.translated(Vector3.UP * (half_height + 0.07))
+	if not is_zero_approx(roll):
+		# The rotated section may exceed its original half-height.
+		for part in clearance.shapes:
+			var bounds := Transform3D(surface.basis, Vector3.ZERO) * part.transform * part.shape.get_debug_mesh().get_aabb()
+			start.origin.y = maxf(start.origin.y, surface.origin.y - bounds.position.y + 0.07)
 	var preview := clearance.slide(start, Vector3.DOWN * 0.20)
 	var tangent := surface.basis.x
 	var slide := clearance.slide(preview, tangent * 0.23 + Vector3.DOWN * 0.08)

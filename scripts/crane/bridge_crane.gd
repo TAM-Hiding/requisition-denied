@@ -27,6 +27,7 @@ const NOMINAL_CAPACITY_KG := 50000
 @export var bridge_impact_speed := 1.25
 @export var trolley_impact_speed := 0.98
 
+var audio := CraneAudio.new()
 var geometry: CraneGeometry
 var maintenance: CraneMaintenance
 var bridge: CraneTravelAxis
@@ -70,6 +71,7 @@ func configure(hall: Node3D) -> void:
 	maintenance.name = "Maintenance"
 	add_child(maintenance)
 	maintenance.configure(geometry.component_anchors)
+	audio.configure(geometry.component_anchors)
 	maintenance.install_service_access(hall)
 
 
@@ -203,7 +205,9 @@ func _physics_process(delta: float) -> void:
 			or absf(suspension.target - suspension.height) > 0.01):
 		_obstruction_time = 0.8
 	_limit_outward_swing(anchor, delta)
+	geometry.festoon.accelerate(delta, Vector2(trolley.velocity - previous_velocity.x, bridge.velocity - previous_velocity.z) / delta)
 	_present()
+	audio.tick(self, delta)
 
 
 func _step_motor(delta: float, distance: float) -> void:

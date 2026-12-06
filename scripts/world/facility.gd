@@ -5,6 +5,7 @@ const PLATE_WIDTH := 2.1
 var fastening: FasteningSystem
 var bolt_tool: FasteningTool
 var test_ram: StructuralTestRam
+var plant: Dictionary[StringName, PlantSwitch] = {}
 var generator: MechanicalComponent
 var load_plate: PhysicalLoadSensor
 var barrier: PoweredBarrier
@@ -130,7 +131,11 @@ func _ready() -> void:
 	aurora.position = equipment_bench.global_position + Vector3(0.95, 1.66, 0.92)
 	add_child(aurora)
 	aurora.transmission.connect($InteractionUI.show_transmission)
+	var sound := FacilitySound.new()
+	sound.name = "FacilityAudio"
+	add_child(sound)
 	IndustrialScenery.install(self)
+	PlantSwitch.connect_machines(self)
 	FacilityLighting.install(self)
 	WorldEntities.register_authored(self)
 	if load_approved_layout or resume_equipment_checkpoint or not pending_world.is_empty():

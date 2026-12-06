@@ -3,7 +3,7 @@ extends VBoxContainer
 
 signal browse_requested
 ## CRT controls over the existing live configuration and JSON storage.
-const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT"]
+const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT", "AUDIO"]
 const INSTALLATION_LABELS := {
 	"acquisition_distance_m": "Acquisition distance (m)",
 	"snap_distance_m": "Snap distance (m)",
@@ -97,6 +97,11 @@ func _ready() -> void:
 	add_number(visuals, "", MechanicalInteractionSettings.VISUAL_SCALE_KEY,
 		"Fastener Visual Scale (%)", Vector2(75, 250), 5.0)
 	visuals.add_child(brightness_slot)
+
+	var audio_page := page(4)
+	for category: String in FacilitySound.CATEGORIES:
+		add_number(audio_page,"audio",category,category + " volume (%)",Vector2(0,100),1.0)
+	add_button(audio_page, "SAVE AUDIO SETTINGS", save)
 
 	var development := page(3)
 	add_toggle(development, "pickup", "show_clearance_diagnostics", "Pickup clearance diagnostics")

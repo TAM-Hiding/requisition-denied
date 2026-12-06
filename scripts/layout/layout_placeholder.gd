@@ -176,7 +176,11 @@ func build_silhouette() -> void:
 				box(Vector3(0.02, 1, 0.98), Vector3(x, 0.5, 0), STORAGE, true)
 			box(Vector3(0.96, 1, 0.035), Vector3(0, 0.5, 0.48), STORAGE, true)
 			if _type == "lockers":
-				box(Vector3(0.016, 0.96, 0.91), Vector3(0, 0.50, 0), STORAGE, true)
+				# The divider and each shelf formerly shared a visible front face.
+				# The continuous collision strip retains its original datum.
+				_collision_boxes.append({"size": Vector3(0.016, 0.96, 0.91), "position": Vector3(0, 0.50, 0)})
+				for span: Vector2 in [Vector2(0.037, 0.378), Vector2(0.402, 0.668), Vector2(0.692, 0.975)]:
+					box(Vector3(0.016, span.y - span.x, 0.907), Vector3(0, (span.x + span.y)*0.5, 0), STORAGE)
 			for y in [0.025, 0.39, 0.68, 0.987]:
 				box(Vector3(0.96, 0.024, 0.91), Vector3(0, y, 0), DARK, true)
 		"storage_room_marker":
@@ -222,7 +226,9 @@ func build_bandsaw() -> void:
 	box(Vector3(0.89, 0.062, 0.89), Vector3(0, 0.031, 0), DARK, true)
 	box(Vector3(0.87, 0.51, 0.72), Vector3(0, 0.285, 0), MACHINE, true)
 	var bed := LayoutCatalog.SAW_BED_TOP
-	box(Vector3(0.94, 0.08, 0.98), Vector3(0, bed - 0.04, 0), STEEL, true)
+	_collision_boxes.append({"size": Vector3(0.94, 0.08, 0.98), "position": Vector3(0, bed - 0.04, 0)})
+	# The two machined rests own the contact plane. Recess the surrounding casting.
+	box(Vector3(0.94, 0.078, 0.98), Vector3(0, bed - 0.041, 0), STEEL)
 	for z in [-0.39, 0.39]:
 		box(Vector3(0.43, 0.02, 0.17), Vector3(0, bed - 0.01, z), SURFACE, true)
 	box(Vector3(0.13, 0.15, 0.30), Vector3(-0.16, bed + 0.075, -0.14), DARK, true)

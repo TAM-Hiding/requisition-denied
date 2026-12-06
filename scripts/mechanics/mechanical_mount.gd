@@ -2,7 +2,12 @@ class_name MechanicalMount
 extends Node3D
 ## A fixed attachment retains the original live body and its children.
 @export var definition: MountDefinition
-var occupant: MechanicalComponent
+signal occupancy_changed
+var occupant: MechanicalComponent:
+	set(value):
+		if occupant != value:
+			occupant = value
+			occupancy_changed.emit()
 var pending: MechanicalComponent
 
 func _ready() -> void:

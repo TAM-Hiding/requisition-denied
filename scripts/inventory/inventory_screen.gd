@@ -126,6 +126,7 @@ func _ready() -> void:
 	bag_panel.set_drag_forwarding(Callable(), can_drop_satchel, drop_satchel)
 	satchel_contents.add_child(bag_panel)
 	bag = BagView.new()
+	bag.sound_source = actor.equipment.rig().satchel_visual
 	bag.container = actor.equipment.container
 	bag.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	bag.custom_minimum_size.y = 116

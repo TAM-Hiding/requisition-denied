@@ -10,6 +10,8 @@ var accepted_tools: Array[StringName] = []
 var storage_size := Vector3.ZERO
 var storage_mass := 0.0
 var storage: InventoryContainer
+var fabric: Material
+var webbing_visual: Node3D
 var belt_shape: CollisionShape3D
 var empty_size := Vector3.ZERO
 var mounts: Dictionary[WorkshopWearable, Vector2i] = {}

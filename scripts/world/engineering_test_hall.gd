@@ -52,6 +52,7 @@ func build_shell() -> void:
 	# One continuous slab collider shares the chamber's floor datum.
 	var slab := box($Shell, "SlabCollider", Vector3(width, 0.30, depth), Vector3(0, -0.15, depth / 2), null, true)
 	slab.set_meta(&"layout_support", true)
+	slab.set_meta(PhysicalContactSound.MATERIAL, &"concrete")
 	for index in BAYS:
 		var bay_depth := depth / BAYS
 		var z := (index + 0.5) * bay_depth
@@ -234,6 +235,8 @@ func build_mezzanine() -> void:
 func stair_collision(left: float, right: float, half_tread: float) -> void:
 	var body := StaticBody3D.new()
 	body.name = "StairWalkingSurface"
+	# Open-backed, independently supported steel treads ring under load.
+	body.set_meta(PhysicalContactSound.MATERIAL, &"grate")
 	$Mezzanine.add_child(body)
 	var shape := ConvexPolygonShape3D.new()
 	var corners := PackedVector3Array()
@@ -321,7 +324,6 @@ func build_markings() -> void:
 	box($Markings, "ThresholdStripe", Vector3(1.80, 0.005, 0.085), Vector3(0, 0.003, 0.33), amber)
 	placard("HallEntrySign", "ENGINEERING TEST HALL", Vector3(0, 2.99, -0.222), PI, 4.45, "ENG 02")
 	placard("ChamberReturnSign", "SYSTEMS TEST CHAMBER", Vector3(0, 2.99, 0.012), 0, 3.9, "RD-001")
-	placard("HallDesignation", "ENGINEERING TEST HALL", Vector3(4.14, ceiling_height - 4.15, depth - 0.012), PI, 5.58, "02")
 
 func placard(title: String, caption: String, at: Vector3, yaw: float, plaque_width: float, code := "") -> void:
 	var kit := IndustrialKit.new($Markings, title, at, yaw)
@@ -344,6 +346,8 @@ func span(parent: Node3D, title: String, start: Vector3, end: Vector3, height: f
 
 func box(parent: Node3D, title: String, size: Vector3, at: Vector3, material: Material, solid := false) -> Node3D:
 	var node: Node3D = StaticBody3D.new() if solid else Node3D.new()
+	if solid and (material == concrete or material == wall):
+		node.set_meta(PhysicalContactSound.MATERIAL, &"concrete")
 	node.name = title
 	node.position = at
 	parent.add_child(node, true)

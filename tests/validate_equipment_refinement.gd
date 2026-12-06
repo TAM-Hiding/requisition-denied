@@ -202,6 +202,9 @@ func exercise_search(bench: WorkshopEquipmentBench, search: ContainerSearch, hud
 	check(equipment.pick_up(pouch).ok and search.enter(pouch, hud).is_empty()
 		and search.bag.container.definition.interior_style == &"pouch" and pouch.storage.items().size() == 1,
 		"Search a detached loaded pouch while held")
+	var trim := search.bag.interior.find_child("PouchWebbing", true, false)
+	check(trim != null and trim.get_child(0).mesh == pouch.webbing_visual.get_child(0).mesh
+		and trim.get_parent().material_override == pouch.fabric, "Flexible search uses its own pouch's canvas and webbing")
 	search.leave()
 	check(equipment.stow().ok and search.enter(pouch, hud).is_empty(), "Search the same loaded pouch while in the satchel")
 	search.leave()

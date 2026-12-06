@@ -31,7 +31,7 @@ def assert_match(key, original, restored, tolerance=1e-5):
         assert original == restored, (key, original, restored)
 
 
-def compare_world(before, after):
+def compare_world(before, after, exercise_plant=False):
     assert before["version"] == after["version"] == 1
     entities, latest = before["entities"], after["entities"]
     for key in ("authored", "removed", "hand_origin", "next_scrap_id"):
@@ -60,7 +60,13 @@ def compare_world(before, after):
     assert_match("doors", world_env["doors"], new_env["doors"])
     for key in ("id", "assigned", "waiting", "following", "goal"):
         assert_match(f"aurora.{key}", world_env["aurora"][key], new_env["aurora"][key])
-    assert_match("machinery", before["machinery"], after["machinery"])
+    machinery = dict(after["machinery"])
+    if "plant" in machinery:
+        assert machinery.pop("plant") == {"extractor": exercise_plant, "coolant": exercise_plant}
+    expected = dict(before["machinery"])
+    if exercise_plant:
+        expected["generator_disabled"] = True
+    assert_match("machinery", expected, machinery)
     before_links, after_links = before["connections"], after["connections"]
     for key in ("next_bolt", "next_group"):
         assert_match(key, before_links[key], after_links[key])
@@ -74,6 +80,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--graphics", action="store_true", help="Drive real clicks and capture in-game views on DISPLAY")
     parser.add_argument("--evidence", type=Path, help="Keep screenshots, per-launch reports and logs here")
+    parser.add_argument("--plant", action="store_true", help="Operate extractor, coolant and generator before the second Continue")
     args = parser.parse_args()
     assert hashlib.sha256(ORIGINAL.read_bytes()).hexdigest() == DIGEST, "RD-019 source save changed"
     with tempfile.TemporaryDirectory(prefix="rd019-compat-") as temp:
@@ -85,7 +92,7 @@ def main():
         evidence = args.evidence.resolve() if args.evidence else work / "evidence"
         evidence.mkdir(parents=True, exist_ok=True)
         env = dict(os.environ, XDG_DATA_HOME=str(data), XDG_CONFIG_HOME=str(work / "config"),
-                   XDG_STATE_HOME=str(work / "state"), RD_RESTART_EVIDENCE=str(evidence))
+                   XDG_STATE_HOME=str(work / "state"), RD_RESTART_EVIDENCE=str(evidence), RD_PLANT_RESTART=str(int(args.plant)))
         engine = os.environ.get("GODOT_BIN") or "godot"
         mode = ["--rendering-method", "gl_compatibility", "--audio-driver", "Dummy", "--resolution", "1280x720"] if args.graphics else ["--headless"]
         command = [engine, "--path", str(ROOT), *mode, "--fixed-fps", "60", "--script", str(DRIVER)]
@@ -101,7 +108,7 @@ def main():
             reports.append(report)
             print(f"{stage}: {report['checks']} live gameplay checks passed")
         assert reports[0]["pid"] != reports[1]["pid"]
-        compare_world(json.loads(ORIGINAL.read_bytes())["world"], json.loads(save.read_bytes())["world"])
+        compare_world(json.loads(ORIGINAL.read_bytes())["world"], json.loads(save.read_bytes())["world"], args.plant)
         assert (save.parent / "facility_world.json.bak").read_bytes() == ORIGINAL.read_bytes()
         print("Pre-overhaul world, re-saved world, backup, and independent second Continue verified.")
 
