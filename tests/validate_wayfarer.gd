@@ -70,12 +70,10 @@ func run() -> void:
 	actor.velocity = Vector3.ZERO
 	actor.set_tool_aiming(true)
 	rig.animate(1.0, true, false)
-	var pitch := clampf(actor.camera.rotation.x, -0.32, 0.38) - float(rig.limbs[1].shoulder.rotation.x) \
-		- float(rig.limbs[1].forearm.rotation.x)
-	check(hand.basis.is_equal_approx(Basis(Vector3.RIGHT, clampf(pitch, -0.70, 0.70)))
-		and grip.transform == Transform3D(Basis.IDENTITY, Vector3(0, -0.091, -0.035))
-		and alignment.transform == grip.transform,
-		"Aiming bounds wrist flexion while preserving the exact grip sockets")
+	check(hand.basis.is_equal_approx(WayfarerRig.occupied_wrist())
+		and grip.basis.is_equal_approx(EquipmentGrip.HAND_IN_TOOL_FRAME.inverse())
+		and alignment.transform == grip.transform and (hand.basis * Vector3.UP).dot(Vector3.UP) > 0.999,
+		"Aiming keeps the wrist inline with the forearm and shares the tool alignment across both sockets")
 	actor.set_tool_aiming(false)
 	actor.view_camera.set_orbiting(false)
 	check(actor.camera.is_current() and not rig.visible and rig.display_meshes.is_empty()

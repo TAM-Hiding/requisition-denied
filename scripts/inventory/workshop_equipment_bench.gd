@@ -25,7 +25,7 @@ func build(facility: Node3D) -> void:
 	for x in [-1.06, 1.06]:
 		facility.box(self, "BenchLeg", Vector3(0.12, 0.86, 0.63), Vector3(x, 0.43, 0), steel, true)
 	facility.label_at(self, "PERSONNEL EQUIPMENT", Vector3(0, 1.60, -0.38), 30)
-	facility.label_at(self, "Pick up belt  •  T to fit and configure", Vector3(0, 1.43, -0.38), 18)
+	facility.label_at(self, "E to equip belt  •  T to configure", Vector3(0, 1.43, -0.38), 18)
 
 	packed_belt = wearable(BELT, "Service belt", 0.8, Vector3(0.672, 0.26, 0.115), Vector3(0, 1.20, 0.12), 0)
 	packed_belt.mounting_cells = 6

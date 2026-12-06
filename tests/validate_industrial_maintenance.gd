@@ -30,23 +30,54 @@ func run() -> void:
 		if panel.bend > 0:
 			panel.take_bolt(0)
 			check(panel.bolts[0].retains(), "Bent corner blocks ordinary removal")
-	panel.configure(1)
+	panel.configure(3)
 	var bolt := panel.bolts[1]
-	for step in 45:
-		bolt.turn(1.0 / 60, -1 if bolt.balance > 0.12 else 0)
-	var effort := bolt.effort
+	var initial_width := bolt.safe_width()
+	for step in 60:
+		bolt.turn(1.0 / 60, 0)
+	check(bolt.effort == 0 and bolt.stress == 0 and absf(bolt.balance) < initial_width,
+		"First second allows reading the controls with slow drift and no stress")
+	var before_input := bolt.balance
+	bolt.turn(1.0 / 60, -1)
+	check(bolt.balance < before_input, "Correction takes effect during engagement")
+	for step in 135:
+		bolt.turn(1.0 / 60, 1 if step < 45 else clampf(-3 * bolt.balance, -1, 1))
+	var partial := Vector4(bolt.effort, bolt.stress, bolt.balance, bolt.elapsed)
 	await physics_frame
-	check(effort > 0 and bolt.effort == effort, "Letting go retains effort")
-	for step in 180:
-		bolt.turn(1.0 / 60, -1 if bolt.balance > 0.12 else 0)
-	check(bolt.condition == ServiceFastener.Condition.LOOSE and bolt.retains(), "Loosened bolt still physically installed")
+	check(partial.x > 0 and partial.y > 0 and partial == Vector4(bolt.effort, bolt.stress, bolt.balance, bolt.elapsed),
+		"Releasing a partially stressed fastener preserves travel, load and engagement time")
+	for step in 480:
+		bolt.turn(1.0 / 60, clampf(-4 * bolt.balance, -1, 1))
+	check(bolt.condition == ServiceFastener.Condition.LOOSE and bolt.retains() and bolt.elapsed >= 5 and bolt.elapsed <= 10,
+		"Correction loosens the still-installed bolt within the intended interval")
+	check(bolt.safe_width() < initial_width * 0.5, "Final travel has a narrower working region")
 	panel.take_bolt(1)
 	check(not bolt.retains() and not mount.remove().is_empty(), "Other bolt still retains the panel")
+	check(not panel.strike_corner(panel.to_global(ServicePanel.CENTERS[1])) and panel.bend == 3,
+		"An impact outside the folded sheet cannot straighten it")
+	for remaining in [3, 2, 1]:
+		await physics_frame
+		var target := panel.flange.to_global(Vector3(-0.037, 0.037, -0.003))
+		var ahead := panel.global_basis.z * 0.18
+		var ray := PhysicsRayQueryParameters3D.create(target + ahead, target - ahead, 5)
+		var hit := panel.get_world_3d().direct_space_state.intersect_ray(ray)
+		var cover_body := mount.occupant
+		var owner: Object = cover_body.shape_owner_get_owner(cover_body.shape_find_owner(hit.shape)) if hit.get("collider") == cover_body else null
+		check(owner == panel.flange_shape or owner == panel.roll_shape,
+			"A ray aimed at the current folded face reaches its physical sheet")
+		var shielded := panel.take_bolt(0)
+		check(hit.has("position") and panel.strike_corner(hit.position) and panel.bend == remaining - 1 and panel.bolts[0].retains()
+			and shielded.begins_with("Bent") and panel.flange_shape.transform == panel.flange.transform,
+			"Each valid strike changes the collision and rendered fold while the head remains retained")
+	panel.take_bolt(0)
+	var cover := mount.occupant
+	check(mount.remove().is_empty() and cover.installed_mount == null, "Loosening and removing both bolts releases the component")
+	mount.seed(cover)
 	panel.configure(1)
-	for step in 240:
+	for step in 300:
 		panel.bolts[1].turn(1.0 / 60, 1)
 	panel.update_geometry()
-	check(panel.bolts[1].condition == ServiceFastener.Condition.BROKEN and panel.studs[1].visible, "Stress shears head and exposes stud")
+	check(panel.bolts[1].condition == ServiceFastener.Condition.BROKEN and panel.studs[1].visible, "Sustained excess torque shears head and exposes stud")
 	panel.take_bolt(0)
 	check(mount.remove().is_empty() and panel.studs[1].get_parent() == mount, "Stud stays at mount after cover release")
 	var rnd := RandomNumberGenerator.new()

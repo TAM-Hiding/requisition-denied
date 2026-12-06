@@ -30,6 +30,7 @@ var information: Label
 var status: Label
 var feedback_time: float = 0.0
 var e_pending: bool = false
+var e_options := false
 var e_elapsed: float = 0.0
 var e_consumed: bool = false
 var menu_actions: Array[StringName] = []
@@ -105,7 +106,7 @@ func _ready() -> void:
 	hud.add_child(wrench_meter)
 	wrench_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrench_meter.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	wrench_meter.position += Vector2(-110, 70)
+	wrench_meter.position += Vector2(-WrenchMeter.WIDTH * 0.5, 70)
 	wrench_meter.hide()
 	crosshair = Control.new()
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -322,7 +323,7 @@ func _physics_process(delta: float) -> void:
 		prompt.text = "%s  |  %s" % [
 			"ROTATING" if placement.rotating else "PLACEMENT", "CLEAR" if placement.valid else "BLOCKED"]
 	elif target != null and not otis.view_camera.orbiting:
-		prompt.text = "[E]  " + target.definition.display_name
+		prompt.text = "[E] Equip service belt  •  [Shift+E] Options" if otis.equipment.workshop.can_wear_from_world(target) else "[E]  " + target.definition.display_name
 	else:
 		prompt.text = ""
 	if gameplay_input_allowed() and not placing and not otis.view_camera.orbiting:
@@ -444,9 +445,7 @@ func maintenance_input(event: InputEvent) -> bool:
 		if target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
 			contact_sound.play_contact(MaintenanceSound.Contact.STRIKE)
 			get_parent().activity.emit("hammer", hit.position)
-		if i == 0 and panel.bend > 0:
-			panel.bend -= 1
-			panel.update_geometry()
+		if panel != null and panel.strike_corner(hit.position):
 			show_feedback("Flange cleared" if panel.bend == 0 else "Flange moved")
 		elif target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
 			if target_body is RigidBody3D and not target_body.freeze:
@@ -556,19 +555,29 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact") and gameplay_input_allowed():
 		e_pending = true
+		e_options = event is InputEventWithModifiers and event.shift_pressed
 		e_elapsed = 0
 		e_consumed = false
 		get_viewport().set_input_as_handled()
 	elif event.is_action_released("interact"):
 		if e_pending and not e_consumed and gameplay_input_allowed():
-			var station := station_for(target)
-			if station == null or not station.enter():
-				open_menu(target)
+			interact_with_target(e_options)
 		cancel_hold()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not menu_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
+
+func interact_with_target(options: bool) -> void:
+	var workshop := otis.equipment.workshop
+	if not options and workshop.can_wear_from_world(target):
+		if service.permitted(otis, otis.camera, target, otis.interaction_distance):
+			var issue := workshop.wear(target, true)
+			show_feedback("Equipped %s." % target.definition.display_name if issue.is_empty() else issue)
+		return
+	var station := station_for(target)
+	if station == null or not station.enter():
+		open_menu(target)
 
 func crane_context_ready() -> bool:
 	return not inventory.active and not layout_editor.active and not otis.view_camera.orbiting \

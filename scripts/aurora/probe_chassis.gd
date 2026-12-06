@@ -74,8 +74,16 @@ func _ready() -> void:
 	link(optic, Vector3.ZERO, Vector3.FORWARD * 0.047, 0.089, 0.078, dark)
 	link(optic, Vector3.FORWARD * 0.047, Vector3.FORWARD * 0.059, 0.077, 0.072, brass)
 	link(optic, Vector3.FORWARD * 0.059, Vector3.FORWARD * 0.063, 0.063, 0.062, dark)
-	pupil = oval(optic, Vector3.FORWARD * 0.065, Vector3(0.088, 0.088, 0.028), light)
-	oval(optic, Vector3(0.009, 0.005, -0.080), Vector3(0.028, 0.028, 0.009), dark)
+	var glass := finish(Color("#17619a"), 0.38, true)
+	glass.emission_energy_multiplier = 0.45
+	glass.roughness = 0.20
+	var coating := finish(Color("#287e98"), 0.42)
+	for stage in 3:
+		var depth := 0.064 + stage * 0.002
+		var radius := 0.059 - stage * 0.005
+		link(optic, Vector3.FORWARD * depth, Vector3.FORWARD * (depth + 0.002), radius, radius, coating if stage != 1 else dark)
+	oval(optic, Vector3.FORWARD * 0.069, Vector3(0.093, 0.093, 0.014), glass)
+	pupil = oval(optic, Vector3.FORWARD * 0.076, Vector3(0.012, 0.012, 0.002), dark)
 	for side: float in [-1, 1]:
 		for y: float in [-1, 1]:
 			var root := Vector3(side * 0.078, y * 0.063, 0.123)
@@ -104,7 +112,7 @@ func express(time: float, observing: bool, speed: float, delta: float) -> void:
 	var scan := sin(time * 0.77)
 	optic.rotation.y = lerpf(optic.rotation.y, scan * (0.27 if observing else 0.08), minf(1, delta * 3))
 	optic.rotation.x = lerpf(optic.rotation.x, -0.18 if observing else 0.0, minf(1, delta * 2))
-	var aperture := 0.074 if observing else 0.091
+	var aperture := 0.010 if observing else 0.014
 	pupil.scale.x = lerpf(pupil.scale.x, aperture, minf(1, delta * 2))
 	pupil.scale.y = pupil.scale.x
 	for i in fins.size():

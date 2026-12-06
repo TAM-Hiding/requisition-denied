@@ -23,6 +23,9 @@ var head: Node3D
 var limbs: Array[Dictionary] = []
 var gait_phase := 0.0
 var time_alive := 0.0
+var jump_age := -1.0
+var landing_age := -1.0
+var landing_strength := 0.0
 var previous_yaw := 0.0
 var displayed_item: InteractableObject
 var display_meshes: Dictionary
@@ -55,7 +58,7 @@ func _ready() -> void:
 		if side > 0:
 			thigh_visual.name = "RightThighSocket"
 			thigh.add_child(thigh_visual)
-			thigh_visual.position = Vector3(0.083, -0.21, 0.05)
+			thigh_visual.position = Vector3(0.083, -0.34, 0.05)
 		var shin := mount(thigh.get_node("KneeConnection"), label + "Shin", MODULES[&"shin"], side)
 		var foot := mount(shin.get_node("AnkleConnection"), label + "Foot", MODULES[&"foot"], side)
 		limbs.append({"side": side, "label": label, "shoulder": shoulder, "forearm": forearm,
@@ -103,6 +106,9 @@ func _process(delta: float) -> void:
 	if not actor.equipment.changed.is_connected(refresh_belt):
 		actor.equipment.changed.connect(refresh_belt)
 		refresh_belt()
+	if not actor.locomotion.jumped.is_connected(start_jump):
+		actor.locomotion.jumped.connect(start_jump)
+		actor.locomotion.landed.connect(start_landing)
 	var held := actor.equipment.held_item()
 	var holding := is_instance_valid(held) and not actor.equipment.placing
 	animate(delta, holding, actor.placement.is_active())
@@ -154,6 +160,20 @@ static func standing_wrist(side: float) -> Basis:
 	# Counter the relaxed elbow flex and wider arm spacing so fingers hang down.
 	return Basis(Vector3.RIGHT, -0.21) * Basis(Vector3.BACK, -side * 0.08) * resting_wrist(side)
 
+func start_jump() -> void:
+	jump_age = 0.0
+	landing_age = -1.0
+
+func start_landing(speed: float) -> void:
+	jump_age = -1.0
+	landing_age = 0.0
+	landing_strength = clampf((speed - 0.7) / 4.5, 0, 1)
+
+static func occupied_wrist() -> Basis:
+	# Rotate the palm inward about the long forearm axis. Flexion comes
+	# from the elbow. Both grasp types share the same neutral wrist.
+	return Basis(Vector3.UP, PI / 2.0)
+
 func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	time_alive += delta
 	var movement := Vector2(actor.velocity.x, actor.velocity.z).length()
@@ -163,6 +183,28 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	var crouched := actor.locomotion != null and actor.locomotion.posture == OtisLocomotion.Posture.CROUCHING
 	var prone := actor.locomotion != null and actor.locomotion.posture == OtisLocomotion.Posture.PRONE
 	var climbing := actor.locomotion != null and actor.locomotion.climbing
+	var standing := not (climbing or prone or crouched)
+	var compression := 0.0
+	var leg_lift := 0.0
+	var free_arm_lift := 0.0
+	if jump_age >= 0.0:
+		jump_age += delta
+	if landing_age >= 0.0:
+		landing_age += delta
+		if landing_age > 0.34:
+			landing_age = -1.0
+	if standing and jump_age >= 0.0 and jump_age < 0.13:
+		# Show compression then extension over the first centimeters of
+		# travel. The physics controller has already responded to input.
+		compression = 0.83 * (1.0 - smoothstep(0.025, 0.12, jump_age))
+		free_arm_lift = 0.25 * smoothstep(0.03, 0.13, jump_age)
+	elif standing and not actor.is_on_floor() and (jump_age >= 0.0 or actor.velocity.y < -0.7):
+		var tuck := smoothstep(-3.1, 1.2, actor.velocity.y)
+		leg_lift = 0.13 + tuck * (0.80 if jump_age >= 0.0 else 0.40)
+		free_arm_lift = 0.28 + 0.12 * tuck
+	elif standing and landing_age >= 0.0:
+		compression = landing_strength * smoothstep(0, 0.045, landing_age) * (1.0 - smoothstep(0.065, 0.34, landing_age))
+		free_arm_lift = 0.32 * compression
 	var climb_pose: Array = []
 	var ledge_brace := 0.0
 	if climbing:
@@ -191,6 +233,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	var aim_transition := sin(PI * prone_aim)
 	var core_height := (0.465 if crouched else 0.94) + 0.013 * absf(sin(gait_phase)) * stride
 	var core_angles := Vector3(0.12 if crouched else 0.0, 0, turning * 0.026)
+	core_height -= compression * 0.125
+	core_angles.x -= 0.20 * compression + 0.07 * leg_lift
 	var core_forward := 0.0
 	if climbing:
 		core_height += climb_pose[1].x
@@ -223,8 +267,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var knee_goal := -maxf(0.0, leg_swing) * stride * 0.43
 		var resting := not (crouched or prone or climbing)
 		if resting:
-			hip_goal += 0.06
-			knee_goal -= 0.13
+			hip_goal += 0.06 + compression * 0.57 + leg_lift * (0.37 + limb.side * 0.09)
+			knee_goal -= 0.13 + compression * 1.15 + leg_lift * (0.93 + limb.side * 0.16)
 		if crouched:
 			hip_goal += 1.15
 			knee_goal -= 2.3
@@ -255,7 +299,15 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var arm_roll: float = limb.side * (0.09 if reaching else 0.12)
 		var elbow_goal := (1.10 if actor.tool_aiming else 0.83) if tool_hand else (0.64 if manipulating else 0.10)
 		if resting and not reaching:
-			elbow_goal = 0.31
+			elbow_goal = 0.31 + free_arm_lift * 0.65
+			arm_goal += free_arm_lift
+			arm_roll += float(limb.side) * free_arm_lift * 0.42
+		if tool_hand and not prone:
+			var swing := sin(PI * actor.equipment.presentation.strike_time / 0.32)
+			elbow_goal += 0.55 * swing
+		if crouched and not reaching:
+			arm_goal += 0.48
+			elbow_goal += 0.72
 		var forearm_pitch := 1.54 + crawl_pull * 0.10
 		if prone:
 			arm_goal = 0.72 + crawl_pull * (0.19 if holding else 0.15)
@@ -293,12 +345,12 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			wrist_goal = Basis(Vector3.RIGHT, -0.08) * Basis(Vector3.UP, PI)
 			if tool_hand:
 				var grip_basis := prone_tool_basis(prone_aim)
-				wrist_goal = (hand.get_parent() as Node3D).global_basis.inverse() * grip_basis
+				wrist_goal = (hand.get_parent() as Node3D).global_basis.inverse() * grip_basis * EquipmentGrip.HAND_IN_TOOL_FRAME
 		else:
 			if climbing and not tool_hand:
 				wrist_goal = wrist_goal.slerp(Basis(Vector3.RIGHT, -0.32), smoothstep(0.45, 1.0, arm_goal))
 			if reaching:
-				wrist_goal = Basis(Vector3.RIGHT, clampf(gaze - shoulder.rotation.x - forearm.rotation.x, -0.70, 0.70)) if tool_hand else Basis.IDENTITY
+				wrist_goal = occupied_wrist() if tool_hand else Basis.IDENTITY
 		hand.quaternion = hand.quaternion.slerp(wrist_goal.get_rotation_quaternion(), blend)
 		var item := actor.equipment.held_item()
 		EquipmentGrip.pose_hand(hand, item.definition.grip if tool_hand and item != null else null)
@@ -374,12 +426,10 @@ func update_display_item(item: InteractableObject) -> void:
 		if not is_instance_valid(source):
 			continue
 		var display: MeshInstance3D = display_meshes[source]
-		var socket := display.get_parent() as Node3D
-		var gaze := clampf(actor.camera.rotation.x, -0.32, 0.38)
-		var compensation := socket.global_basis.inverse() * actor.global_basis * Basis(Vector3.RIGHT, gaze) * WorkshopEquipmentVisual.grip_basis(item)
+		var alignment := WorkshopEquipmentVisual.grip_basis(item)
 		var model_pose := item.global_transform.affine_inverse() * source.global_transform
 		model_pose.origin -= handle
-		display.transform = Transform3D(compensation, Vector3.ZERO) * model_pose
+		display.transform = Transform3D(alignment, Vector3.ZERO) * model_pose
 		display.visible = source.is_visible_in_tree()
 		display.material_override = source.material_override
 

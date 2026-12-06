@@ -77,7 +77,11 @@ static func build_thigh(parent: Node3D, socket: WorkshopWearable) -> void:
 	for child in parent.get_children():
 		parent.remove_child(child)
 		child.queue_free()
-	box(parent, Vector3(0.04, 0.075, 0.082), Vector3.ZERO, surface("#39474b"))
+	# Inboard ear seats on the thigh plate. The two jaws engage the
+	# receiver's left flank with clearance behind the grip and barrel.
+	var metal := surface("#39474b")
+	box(parent, Vector3(0.055, 0.084, 0.072), Vector3(-0.035, 0, -0.034), metal).name = "ThighFlange"
+	box(parent, Vector3(0.042, 0.072, 0.060), Vector3(-0.010, 0, -0.026), metal).name = "DockBridge"
 	box(parent, Vector3(0.028, 0.043, 0.055), Vector3(0.028, 0, 0), surface("#ac9464"))
 	if is_instance_valid(socket) and not socket.storage.items().is_empty():
 		var tool := socket.storage.items()[0]

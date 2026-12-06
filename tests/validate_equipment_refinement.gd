@@ -74,6 +74,25 @@ func run() -> void:
 		presentation.update_first_person_hand()
 		check(not hand.visible or grip.global_position.distance_to(hammer.to_global(hammer.definition.grip.center)) < 0.001,
 			"First-person grip is attached at the actual tool handle")
+		var hand_to_model := hammer.global_transform.affine_inverse() * hand.global_transform
+		check((actor.camera.global_basis.inverse() * hand.global_basis * Vector3.FORWARD).dot(Vector3.LEFT) > 0.95,
+			"First-person hammer palm presses into the side of the grip wrap")
+		var metacarpal := hand.get_node("MiddleFinger") as Node3D
+		var finger_pad := hand.get_node("MiddleTip") as Node3D
+		var thumb_pad := hand.get_node("ThumbTip") as Node3D
+		check((hand_to_model * finger_pad.position).distance_to(hammer.definition.grip.center) < 0.04
+			and finger_pad.basis.y.dot(metacarpal.basis.y) < 0.50
+			and finger_pad.position.y < grip.position.y and thumb_pad.position.y > grip.position.y,
+			"Power-grip finger pads curl across the shaft opposite the thumb")
+		presentation.strike_time = 0.16
+		presentation.update_pose(0)
+		presentation.update_first_person_hand()
+		check(grip.global_position.distance_to(hammer.to_global(hammer.definition.grip.center)) < 0.001
+			and (hammer.global_transform.affine_inverse() * hand.global_transform).is_equal_approx(hand_to_model),
+			"The hand and hammer retain the same grasp through a strike")
+		presentation.strike_time = 0
+		presentation.update_pose(0)
+		presentation.update_first_person_hand()
 	check((presentation.presentation_basis() * Vector3.RIGHT).dot(-actor.camera.global_basis.z) > 0.9,
 		"Actual first-person hammer pose puts the flat face forward")
 	check(equipment.store_world(wrench).ok and equipment.equip_item(wrench).ok and long.storage.contains(hammer), "Switching returns hammer while drawing Chamber wrench")

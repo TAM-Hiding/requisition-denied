@@ -3,7 +3,7 @@ extends InteractableObject
 
 const CAPACITY := 20
 const RANGE := 3.0
-const HANDLE_CENTER := Vector3(0, -0.035, 0.10)
+const HANDLE_CENTER := Vector3(0, -0.054, 0.10)
 const MUZZLE := Vector3(0, 0.042, -0.19)
 const REAR_SIGHT_TIP := Vector3(0, 0.105, 0.115)
 const GRADES: Array[FastenerGrade] = [

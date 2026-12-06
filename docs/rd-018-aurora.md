@@ -1,5 +1,7 @@
 # Aurora in the Engineering Test Hall
 
+For current flight physics, equipment and maintenance changes, see the [RD-018A playtest guide](rd-018a-playtest.md).
+
 Start **Engineering Test Hall**. Look beside the personnel equipment bench for a cream-colored probe with a cyan optic and four swept antennae. Give her a few minutes while you work. Try the crane, open a locker, or service the auxiliary generator. An event can interest her even when she has nothing to say.
 
 Aim at Aurora and tap **E** for her context menu. **Wait here** holds a station. She gives way to traffic and returns once it clears. **Follow me** establishes a loose escort. She can stop to examine equipment. **Return to me** recalls her during a following activity. **F3** shows her activity, target, desired position, recent event and time spent obstructed. Walk through the personnel doorway to see her cross under her own power.
@@ -13,9 +15,9 @@ Aim at Aurora and tap **E** for her context menu. **Wait here** holds a station.
 
 Continue reads equipment checkpoint versions 1–3. The legacy Uni-Bolt holster becomes the integrated socket, whether it was mounted, carried, packed or on the floor. Its contents and the player's original key bindings follow it. A tool already in hand stays in hand. The restore message explains the move. Aurora's assignments, interests and conversations last for the current session.
 
-## How the probe works
+## Original RD-018 flight model
 
-Aurora's sealed chassis, segmented shell, optical gimbal, lens and vanes are procedural meshes. Her collision body is visible to interaction rays. Flight sweeps a separate clearance sphere through the physical world. Nearby moving objects and carried tools can interrupt station-keeping. Her controller applies acceleration and braking and abandons blocked approaches. She applies no physical impulses to the crane, Otis or stock.
+At the RD-018 baseline, Aurora's sealed chassis, segmented shell, optical gimbal, lens and vanes are procedural meshes. Her collision body is visible to interaction rays. Flight sweeps a separate clearance sphere through the physical world. Nearby moving objects and carried tools can interrupt station-keeping. Her controller applies acceleration and braking and abandons blocked approaches. She applies no physical impulses to the crane, Otis or stock.
 
 The behavior controller uses a short list of recent targets, priority and cooldowns for nearby events, authored points of interest from the live Hall layout, and a doorway waypoint for room changes. Locker openings, repeated hammer strikes, a sheared fastener, and crane travel can change what she examines. Subtitle variations share a global cooldown. Flight, orientation and speech run locally.
 

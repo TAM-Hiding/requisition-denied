@@ -641,7 +641,8 @@ func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector
 			box(tool, "RevisionInlay", Vector3(0.006, 0.002, 0.029),
 				Vector3(mark, 0.098, 0.086), material(Color("#eed3aa")))
 	box(tool, "Barrel", Vector3(0.069, 0.070, 0.14), Vector3(0, 0.042, -0.12), steel)
-	box(tool, "Grip", Vector3(0.073, 0.145, 0.072), Vector3(0, -0.035, 0.10), dark)
+	box(tool, "Grip", Vector3(0.038, 0.145, 0.044), Vector3(0, -0.035, 0.10), dark)
+	box(tool, "TriggerPaddle", Vector3(0.014, 0.026, 0.016), Vector3(0, -0.028, 0.071), steel)
 	box(tool, "Magazine", Vector3(0.11, 0.073, 0.12), Vector3(0, -0.055, -0.005), steel)
 	box(tool, "Identification", Vector3(0.152, 0.026, 0.08), Vector3(0, 0.041, 0.042), amber)
 	tool.indicator = material(Color("83d6a8"), true)

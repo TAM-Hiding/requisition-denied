@@ -1,9 +1,21 @@
 class_name AuroraProbe
 extends InteractableObject
-## Only interaction rays see this body. Flight sweeps the physical world, never pushes it.
+## Behavior sets goals. The Jolt rigid body reaches them using bounded thrusters.
 const SENSOR_LAYER := 1 << 24
 const WORLD := 1 | 2 | 16
+const PHYSICAL_MASK := 1 | 16
+const CORE_RADIUS := 0.195
+@export var chassis_mass_kg := 3.2
+@export var chassis_inertia := Vector3(0.052, 0.062, 0.049)
+@export var max_thrust_n := 44.0
+@export var max_torque_nm := 1.25
+@export var hover_compensation := 1.0
+@export var flight_drag := 0.20
+@export var rotation_drag := 1.6
+@export var max_flight_speed := 1.75
+@export var player_contact_force_n := 36.0
 const LINES := {
+	"contact": ["I occupy physical space, Otis.", "Compensating.", "Your proximity sensors appear to be decorative."],
 	"break": ["An unconventional approach to disassembly, Otis.", "I shall mark that fastener as permanently loosened."],
 	"hammer": ["I assume that is an intentional maintenance procedure.", "Yes. I heard the first one."],
 	"crane": ["I would prefer not to be underneath that.", "I'll observe the load test from here."],
@@ -16,7 +28,16 @@ var behavior := "Investigate"
 var target_name := "equipment bench"
 var desired_position := Vector3.ZERO
 var attention := Vector3.ZERO
-var flight_velocity := Vector3.ZERO
+var commanded_velocity := Vector3.ZERO
+var thrust := Vector3.ZERO
+var stabilization_torque := Vector3.ZERO
+var contact_point := Vector3.ZERO
+var contact_direction := Vector3.ZERO
+var recover_until := 0.0
+var contact_comment_at := 0.0
+var last_player_impulse := 0.0
+var player_contact_frame := -1
+var last_approach_distance := INF
 var following := false
 var waiting := false
 var recent_event := "none"
@@ -48,20 +69,35 @@ func _ready() -> void:
 	definition.object_id = &"RD018-AURORA"
 	definition.display_name = "Aurora"
 	definition.description = "ASDI survey probe. Her optical assembly tracks movement independently of the flight chassis."
+	definition.mass_kg = chassis_mass_kg
 	super()
-	freeze = true
-	collision_layer = SENSOR_LAYER
-	collision_mask = 0
+	freeze = false
+	lock_rotation = false
+	can_sleep = false
+	inertia = chassis_inertia
+	linear_damp_mode = DAMP_MODE_REPLACE
+	angular_damp_mode = DAMP_MODE_REPLACE
+	linear_damp = flight_drag
+	angular_damp = rotation_drag
+	collision_layer = SENSOR_LAYER | PHYSICAL_MASK
+	# Otis sweeps against the hull. Only the traction budget pushes it back.
+	collision_mask = PHYSICAL_MASK
+	contact_monitor = true
+	max_contacts_reported = 6
+	physics_material_override = PhysicsMaterial.new()
+	physics_material_override.friction = 0.25
 	set_meta(&"no_fasteners", true)
+	set_meta(&"no_crane_lift", true)
 	var hit := CollisionShape3D.new()
 	var hull := SphereShape3D.new()
-	hull.radius = 0.195
+	hull.radius = CORE_RADIUS
 	hit.shape = hull
 	add_child(hit)
 	add_child(chassis)
 	flight_shape.radius = 0.36
 	proximity_shape.radius = 0.61
 	actor = get_parent().get_node("Otis")
+	actor.survey_probe = self
 	previous_actor = actor.global_position
 	last_actor_room = room(actor.global_position)
 	attention = get_parent().equipment_bench.global_position + Vector3.UP
@@ -99,6 +135,7 @@ func set_goal(mode: String, title: String, point: Vector3, look: Vector3) -> voi
 	desired_position = point
 	attention = look
 	obstruction_time = 0
+	last_approach_distance = INF
 	steer_at = 0
 
 func follow() -> void:
@@ -228,6 +265,7 @@ func nearby_obstruction() -> Vector3:
 	query.shape = proximity_shape
 	query.transform = Transform3D(Basis.IDENTITY, global_position)
 	query.collision_mask = WORLD
+	query.exclude = [get_rid()]
 	var contact := get_world_3d().direct_space_state.get_rest_info(query)
 	if not contact.is_empty():
 		return contact.normal
@@ -280,30 +318,89 @@ func _physics_process(delta: float) -> void:
 	if player_gap.length() < 0.85:
 		steering = player_gap.normalized()
 		distance = 0.85
-	var speed := minf(1.75 if behavior == "Follow" else 1.22, distance * 1.7)
-	flight_velocity = flight_velocity.move_toward(steering * speed, delta * 2.1)
-	var travel := flight_velocity.length() * delta
-	if travel > 0.0001:
-		var advance := minf(travel, maxf(0, clearance(flight_velocity.normalized(), travel + 0.035) - 0.035))
-		global_position += flight_velocity.normalized() * advance
-	if distance > 0.55 and steering.dot(direction) < 0.5:
+	if age < recover_until:
+		steering = contact_direction
+		distance = maxf(distance, 0.75)
+	var speed := minf(max_flight_speed if behavior == "Follow" else max_flight_speed * 0.70, distance * 1.7)
+	commanded_velocity = steering * speed
+	var stalled := linear_velocity.dot(direction) < 0.15 and distance >= last_approach_distance - 0.001
+	if distance > 0.55 and (steering.dot(direction) < 0.5 or stalled):
 		obstruction_time += delta
 	else:
 		obstruction_time = maxf(0, obstruction_time - delta * 0.5)
-	if obstruction_time > 3.2 and not waiting:
-		recent_event = "obstruction"
+	last_approach_distance = distance
+	if obstruction_time > 3.2:
 		interest_priority = 0
-		following = false
-		follow_side = -follow_side
-		set_goal("Recover", "clearance", global_position, attention)
-		dwell_until = age + 2.5
-	var look := attention - global_position
-	if look.length_squared() > 0.001:
-		rotation.y = lerp_angle(rotation.y, atan2(-look.x, -look.z), 1.0 - exp(-delta * 2.2))
-	chassis.position.y = sin(age * 1.34) * 0.012
-	chassis.rotation.z = lerpf(chassis.rotation.z, clampf(flight_velocity.dot(global_basis.x) * -0.10, -0.14, 0.14), delta * 3)
-	chassis.express(age, behavior in ["Investigate", "Observe"], flight_velocity.length(), delta)
+		recent_event = "obstruction"
+		if waiting:
+			# Retain the requested station, but stop pressing against a blocked route.
+			commanded_velocity = Vector3.ZERO
+			if obstruction_time > 5.0:
+				obstruction_time = 0
+		else:
+			following = false
+			follow_side = -follow_side
+			set_goal("Recover", "clearance", global_position, attention)
+			dwell_until = age + 2.5
+	chassis.express(age, behavior in ["Investigate", "Observe"], linear_velocity.length(), delta)
+
+func contact_with_otis(impulse: Vector3, world_point: Vector3, delta: float) -> void:
+	var frame := Engine.get_physics_frames()
+	if frame != player_contact_frame:
+		player_contact_frame = frame
+		last_player_impulse = 0.0
+	# A floor contact and a side contact may arrive in the same sweep.
+	var remaining := maxf(0, player_contact_force_n * delta - last_player_impulse)
+	var limited := impulse.limit_length(remaining)
+	if limited.is_zero_approx():
+		return
+	last_player_impulse += limited.length()
+	apply_impulse(limited, (world_point - global_position).limit_length(CORE_RADIUS))
+	if impulse.length() > 0.05:
+		var away := impulse.normalized()
+		if away.dot(Vector3.DOWN) > 0.85:
+			# Slide out from under a standing load instead of driving into the deck.
+			var lateral := (global_position - actor.global_position).slide(Vector3.UP)
+			if lateral.length_squared() < 0.01:
+				lateral = actor.global_basis.x * follow_side
+			away = choose_steering(lateral.normalized(), 1.0)
+		displaced(away, world_point, impulse.length() / mass)
+
+func displaced(away: Vector3, source: Vector3, speed: float) -> void:
+	contact_direction = away
+	contact_point = source
+	recover_until = age + 0.42
+	if speed > 0.85 and age > contact_comment_at:
+		contact_comment_at = age + 55.0
+		speak("contact")
+
+func _integrate_forces(body: PhysicsDirectBodyState3D) -> void:
+	for i in body.get_contact_count():
+		var collider := body.get_contact_collider_object(i)
+		if collider is RigidBody3D or collider == actor:
+			var normal := body.get_contact_local_normal(i).normalized()
+			var closing := (body.get_contact_collider_velocity_at_position(i) - body.linear_velocity).dot(normal)
+			if closing > 0.38:
+				displaced(normal, body.get_contact_local_position(i), closing)
+	# Gravity feed-forward and velocity feedback share the same finite thrust budget.
+	var accel := ((commanded_velocity - body.linear_velocity) * 3.2).limit_length(4.2)
+	thrust = (mass * (accel - body.total_gravity * hover_compensation)).limit_length(max_thrust_n)
+	body.apply_central_force(thrust)
+	var nose := (contact_point if age < recover_until else attention) - body.transform.origin
+	nose.y = 0
+	if nose.length_squared() < 0.0001:
+		nose = Vector3.FORWARD
+	var level := Basis.looking_at(nose.normalized(), Vector3.UP)
+	var bank := clampf(-accel.dot(level.x) * 0.04, -0.13, 0.13)
+	var goal := level.rotated(level.z, bank)
+	var error := (goal.get_rotation_quaternion() * body.transform.basis.get_rotation_quaternion().inverse()).normalized()
+	if error.w < 0:
+		error = -error
+	var axis := Vector3(error.x, error.y, error.z)
+	var rotation_error := axis.normalized() * (2.0 * atan2(axis.length(), error.w))
+	stabilization_torque = (rotation_error * 2.20 - body.angular_velocity * 0.70).limit_length(max_torque_nm)
+	body.apply_torque(stabilization_torque)
 
 func diagnostics() -> String:
-	return "AURORA  %s · %s · %s\nGOAL %s · EVENT %s · BLOCKED %.1fs" % [behavior, target_name,
-		"assigned" if waiting or resume_follow else "independent", desired_position.snapped(Vector3.ONE * 0.1), recent_event, obstruction_time]
+	return "AURORA  %s · %s · %s\nGOAL %s · EVENT %s · BLOCKED %.1fs · %.1f N / %.2f Nm" % [behavior, target_name,
+		"assigned" if waiting or resume_follow else "independent", desired_position.snapped(Vector3.ONE * 0.1), recent_event, obstruction_time, thrust.length(), stabilization_torque.length()]

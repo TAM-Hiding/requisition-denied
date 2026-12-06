@@ -63,7 +63,7 @@ func refresh(actor: OtisController) -> void:
 		shoulder.rotation.x = 0.38 if tool_hand else 0.0
 		shoulder.rotation.z = limb.side * (0.09 if tool_hand else 0.12)
 		forearm.rotation.x = 0.83 if tool_hand else 0.31
-		hand.basis = Basis(Vector3.RIGHT, clampf(gaze - shoulder.rotation.x - forearm.rotation.x, -0.70, 0.70)) \
+		hand.basis = WayfarerRig.occupied_wrist() \
 			if tool_hand else WayfarerRig.standing_wrist(limb.side)
 
 	if item != null and not actor.equipment.placing:
@@ -72,7 +72,7 @@ func refresh(actor: OtisController) -> void:
 		var projection := Node3D.new()
 		socket.add_child(projection)
 		projection.name = "HeldEquipment"
-		projection.basis = socket.global_basis.inverse() * pivot.global_basis * Basis(Vector3.RIGHT, gaze) * WorkshopEquipmentVisual.grip_basis(item)
+		projection.basis = WorkshopEquipmentVisual.grip_basis(item)
 		WorkshopEquipmentVisual.copy_model(item, projection, WorkshopEquipmentVisual.grip_center(item))
 	var thigh := core.get_node(rig.core.get_path_to(rig.thigh_visual)) as Node3D
 	WorkshopEquipmentVisual.build_thigh(thigh, actor.equipment.workshop.thigh_socket)
