@@ -211,23 +211,18 @@ func tick(delta: float) -> void:
 		actor.velocity.y = 0
 	# CharacterBody3D handles collision and sliding before the contacted bodies
 	# receive any impulse. Idle, airborne and dedicated manipulation cannot push.
-	var approach := actor.velocity
+	var approach := direction * current_speed
+	var platform_velocity := actor.get_platform_velocity() if actor.is_on_floor() else Vector3.ZERO
 	var can_push := enabled and not axis.is_zero_approx() and not interaction_restricted()
 	var airborne_before := not actor.is_on_floor()
+	var impact_speed := -actor.velocity.y
 	actor.move_and_slide()
-	if airborne_before and actor.is_on_floor():
-		landed.emit(-approach.y)
 	if actor.is_on_floor():
-		var probe := actor.survey_probe
-		if is_instance_valid(probe) and actor.global_position.distance_squared_to(probe.global_position) < 0.65 * 0.65:
-			var foot := actor.global_position
-			var up := actor.up_direction
-			var ray := PhysicsRayQueryParameters3D.create(foot + up * 0.08, foot - up * (actor.floor_snap_length + 0.05), actor.collision_mask, [actor.get_rid()])
-			var support := actor.get_world_3d().direct_space_state.intersect_ray(ray)
-			if support.get("collider") == probe:
-				probe.contact_with_otis(-up * actor.gravity * actor.supporting_load_kg() * delta, support.position, delta)
+		if airborne_before:
+			landed.emit(impact_speed)
+		ContactPush.apply_weight(actor, delta)
 		if can_push:
-			ContactPush.apply(actor, approach, delta)
+			ContactPush.apply(actor, approach, delta, platform_velocity)
 	local_motion = actor.global_basis.inverse() * Vector3(actor.velocity.x, 0, actor.velocity.z)
 	update_camera(delta)
 
