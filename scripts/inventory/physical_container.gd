@@ -8,6 +8,7 @@ var load_rating := 6.0
 var interior_style := &"box"
 var markings := ""
 var opened := false
+var case_model: Node3D
 var lid_visual: Node3D
 var lid_hinge: Node3D
 
@@ -33,6 +34,14 @@ func set_opened(value: bool) -> void:
 		lid_hinge.rotation.x = -deg_to_rad(96) if value else 0.0
 	elif is_instance_valid(lid_visual):
 		lid_visual.visible = not value
+
+func make_search_model() -> Node3D:
+	var model := case_model.duplicate(0) as Node3D
+	# The packing simulator's floor is y=0. World meshes are centered on the body.
+	model.position.y = capacity.y * 0.5
+	if lid_hinge != null:
+		(model.get_node(case_model.get_path_to(lid_hinge)) as Node3D).rotation.x = -deg_to_rad(96)
+	return model
 
 static func refuse_nested(record: InventoryItem) -> String:
 	if contents_of(record.body) != null or record.body is WorkshopWearable or record.body is CraneRemote:

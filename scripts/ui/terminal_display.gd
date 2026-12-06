@@ -133,6 +133,8 @@ func set_active(active: bool) -> void:
 				break
 
 func show_section(value: String) -> void:
+	if is_instance_valid(actor) and section != value and is_visible_in_tree():
+		FacilitySound.play(actor,&"interface",0.65)
 	if value not in SECTIONS:
 		return
 	section = value

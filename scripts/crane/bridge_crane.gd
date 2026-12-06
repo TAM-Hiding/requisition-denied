@@ -27,6 +27,7 @@ const NOMINAL_CAPACITY_KG := 50000
 @export var bridge_impact_speed := 1.25
 @export var trolley_impact_speed := 0.98
 
+var audio := CraneAudio.new()
 var geometry: CraneGeometry
 var maintenance: CraneMaintenance
 var bridge: CraneTravelAxis
@@ -70,6 +71,7 @@ func configure(hall: Node3D) -> void:
 	maintenance.name = "Maintenance"
 	add_child(maintenance)
 	maintenance.configure(geometry.component_anchors)
+	audio.configure(geometry.component_anchors)
 	maintenance.install_service_access(hall)
 
 
@@ -104,9 +106,23 @@ func rigged_body() -> RigidBody3D:
 	return rigging.load_body if rigging.is_attached() else null
 
 
+func structural_lift_issue(body: PhysicsBody3D) -> String:
+	if not is_instance_valid(body) or not is_instance_valid(fastening_system):
+		return ""
+	var support := fastening_system.structural_anchor(body)
+	if support == null:
+		return ""
+	var label := String(support.name).capitalize()
+	if support is InteractableObject and support.definition != null:
+		label = support.definition.display_name
+	return "Structurally anchored to %s. Remove the connecting fasteners before lifting." % label
+
 func rig_candidate(body: RigidBody3D, world_point: Vector3) -> String:
 	if not is_instance_valid(body) or body == hook or not world_point.is_finite():
 		return "Choose a physical load and attachment point."
+	var anchor_issue := structural_lift_issue(body)
+	if not anchor_issue.is_empty():
+		return anchor_issue
 	var properties := mass_properties.resolve(body)
 	if not properties.is_liftable():
 		return "Load is fixed or its mass is unknown."
@@ -189,7 +205,9 @@ func _physics_process(delta: float) -> void:
 			or absf(suspension.target - suspension.height) > 0.01):
 		_obstruction_time = 0.8
 	_limit_outward_swing(anchor, delta)
+	geometry.festoon.accelerate(delta, Vector2(trolley.velocity - previous_velocity.x, bridge.velocity - previous_velocity.z) / delta)
 	_present()
+	audio.tick(self, delta)
 
 
 func _step_motor(delta: float, distance: float) -> void:
@@ -297,7 +315,8 @@ func _refresh_rig(delta: float) -> void:
 		return
 	var info := mass_properties.resolve(member)
 	if not info.is_liftable() or info.mass_kg > NOMINAL_CAPACITY_KG:
-		_release_changed_load("Rigging released. The assembly is now fixed or ineligible.")
+		var issue := structural_lift_issue(member)
+		_release_changed_load("Rigging released. " + (issue if not issue.is_empty() else "The assembly is now fixed or ineligible."))
 		return
 	if info.root != rigging.load_body:
 		if not rigging.rebind_load(info.root, member.to_global(_rig_point), info.mass_kg, info.local_center):

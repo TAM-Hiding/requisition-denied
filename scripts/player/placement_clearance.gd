@@ -76,7 +76,23 @@ func sweep_fractions(pose: Transform3D, motion: Vector3, margin: float) -> Vecto
 func physically_clear(pose: Transform3D) -> bool:
 	return clear(pose, 3, -RELEASE_MARGIN)
 
-## Leave a resting contact using the physical shape before resuming padded placement.
+func release_clear(pose: Transform3D) -> bool:
+	# Retain the personal-space margin around Otis; only world fixtures may touch.
+	return clear(pose, 2) and clear(pose, 1, -RELEASE_MARGIN)
+
+func blocked_reason(pose: Transform3D) -> String:
+	if not clear(pose, 2):
+		return "Placement blocked by Otis. Step clear of the workpiece."
+	for part in shapes:
+		var hits := space.intersect_shape(query(pose, 1, -RELEASE_MARGIN, part), 1)
+		if not hits.is_empty():
+			var body: Node = hits[0].collider
+			var label := String(body.name).capitalize()
+			if body is InteractableObject and body.definition != null:
+				label = body.definition.display_name
+			return "Placement blocked by %s. Move away from the intersecting surface." % label
+	return "Placement blocked."
+
 func depart_resting_pose(pose: Transform3D, displacement: Vector3) -> Transform3D:
 	if not physically_clear(pose):
 		return pose
@@ -190,7 +206,9 @@ static func _pickup_blocker(body: Object) -> String:
 func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform3D:
 	_contact_normal = Vector3.ZERO
 	if not clear(pose, mask):
-		return pose
+		if physically_clear(pose):
+			return depart_resting_pose(pose, displacement)
+		return withdraw_overlap(pose, displacement)
 	var parameters := PhysicsTestMotionParameters3D.new()
 	parameters.margin = SWEEP_MARGIN
 	parameters.max_collisions = MAX_SLIDE_STEPS
@@ -237,6 +255,30 @@ func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform
 		if displacement.dot(normal) < displacement.dot(_contact_normal):
 			_contact_normal = normal
 	return pose
+
+## A moving support may enter a held item between ticks. Only withdraw along
+## the operator's requested direction, away from every existing intersection.
+func withdraw_overlap(pose: Transform3D, displacement: Vector3) -> Transform3D:
+	var direction := displacement.normalized()
+	var travel := minf(displacement.length(), PICKUP_LIMIT)
+	for part in shapes:
+		var contacts := space.collide_shape(query(pose, 3, -RELEASE_MARGIN, part), 32)
+		if contacts.size() >= 64:
+			return pose
+		for i in range(0, contacts.size(), 2):
+			var separation := contacts[i + 1] - contacts[i]
+			var depth := separation.length()
+			if depth <= MOTION_EPSILON:
+				continue
+			var projection := direction.dot(separation / depth)
+			if projection <= MOTION_EPSILON:
+				return pose
+			travel = maxf(travel, (depth + RELEASE_MARGIN) / projection)
+	if travel > PICKUP_LIMIT:
+		return pose
+	var motion := direction * travel
+	var end := pose.translated(motion)
+	return end if sweep_fractions(pose, motion, 0.0).x >= 1.0 and release_clear(end) else pose
 
 func clear_fraction(pose: Transform3D, motion: Vector3, upper: float, mask: int) -> float:
 	var lower := 0.0

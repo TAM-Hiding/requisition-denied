@@ -6,6 +6,7 @@ signal dump_requested
 signal drag_drop_requested(item: InteractableObject)
 signal manipulation_changed(text: String)
 @export var tuning: SatchelTuning = preload("res://data/inventory/satchel_tuning.tres")
+var sound_source: Node3D
 var container: InventoryContainer
 var interior: ContainerInterior
 var simulation: SubViewport
@@ -60,6 +61,7 @@ func open() -> String:
 		return "Container interior scene must provide ContainerInterior."
 	interior = scene
 	interior.container = container
+	interior.sound_source = sound_source
 	interior.exit_clearance = tuning.exit_clearance
 	world.add_child(interior)
 	camera = Camera3D.new()
@@ -110,6 +112,10 @@ func update_camera() -> void:
 	var focus := Vector3(0, envelope.y * 0.35, 0)
 	var tilt := clampf(view_tilt, 0.08, 0.65)
 	var distance := maxf(envelope.x, envelope.z) * 1.5
+	if is_instance_valid(interior.case_model) and interior.case_model.has_node("LidHinge"):
+		# Include the upright lid without lowering the camera behind the front lip.
+		focus += Vector3(0, envelope.z * 0.29, -envelope.z * 0.19)
+		distance = maxf(distance, (envelope.y + envelope.z) * 2.25)
 	camera.position = focus + Vector3(sin(view_yaw) * sin(tilt), cos(tilt), cos(view_yaw) * sin(tilt)) * distance
 	camera.look_at(focus)
 

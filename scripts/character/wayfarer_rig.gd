@@ -18,12 +18,16 @@ const FIRST_PERSON_ITEM := 1 << 18
 const EXTERNAL_ONLY := 1 << 19
 var core: Node3D
 var thigh_visual := Node3D.new()
+var thigh_occupied := false
 var belt_visual: Node3D
+var satchel_visual := preload("res://scripts/character/industrial_satchel.gd").new()
 var head: Node3D
 var limbs: Array[Dictionary] = []
 var gait_phase := 0.0
 var time_alive := 0.0
 var jump_age := -1.0
+var jump_lead := 1.0
+var pose_random := RandomNumberGenerator.new()
 var landing_age := -1.0
 var landing_strength := 0.0
 var previous_yaw := 0.0
@@ -42,11 +46,9 @@ func _ready() -> void:
 	belt_visual.name = "WornWorkshopBelt"
 	core.add_child(belt_visual)
 	belt_visual.position.y = 0.088
-	var satchel := Node3D.new()
-	satchel.set_script(preload("res://scripts/character/industrial_satchel.gd"))
-	satchel.name = "IndustrialSatchel"
-	core.get_node("RearEquipmentMount").add_child(satchel)
-	satchel.transform = satchel.tuning.attachment_transform()
+	satchel_visual.name = "IndustrialSatchel"
+	core.get_node("RearEquipmentMount").add_child(satchel_visual)
+	satchel_visual.transform = satchel_visual.tuning.attachment_transform()
 	head = mount(core.get_node("HeadMount"), "HeadModule", MODULES[&"head"], 0.0)
 	for side in [-1.0, 1.0]:
 		var label := "Left" if side < 0.0 else "Right"
@@ -124,7 +126,9 @@ func _process(delta: float) -> void:
 		update_display_item(held if holding and held.visible else null)
 
 func refresh_belt() -> void:
-	WorkshopEquipmentVisual.build_thigh(thigh_visual, actor.equipment.workshop.thigh_socket)
+	var thigh_socket := actor.equipment.workshop.thigh_socket
+	thigh_occupied = is_instance_valid(thigh_socket) and not thigh_socket.storage.items().is_empty()
+	WorkshopEquipmentVisual.build_thigh(thigh_visual, thigh_socket)
 	WorkshopEquipmentVisual.build_belt(belt_visual, actor.equipment.workshop.belt)
 	if not _exterior_mesh_layers.is_empty():
 		for mesh: MeshInstance3D in belt_visual.find_children("*", "MeshInstance3D", true, false) + thigh_visual.find_children("*", "MeshInstance3D", true, false):
@@ -148,6 +152,15 @@ func update_eye_arm(active: bool) -> void:
 		if _restore_exterior_eye_layer:
 			actor.camera.cull_mask |= EXTERNAL_ONLY
 
+func worn_anchor(attachment: WorkshopWearable = null) -> Node3D:
+	if attachment != null:
+		if attachment == actor.equipment.workshop.thigh_socket:
+			return thigh_visual
+		var socket := belt_visual.get_node_or_null(NodePath(String(attachment.definition.object_id))) as Node3D
+		if socket != null:
+			return socket
+	return belt_visual
+
 func right_grip() -> Marker3D:
 	return limbs[1].hand.get_node("ToolAlignment") as Marker3D
 
@@ -161,6 +174,7 @@ static func standing_wrist(side: float) -> Basis:
 	return Basis(Vector3.RIGHT, -0.21) * Basis(Vector3.BACK, -side * 0.08) * resting_wrist(side)
 
 func start_jump() -> void:
+	jump_lead = -1.0 if pose_random.randi_range(0, 1) == 0 else 1.0
 	jump_age = 0.0
 	landing_age = -1.0
 
@@ -205,6 +219,10 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	elif standing and landing_age >= 0.0:
 		compression = landing_strength * smoothstep(0, 0.045, landing_age) * (1.0 - smoothstep(0.065, 0.34, landing_age))
 		free_arm_lift = 0.32 * compression
+	# Airborne changes use actual horizontal motion. Held tools keep their
+	# grasp, so the empty arm takes a little more of the balancing motion.
+	var forward_jump := clampf(-local_velocity.z / actor.movement_speed, -1, 1)
+	var side_jump := clampf(local_velocity.x / actor.movement_speed, -1, 1)
 	var climb_pose: Array = []
 	var ledge_brace := 0.0
 	if climbing:
@@ -267,8 +285,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var knee_goal := -maxf(0.0, leg_swing) * stride * 0.43
 		var resting := not (crouched or prone or climbing)
 		if resting:
-			hip_goal += 0.06 + compression * 0.57 + leg_lift * (0.37 + limb.side * 0.09)
-			knee_goal -= 0.13 + compression * 1.15 + leg_lift * (0.93 + limb.side * 0.16)
+			hip_goal += 0.06 + compression * 0.57 + leg_lift * (0.37 + limb.side * (0.09 * jump_lead + 0.09 * forward_jump))
+			knee_goal -= 0.13 + compression * 1.15 + leg_lift * (0.93 + limb.side * (0.16 * jump_lead + 0.13 * forward_jump))
 		if crouched:
 			hip_goal += 1.15
 			knee_goal -= 2.3
@@ -282,7 +300,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			hip_goal += ledge_brace * 0.36
 			knee_goal -= ledge_brace * 0.47
 		thigh.rotation.x = lerpf(thigh.rotation.x, hip_goal, blend)
-		thigh.rotation.z = lerpf(thigh.rotation.z, -wave * stride * lateral * 0.24 + (0.065 * float(limb.side) if resting else 0.0), blend)
+		var leg_roll: float = -wave * stride * lateral * 0.24 + (0.065 * float(limb.side) if resting else 0.0)
+		thigh.rotation.z = lerpf(thigh.rotation.z, leg_roll + leg_lift * side_jump * 0.11, blend)
 		var hip_spread: float = limb.side * (0.06 + maxf(0.0, -crawl_pull) * 0.10) if prone else turning * 0.06 * limb.side
 		thigh.rotation.y = lerpf(thigh.rotation.y, hip_spread, blend)
 		shin.rotation.x = lerpf(shin.rotation.x, knee_goal, blend)
@@ -301,11 +320,12 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		if resting and not reaching:
 			elbow_goal = 0.31 + free_arm_lift * 0.65
 			arm_goal += free_arm_lift
-			arm_roll += float(limb.side) * free_arm_lift * 0.42
+			arm_roll += float(limb.side) * free_arm_lift * (0.42 + 0.21 * absf(side_jump))
+			arm_goal += free_arm_lift * (0.18 * forward_jump + (0.22 if holding else 0.0))
 		if tool_hand and not prone:
-			var swing := actor.equipment.presentation.hammer_stroke()
-			arm_goal += 0.40 * swing
-			elbow_goal -= 0.74 * swing
+			var angles := actor.equipment.presentation.hammer_angles(true)
+			arm_goal += angles.x
+			elbow_goal += angles.y
 		if crouched and not reaching:
 			arm_goal += 0.48
 			elbow_goal += 0.72
@@ -328,7 +348,14 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 				arm_goal = lerpf(arm_goal, brace.x, plant)
 				elbow_goal = lerpf(elbow_goal, brace.y, plant)
 				arm_roll *= 1.0 - plant
-		shoulder.rotation.x = lerpf(shoulder.rotation.x, arm_goal, blend)
+		if limb.side > 0 and not reaching and not prone and not crouched and thigh_occupied:
+			# Lift the larger relaxed fingers clear of the receiver as the
+			# thigh passes under the hand. Raised climbing arms retain their plant.
+			var clearance := 1.0 if climbing else smoothstep(0.0, 0.4, stride)
+			elbow_goal += 0.20 * clearance * (1.0 - smoothstep(0.25, 0.8, arm_goal))
+		# Track the short contact frame without filtering the elbow's downstroke away.
+		var arm_blend := 1.0 if tool_hand and actor.equipment.presentation.strike_time > 0.0 and not prone else blend
+		shoulder.rotation.x = lerpf(shoulder.rotation.x, arm_goal, arm_blend)
 		if prone and tool_hand:
 			# Key the swing clearance to the actual shoulder, so the elbow
 			# cannot dip as the aim request gets ahead of the animation.
@@ -340,7 +367,7 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			forearm.rotation.x = lerpf(forearm.rotation.x, elbow_goal, 1.0 - exp(-30.0 * delta))
 		else:
 			shoulder.rotation.z = lerpf(shoulder.rotation.z, arm_roll, blend)
-			forearm.rotation.x = lerpf(forearm.rotation.x, elbow_goal, blend)
+			forearm.rotation.x = lerpf(forearm.rotation.x, elbow_goal, arm_blend)
 		var wrist_goal := standing_wrist(limb.side) if resting else resting_wrist(limb.side)
 		if prone:
 			wrist_goal = Basis(Vector3.RIGHT, -0.08) * Basis(Vector3.UP, PI)
@@ -351,8 +378,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			if climbing and not tool_hand:
 				wrist_goal = wrist_goal.slerp(Basis(Vector3.RIGHT, -0.32), smoothstep(0.45, 1.0, arm_goal))
 			if reaching:
-				wrist_goal = Basis(Vector3.RIGHT, -0.18 * actor.equipment.presentation.hammer_stroke()) * occupied_wrist() if tool_hand else Basis.IDENTITY
-		hand.quaternion = hand.quaternion.slerp(wrist_goal.get_rotation_quaternion(), blend)
+				wrist_goal = Basis(Vector3.RIGHT, actor.equipment.presentation.hammer_angles(true).z) * occupied_wrist() if tool_hand else Basis.IDENTITY
+		hand.quaternion = hand.quaternion.slerp(wrist_goal.get_rotation_quaternion(), arm_blend)
 		var item := actor.equipment.held_item()
 		EquipmentGrip.pose_hand(hand, item.definition.grip if tool_hand and item != null else null)
 

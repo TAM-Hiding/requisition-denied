@@ -88,6 +88,11 @@ func enter(target: InteractableObject, hud: Control) -> String:
 	if visible or not reachable(target, true) or not actor.equipment.workshop.ready_to_transfer():
 		return "Container is out of reach or currently being moved."
 	body = target
+	bag.sound_source = body
+	if body.storage_owner == actor.equipment.container:
+		bag.sound_source = actor.equipment.rig().satchel_visual
+	elif body == actor.equipment.held_item():
+		bag.sound_source = actor.equipment.rig().right_grip()
 	bag.container = PhysicalContainer.contents_of(body)
 	bag.selected = null
 	var issue := bag.open()
@@ -95,7 +100,13 @@ func enter(target: InteractableObject, hud: Control) -> String:
 		body = null
 		return issue
 	if body is PhysicalContainer:
+		if not body.opened and body.interior_style != &"bin":
+			FacilitySound.play(bag.sound_source, &"latch", 0.65)
+			if body.lid_hinge != null:
+				FacilitySound.play(bag.sound_source, &"hinge", 0.43)
 		body.set_opened(true)
+	elif body is WorkshopWearable:
+		FacilitySound.play(bag.sound_source, &"pouch", 0.42)
 	gameplay_hud = hud
 	previous_suspension = actor.placement.input_suspended
 	previous_mouse = Input.mouse_mode
@@ -154,6 +165,7 @@ func take(item: InteractableObject) -> void:
 	if not into_hand:
 		equipment.container.changed.emit()
 	equipment.changed.emit()
+	FacilitySound.play(bag.sound_source, &"pickup", 0.48)
 	reopen("Retrieved %s." % item.definition.display_name)
 
 func store_held() -> void:
@@ -176,6 +188,7 @@ func store_held() -> void:
 	destination.commit_insert(item)
 	destination.changed.emit()
 	equipment.changed.emit()
+	FacilitySound.play(bag.sound_source, &"place", 0.48)
 	reopen("Stored %s." % item.definition.display_name)
 
 func reopen(message: String) -> void:
@@ -226,6 +239,8 @@ func leave() -> void:
 	hover_tip.hide()
 	bag.close()
 	if is_instance_valid(body) and body is PhysicalContainer:
+		if body.opened and body.interior_style != &"bin":
+			FacilitySound.play(bag.sound_source, &"latch", 0.51)
 		body.set_opened(body.interior_style == &"bin")
 	body = null
 	hide()

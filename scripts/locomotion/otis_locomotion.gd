@@ -19,6 +19,9 @@ var last_feedback := ""
 var local_motion := Vector3.ZERO
 var current_speed := 0.0
 var load_modifiers := {"ratio": 0.0, "jump": 1.0, "sprint": 1.0, "walk": 1.0, "acceleration": 1.0}
+# The rendered upright legs alternate every PI / 2.8 metres of travel.
+var _step_travel := 0.0
+var _step_side := 1.0
 var _alt_pressed_at := -1
 var _alt_consumed := false
 var _jump_pending := false
@@ -123,6 +126,7 @@ func request_posture(candidate: Posture) -> bool:
 		return false
 	last_feedback = ""
 	posture = candidate
+	FacilitySound.play(actor, &"servo", 0.46)
 	sprinting = false
 	apply_profile()
 	return true
@@ -171,6 +175,7 @@ func request_jump() -> bool:
 	last_feedback = ""
 	actor.velocity.y = sqrt(2.0 * maxf(actor.gravity, 0.001) * height)
 	jumped.emit()
+	FacilitySound.play(actor, &"jump", 0.7)
 	return true
 
 func tick(delta: float) -> void:
@@ -217,14 +222,40 @@ func tick(delta: float) -> void:
 	var airborne_before := not actor.is_on_floor()
 	var impact_speed := -actor.velocity.y
 	actor.move_and_slide()
+	update_foot_audio(delta, enabled and not axis.is_zero_approx(), platform_velocity)
 	if actor.is_on_floor():
 		if airborne_before:
 			landed.emit(impact_speed)
+			if impact_speed > 0.9:
+				FacilitySound.play(actor, &"land", clampf(impact_speed / 6.0, 0.2, 1.0))
 		ContactPush.apply_weight(actor, delta)
 		if can_push:
 			ContactPush.apply(actor, approach, delta, platform_velocity)
 	local_motion = actor.global_basis.inverse() * Vector3(actor.velocity.x, 0, actor.velocity.z)
 	update_camera(delta)
+
+func update_foot_audio(delta: float, moving: bool, platform_velocity: Vector3) -> void:
+	if not moving or not actor.is_on_floor() or posture == Posture.PRONE:
+		_step_travel = 0.0
+		return
+	var travel := actor.get_position_delta() - platform_velocity * delta
+	_step_travel += Vector2(travel.x, travel.z).length()
+	if _step_travel < PI / 2.8:
+		return
+	_step_travel = fmod(_step_travel, PI / 2.8)
+	_step_side = -_step_side
+	var foot := actor.global_position + actor.global_basis.x * _step_side * 0.10
+	var probe := PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 0.14, foot + Vector3.DOWN * 0.25, 1 | 4, [actor.get_rid()])
+	var support := actor.get_world_3d().direct_space_state.intersect_ray(probe)
+	if support.is_empty():
+		return
+	var body := FasteningSystem.logical_body(support.collider, support.shape)
+	var material := PhysicalContactSound.surface(body)
+	var cue: StringName = {&"concrete": &"step_concrete", &"grate": &"step_grate", &"stock": &"step_stock"}.get(material, &"step_steel")
+	var level := 0.43 if posture == Posture.CROUCHING else (0.92 if sprinting else 0.69)
+	FacilitySound.play(actor, cue, level, support.position)
+	if _step_side > 0 and load_modifiers.ratio >= 0.45:
+		FacilitySound.play(actor, &"servo", clampf(load_modifiers.ratio * 0.44, 0.2, 0.53))
 
 func update_camera(delta: float) -> void:
 	var target: Vector3 = [tuning.standing_eye, tuning.crouch_eye, tuning.prone_eye][posture]
@@ -309,6 +340,7 @@ func try_climb() -> bool:
 	_climb_speed = _climb_distance / tuning.climb_time(climb_variant)
 	last_feedback = ""
 	climbing = true
+	FacilitySound.play(actor, &"climb", 0.65, climb_edge)
 	sprinting = false
 	actor.velocity = Vector3.ZERO
 	return true

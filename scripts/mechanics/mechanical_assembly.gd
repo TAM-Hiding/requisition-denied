@@ -3,7 +3,12 @@ extends Node3D
 
 enum Configuration { COMPLETE, EXPOSED, INCOMPLETE }
 @export var power_source: PowerSourceDefinition
-@export var disabled := false
+signal enable_changed
+@export var disabled := false:
+	set(value):
+		if disabled != value:
+			disabled = value
+			enable_changed.emit()
 
 func mount(mount_id: StringName) -> MechanicalMount:
 	for child in get_children():

@@ -3,7 +3,7 @@ extends VBoxContainer
 
 signal browse_requested
 ## CRT controls over the existing live configuration and JSON storage.
-const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT"]
+const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT", "AUDIO"]
 const INSTALLATION_LABELS := {
 	"acquisition_distance_m": "Acquisition distance (m)",
 	"snap_distance_m": "Snap distance (m)",
@@ -22,6 +22,7 @@ const DEVELOPMENT_REFERENCE := "F3 Diagnostics\nF5 Ram drive   ·   F6 / Shift+F
 var settings: MechanicalInteractionSettings
 var scrap_supply: ScrapSupply
 var show_scrap_cleanup := true
+var lighting_choice := OptionButton.new()
 var removal_choice := OptionButton.new()
 var cleanup_pending := false
 var pages: Array[ScrollContainer] = []
@@ -82,9 +83,25 @@ func _ready() -> void:
 			MechanicalInteractionSettings.LIMITS[key], 1.0 if key.ends_with("_degrees") else 0.01)
 
 	var visuals := page(2)
+	var lighting_row := HBoxContainer.new()
+	visuals.add_child(lighting_row)
+	var lighting_label := Label.new()
+	lighting_label.text = "Facility lighting"
+	lighting_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	lighting_row.add_child(lighting_label)
+	for title: String in FacilityLighting.TITLES:
+		lighting_choice.add_item(title)
+	lighting_choice.item_selected.connect(func(index: int) -> void:
+		update_field("", "lighting", FacilityLighting.MODES[index]))
+	lighting_row.add_child(lighting_choice)
 	add_number(visuals, "", MechanicalInteractionSettings.VISUAL_SCALE_KEY,
 		"Fastener Visual Scale (%)", Vector2(75, 250), 5.0)
 	visuals.add_child(brightness_slot)
+
+	var audio_page := page(4)
+	for category: String in FacilitySound.CATEGORIES:
+		add_number(audio_page,"audio",category,category + " volume (%)",Vector2(0,100),1.0)
+	add_button(audio_page, "SAVE AUDIO SETTINGS", save)
 
 	var development := page(3)
 	add_toggle(development, "pickup", "show_clearance_diagnostics", "Pickup clearance diagnostics")
@@ -169,6 +186,7 @@ func add_button(parent: Container, caption: String, callback: Callable) -> void:
 	button.pressed.connect(callback)
 
 func refresh() -> void:
+	lighting_choice.select(FacilityLighting.MODES.find(settings.values.lighting))
 	removal_choice.select(MechanicalInteractionSettings.REMOVAL_OPTIONS.find(settings.values.controls.removal_behavior))
 	for key: String in fields:
 		var entry: Array = fields[key]

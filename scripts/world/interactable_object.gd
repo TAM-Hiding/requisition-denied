@@ -7,6 +7,7 @@ enum State { WORLD, HELD, STOWED, MOVING, CARRIED }
 const WORLD_COLLISION_MASK := 1
 @export var definition: ObjectDefinition
 var state: State = State.WORLD
+var _impact_sound := PhysicalContactSound.new()
 var storage_owner: InventoryContainer
 var equipment_owner: Node
 var fastened := false
@@ -87,6 +88,7 @@ func query_actions() -> Array[StringName]:
 	return actions
 
 func _integrate_forces(body: PhysicsDirectBodyState3D) -> void:
+	_impact_sound.observe(self, body)
 	if state != State.MOVING:
 		return
 	var error := move_goal - body.transform.origin

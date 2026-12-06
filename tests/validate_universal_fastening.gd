@@ -282,6 +282,8 @@ func rig() -> void:
 	var bolt := install(approach, Vector3(-3.105, 0.05, -0.5) - approach, 2)
 	await frames(4)
 	check(crate.fastened and system.physics_root(crate) == facility.get_node("Floor"), "Thin crate skid supports direct floor attachment")
+	check(facility.overhead_crane.rig_candidate(crate, crate.global_position).contains("Structurally anchored to Floor"),
+		"The strap identifies the existing floor connection before attempting a lift")
 	var closed_rod_length := ram.rod_sleeve.scale.y + ram.rod_core.scale.y
 	ram.travel = 1.70
 	ram.face.position.x = ram.travel
@@ -680,7 +682,7 @@ func terminal_preferences() -> void:
 	var screen := station.screen_ui
 	screen.show_section("Settings")
 	var panel := screen.settings_panel
-	check(panel.visible and panel.tabs.get_child_count() == 4, "CRT Settings exposes all four pages")
+	check(panel.visible and panel.tabs.get_child_count() == 5 and (panel.tabs.get_child(4) as Button).text == "AUDIO", "CRT Settings exposes all five pages including Audio")
 	panel.show_settings(1)
 	check(panel.pages[1].visible and panel.fields.has("snap_distance_m") and panel.fields.has("snap_duration_seconds"),
 		"Mechanical fields remain accessible")

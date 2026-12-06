@@ -3,7 +3,12 @@ extends InteractableObject
 
 enum Integrity { INTACT, DAMAGED, BROKEN }
 @export var profile: ComponentProfile
-@export var integrity := Integrity.INTACT
+signal integrity_changed
+@export var integrity := Integrity.INTACT:
+	set(value):
+		if integrity != value:
+			integrity = value
+			integrity_changed.emit()
 var service_panel: ServicePanel
 var installed_mount: MechanicalMount
 var seating_mount: MechanicalMount

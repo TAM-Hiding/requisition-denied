@@ -32,6 +32,7 @@ static func capture(facility: Node) -> Dictionary:
 	var barrier: PoweredBarrier = facility.barrier
 	var sensor: PhysicalLoadSensor = facility.load_plate
 	return {"integrity": integrity, "mounts": mounts,
+		"plant": {"extractor": facility.plant[&"extractor"].commanded, "coolant": facility.plant[&"coolant"].commanded},
 		"generator_disabled": facility.generator.get_node("Assembly").disabled,
 		"panel": {"configuration": panel.configuration, "initial_bend": panel.initial_bend, "bend": panel.bend, "bolts": bolts},
 		"ram": {"force_index": ram.force_index, "travel": ram.travel, "drive": int(ram.drive)},
@@ -45,6 +46,10 @@ static func validate(data: Dictionary, entities: Dictionary) -> String:
 	var records: Dictionary = entities.get("records", {})
 	if not data.get("integrity") is Dictionary or not data.get("mounts") is Dictionary or not data.get("generator_disabled") is bool:
 		return "Missing generator integrity, mount, or enable state."
+	if data.has("plant"):
+		var plant: Variant = data.plant
+		if not plant is Dictionary or plant.size() != 2 or not plant.get("extractor") is bool or not plant.get("coolant") is bool:
+			return "Invalid environmental machinery switch state."
 	if data.integrity.size() != COMPONENTS.size() or data.mounts.size() != SLOTS.size():
 		return "Unknown or missing mechanical components or slots."
 	for id: String in COMPONENTS:
@@ -112,7 +117,12 @@ static func restore(facility: Node, data: Dictionary) -> String:
 		if part == null:
 			return "Cannot resolve machinery component " + id
 		part.integrity = int(data.integrity[id]) as MechanicalComponent.Integrity
-	facility.generator.get_node("Assembly").disabled = data.generator_disabled
+	var assembly: MechanicalAssembly = facility.generator.get_node("Assembly")
+	assembly.disabled = data.generator_disabled
+	facility.plant[&"generator"].restore_command(assembly.operational())
+	var plant: Dictionary = data.get("plant", {})
+	for machine: StringName in [&"extractor", &"coolant"]:
+		facility.plant[machine].restore_command(plant.get(machine, false))
 	var panel := (WorldEntities.resolve(facility, "RD-GEN-PANEL") as MechanicalComponent).service_panel
 	panel.configuration = int(data.panel.configuration)
 	panel.initial_bend = int(data.panel.initial_bend)

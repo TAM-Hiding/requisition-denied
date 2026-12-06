@@ -90,17 +90,46 @@ func run() -> void:
 		var shoulder: float = arm.shoulder.rotation.x
 		var elbow: float = arm.forearm.rotation.x
 		var grip_start := chassis.right_grip().global_position
-		presentation.strike_time = 0.235
+		presentation.start_hammer({"normal":Vector3.BACK})
+		presentation.strike_time = HeldItemPresentation.STRIKE_SECONDS - 0.072
 		chassis.animate(1, true, false)
-		check(arm.shoulder.rotation.x > shoulder + 0.25 and arm.forearm.rotation.x < elbow - 0.50
+		var cocked: float = arm.forearm.rotation.x
+		check(cocked > elbow + 0.8 and absf(arm.shoulder.rotation.x - shoulder) < 0.1,
+			"The elbow raises the hammer with limited shoulder travel")
+		presentation.strike_time = HeldItemPresentation.STRIKE_SECONDS - HeldItemPresentation.CONTACT_SECONDS
+		chassis.animate(1, true, false)
+		check(arm.shoulder.rotation.x > shoulder + 0.25 and arm.forearm.rotation.x < cocked - 0.8
 			and grip_start.distance_to(chassis.right_grip().global_position) > 0.05,
-			"Real shoulder and elbow swing the hammer through space while the hand keeps its grasp")
+			"The elbow extends into the impact pose while the shoulder guides the moving grip")
 		presentation.update_pose(0)
 		presentation.update_first_person_hand()
 		check(grip.global_position.distance_to(hammer.to_global(hammer.definition.grip.center)) < 0.001
 			and (hammer.global_transform.affine_inverse() * hand.global_transform).is_equal_approx(hand_to_model),
 			"The hand and hammer retain the same grasp through a strike")
 		presentation.strike_time = 0
+		var impacts: Array[PhysicsBody3D] = []
+		presentation.hammer_contact.connect(func(target: PhysicsBody3D): impacts.append(target))
+		var contact_point := actor.camera.to_global(Vector3(0, 0, -0.85))
+		presentation.start_hammer({"collider": wrench, "normal": Vector3.BACK, "position": contact_point})
+		presentation._physics_process(0.14)
+		check(impacts.is_empty(), "The hammer winds up before making contact")
+		presentation.start_hammer({"collider": hammer, "normal": Vector3.UP})
+		presentation._physics_process(0.01)
+		var wall_angles := presentation.hammer_angles(true)
+		var face: MeshInstance3D = hammer.get_node("StrikingFace")
+		var face_center := face.transform * (Vector3.DOWN * (face.mesh as CylinderMesh).height * 0.5)
+		var face_at_impact := presentation.pose_origin_camera() + actor.camera.global_basis.inverse() * (presentation.presentation_basis() * face_center)
+		check(Vector2(face_at_impact.x, face_at_impact.y).length() < 0.005,
+			"The physical striking face reaches the target sightline at impact")
+		presentation._physics_process(0.18)
+		check(impacts == [wrench] and presentation.strike_time == 0,
+			"A repeated press during the swing preserves its target and emits one contact")
+		presentation.start_hammer({"normal": Vector3.UP})
+		presentation._physics_process(0.15)
+		var floor_angles := presentation.hammer_angles(true)
+		check(floor_angles.y < wall_angles.y - 0.3 and floor_angles.z < wall_angles.z,
+			"A floor strike extends the elbow lower and angles the face down")
+		presentation._physics_process(0.2)
 		presentation.update_pose(0)
 		presentation.update_first_person_hand()
 	check((presentation.presentation_basis() * Vector3.RIGHT).dot(-actor.camera.global_basis.z) > 0.9,
@@ -173,6 +202,9 @@ func exercise_search(bench: WorkshopEquipmentBench, search: ContainerSearch, hud
 	check(equipment.pick_up(pouch).ok and search.enter(pouch, hud).is_empty()
 		and search.bag.container.definition.interior_style == &"pouch" and pouch.storage.items().size() == 1,
 		"Search a detached loaded pouch while held")
+	var trim := search.bag.interior.find_child("PouchWebbing", true, false)
+	check(trim != null and trim.get_child(0).mesh == pouch.webbing_visual.get_child(0).mesh
+		and trim.get_parent().material_override == pouch.fabric, "Flexible search uses its own pouch's canvas and webbing")
 	search.leave()
 	check(equipment.stow().ok and search.enter(pouch, hud).is_empty(), "Search the same loaded pouch while in the satchel")
 	search.leave()

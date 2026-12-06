@@ -18,6 +18,9 @@ var _world_parent: Node3D
 @onready var actor: OtisController = get_parent() as OtisController
 @onready var anchor: Node3D = actor.get_node("Camera3D/EquipmentAnchor")
 
+func rig() -> WayfarerRig:
+	return actor.get_node("ICF01_Wayfarer") as WayfarerRig
+
 func held_item() -> InteractableObject:
 	return _held
 
@@ -56,7 +59,9 @@ func pick_up(item: InteractableObject) -> Dictionary:
 	_world_parent = actor.get_tree().current_scene as Node3D
 	if _world_parent == null:
 		return result(false, "No world available for equipment.")
+	var pickup_position := item.global_position
 	equip_from_storage(item)
+	FacilitySound.play(actor, &"pickup", 0.57, pickup_position)
 	return result(true, "Equipped %s. Hold E to stow; G to drop." % item.definition.display_name)
 
 func attach(item: InteractableObject) -> void:
@@ -88,6 +93,8 @@ func store_world(item: InteractableObject) -> Dictionary:
 	if actor.placement.is_active():
 		return result(false, "Place or cancel the manipulated object first.")
 	var issue := container.insert(item)
+	if issue.is_empty():
+		FacilitySound.play(actor, &"tool_stow", 0.48, rig().satchel_visual.global_position)
 	return result(issue.is_empty(), "Stored %s." % item.definition.display_name if issue.is_empty() else issue)
 
 func stow() -> Dictionary:
@@ -283,5 +290,7 @@ func release_to_world(pose: Transform3D, precision: bool) -> Dictionary:
 	release_hand()
 	restore_world(item, pose, precision)
 	placing = false
+	if precision:
+		PhysicalContactSound.placed(item)
 	var verb := "Placed" if precision else "Dropped"
 	return result(true, "%s %s." % [verb, item.definition.display_name])

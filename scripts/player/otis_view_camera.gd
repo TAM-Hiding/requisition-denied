@@ -1,11 +1,11 @@
 class_name OtisViewCamera
 extends Camera3D
-## The shoulder camera selects visible surfaces. Otis separately verifies reach and sight.
+## The exterior camera selects visible surfaces. Otis separately verifies reach and sight.
 @export var shoulder_offset := Vector3(0.76, 1.23, 2.45)
 @export var orbit_distance := 3.34
 @export var orbit_speed := 1.8
 @export var orbit_wheel_step := PI / 12.0
-var shoulder_side := 1
+var shoulder_side := 0
 var free_looking := false
 var _look_offset := Vector2.ZERO
 var third_person := false
@@ -36,7 +36,7 @@ func route(event: InputEvent, mechanical_input := false) -> bool:
 		set_orbiting(not orbiting)
 		return true
 	if event.is_action_pressed(&"camera_gameplay") and not orbiting and third_person and event is InputEventWithModifiers and event.shift_pressed:
-		shoulder_side = 0 if shoulder_side == 1 else (-1 if shoulder_side == 0 else 1)
+		shoulder_side = 1 if shoulder_side == 0 else (-1 if shoulder_side == 1 else 0)
 		return true
 	if event.is_action_pressed(&"camera_gameplay"):
 		if not orbiting:
@@ -114,10 +114,13 @@ func tick(delta: float) -> void:
 		var yaw_basis := Basis(Vector3.UP, _shoulder_yaw + _look_offset.x)
 		var look_basis := yaw_basis * Basis(Vector3.RIGHT, pitch)
 		_shoulder_x = lerpf(_shoulder_x, shoulder_offset.x * shoulder_side, follow_weight)
-		desired = _follow_focus + look_basis * Vector3(_shoulder_x, shoulder_offset.y, shoulder_offset.z)
+		# Raise the centered camera enough for the reticle ray to clear the
+		# crown. Ease between centered and shoulder heights during a switch.
+		var centered := 1.0 - clampf(absf(_shoulder_x) / maxf(shoulder_offset.x, 0.01), 0, 1)
+		desired = _follow_focus + look_basis * Vector3(_shoulder_x, shoulder_offset.y + 0.60 * centered, shoulder_offset.z + 0.22 * centered)
 		# Aim down onto the work area at ordinary eye pitch. Neither positioning
 		# nor aiming consumes the selected surface, avoiding camera/target feedback.
-		target = _follow_focus + Vector3.UP * 0.30 - look_basis.z * 1.55
+		target = _follow_focus + Vector3.UP * (0.30 + 0.10 * centered) - look_basis.z * 1.55
 		fov = actor.camera.fov
 	global_position = safe_position(focus, desired, delta)
 	# The rig would fill the near plane when a wall squeezes the camera

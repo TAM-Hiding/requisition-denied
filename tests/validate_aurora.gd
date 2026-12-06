@@ -19,6 +19,11 @@ func run() -> void:
 	root.add_child(facility)
 	current_scene = facility
 	var probe: AuroraProbe = facility.aurora
+	var housing := probe.chassis.optic
+	var window := probe.chassis.lens
+	check(window.get_parent() == housing and window.material_override == FacilityPalette.get_surface("sky_lens")
+		and window.scale.x > 0.11 and housing.get_children().back() == window,
+		"The articulated instrument presents a single broad sky-blue window")
 	probe.rng.seed = 18
 	probe.transmission.connect(func(line: String) -> void: lines.append(line))
 	var otis := probe.actor

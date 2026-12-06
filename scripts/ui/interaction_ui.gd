@@ -5,7 +5,6 @@ var strap_mode := StrapMode.new()
 var inventory: InventoryScreen
 var container_search: ContainerSearch
 var layout_editor: LayoutEditor
-var contact_sound := MaintenanceSound.new()
 var wrench_meter := WrenchMeter.new()
 var turning: ServiceFastener
 var comms := Label.new()
@@ -40,7 +39,7 @@ var application_focused := true
 var _mouse_mode_before_focus_loss := Input.MOUSE_MODE_VISIBLE
 
 func _ready() -> void:
-	add_child(contact_sound)
+	otis.equipment.presentation.hammer_contact.connect(apply_hammer_contact)
 	otis.locomotion.feedback.connect(show_feedback)
 	inventory = InventoryScreen.new()
 	inventory.actor = get_parent().get_node("Otis")
@@ -73,8 +72,14 @@ func _ready() -> void:
 	heading.position = Vector2(24, 18)
 	hud.add_child(heading)
 	help = Label.new()
-	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	help.position += Vector2(24, -40)
+	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	help.offset_left = 24
+	help.offset_right = -24
+	help.offset_top = -74
+	help.offset_bottom = -12
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	help.add_theme_font_size_override("font_size", 13)
 	hud.add_child(help)
 	equipment_readout = EquipmentDiagnostics.new()
 	equipment_readout.workshop = otis.equipment.workshop
@@ -114,6 +119,7 @@ func _ready() -> void:
 	crosshair.position -= Vector2(8, 8)
 	crosshair.size = Vector2(16, 16)
 	crosshair.draw.connect(func() -> void:
+		crosshair.draw_circle(crosshair.size * 0.5, 2.7, Color("#162021"), true, -1.0, true)
 		crosshair.draw_circle(crosshair.size * 0.5, 1.8, Color.WHITE, true, -1.0, true))
 	hud.add_child(crosshair)
 	tool_readout = Label.new()
@@ -167,6 +173,10 @@ func _ready() -> void:
 	status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	status.position += Vector2(24, -178)
 	hud.add_child(status)
+	for readout: Label in [heading, help, prompt, tool_readout, status, debug_label]:
+		readout.add_theme_constant_override("outline_size", 4)
+		readout.add_theme_color_override("font_outline_color", Color("#162021"))
+		readout.add_theme_color_override("font_color", Color("#e2e6dc"))
 	otis.equipment.feedback.connect(show_feedback)
 	otis.placement.grab_feedback.connect(show_feedback)
 	panel.hide()
@@ -237,6 +247,8 @@ func _physics_process(delta: float) -> void:
 		var guidance: String = aim.issue
 		if guidance.is_empty():
 			guidance = "REMOVE BOLT #%d" % aim.bolt.id if tool.removing else "INSTALL UNI-BOLT"
+		if aim.get("structural", false):
+			guidance += " · ANCHOR TO FIXED SUPPORT"
 		if not tool.removing and tool.rounds.is_empty():
 			guidance = "MAGAZINE EMPTY"
 		tool_readout.text += "\n" + guidance
@@ -332,6 +344,9 @@ func _physics_process(delta: float) -> void:
 		var door := hit.get("collider") as LockerDoor
 		var service_hit := otis.target_hit(false) if target is AuroraProbe else hit
 		var panel := service_target(service_hit)
+		var disconnect := hit.get("collider") as PlantSwitch
+		if disconnect:
+			prompt.text = "[E] " + disconnect.status_text()
 		if door:
 			prompt.text = "[E] Locker door"
 		if panel:
@@ -340,10 +355,17 @@ func _physics_process(delta: float) -> void:
 				prompt.text = panel.hint(i)
 			var held := otis.equipment.held_item()
 			if i >= 0 and turning != null and panel.bolts[i] == turning and held != null and held.definition.properties.get("workshop_kind") == &"wrench" and Input.is_action_pressed("tool_primary"):
+				var travel := floori(turning.effort * 12.0)
+				var strain := floori(turning.stress * 5.0)
 				turning.turn(delta, Input.get_axis("ui_left", "ui_right"))
+				if turning.condition == ServiceFastener.Condition.SEIZED:
+					if floori(turning.effort * 12.0) > travel:
+						FacilitySound.play(held,&"wrench_tick",0.64,service_hit.position)
+					elif floori(turning.stress * 5.0) > strain:
+						FacilitySound.play(held,&"wrench_creak",0.8,service_hit.position)
 				panel.update_geometry()
 				if turning.condition != ServiceFastener.Condition.SEIZED:
-					contact_sound.play_contact(MaintenanceSound.Contact.SNAP if turning.condition == ServiceFastener.Condition.BROKEN else MaintenanceSound.Contact.RELEASE)
+					FacilitySound.play(held,&"wrench_snap" if turning.condition == ServiceFastener.Condition.BROKEN else &"wrench_release",1.0,service_hit.position)
 					if turning.condition == ServiceFastener.Condition.BROKEN:
 						get_parent().activity.emit("break", service_hit.position)
 					show_feedback("Head snapped · Stud remains" if turning.condition == ServiceFastener.Condition.BROKEN else "Bolt loosened")
@@ -430,6 +452,9 @@ func maintenance_input(event: InputEvent) -> bool:
 		return false
 	var hit := otis.target_hit(not event.is_action_pressed("tool_primary"))
 	var target_body := hit.get("collider") as PhysicsBody3D
+	if target_body is PlantSwitch and event.is_action_pressed("interact"):
+		show_feedback(target_body.toggle_machine())
+		return true
 	if target_body is LockerDoor and event.is_action_pressed("interact"):
 		if not target_body.opened.is_connected(report_storage_opened):
 			target_body.opened.connect(report_storage_opened)
@@ -446,27 +471,45 @@ func maintenance_input(event: InputEvent) -> bool:
 	var kind: StringName = held.definition.properties.get("workshop_kind", &"") if held != null else &""
 	var i := panel.hardware_at(hit.position) if panel else -1
 	if kind == &"hammer":
-		var presentation := otis.equipment.presentation
-		if presentation.strike_time > 0:
-			return true
-		presentation.strike_time = 0.32
-		if target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
-			contact_sound.play_contact(MaintenanceSound.Contact.STRIKE)
-			get_parent().activity.emit("hammer", hit.position)
-		if panel != null and panel.strike_corner(hit.position):
-			show_feedback("Flange cleared" if panel.bend == 0 else "Flange moved")
-		elif target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
-			if target_body is RigidBody3D and not target_body.freeze:
-				target_body.apply_impulse(-otis.camera.global_basis.z * minf(1.5, target_body.mass * 0.9), hit.position - target_body.global_position)
-			show_feedback("Impact")
+		otis.equipment.presentation.start_hammer(hit if target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8 else {})
 		return true
 	if i < 0 or held is FasteningTool:
 		return false
 	if kind == &"wrench" and panel.bolts[i].condition == ServiceFastener.Condition.SEIZED and (i != 0 or panel.bend == 0):
 		turning = panel.bolts[i]
+		FacilitySound.play(held,&"wrench_engage",1.0,hit.position)
 	else:
+		var before: int = panel.bolts[i].condition
 		show_feedback(panel.take_bolt(i))
+		if before != panel.bolts[i].condition:
+			FacilitySound.play(target_body,&"bolt_out",1.0,hit.position)
 	return true
+
+func apply_hammer_contact(expected: PhysicsBody3D) -> void:
+	if not gameplay_input_allowed() or otis.placement.is_active() or otis.view_camera.orbiting:
+		return
+	var hit := otis.target_hit(false)
+	if hit.get("collider") != expected or otis.camera.global_position.distance_to(hit.position) > 1.8:
+		return
+	var held := otis.equipment.held_item()
+	if held == null or held.definition.properties.get("workshop_kind") != &"hammer":
+		return
+	get_parent().activity.emit("hammer", hit.position)
+	var panel := service_target(hit)
+	var cue: StringName = &"hammer_steel"
+	if panel != null or expected is LockerDoor:
+		cue = &"hammer_sheet"
+	else:
+		match PhysicalContactSound.surface(expected):
+			&"concrete": cue = &"hammer_concrete"
+			&"container", &"fabric", &"plastic": cue = &"hammer_soft"
+	FacilitySound.play(expected,cue,1.0,hit.position)
+	if panel != null and panel.strike_corner(hit.position):
+		show_feedback("Flange cleared" if panel.bend == 0 else "Flange moved")
+	else:
+		if expected is RigidBody3D and not expected.freeze:
+			expected.apply_impulse(-otis.camera.global_basis.z * minf(1.5, expected.mass * 0.9), hit.position - expected.global_position)
+		show_feedback("Impact")
 
 func _input(event: InputEvent) -> void:
 	if application_focused and debug_visible and OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F6:
@@ -702,12 +745,19 @@ func handle_fastening_input(event: InputEvent) -> bool:
 	elif event.is_action_pressed("tool_secondary_aim"):
 		otis.set_tool_aiming(true)
 	elif event.is_action("tool_mode_toggle"):
+		var previous := tool.removing
 		tool.removal_input(event.is_action_pressed("tool_mode_toggle"))
+		if previous != tool.removing:
+			FacilitySound.play(tool,&"uni_cycle")
 		show_feedback("UNI-BOLT · REMOVE" if tool.removing else "UNI-BOLT · INSTALL")
 	elif event.is_action_pressed("tool_grade"):
 		tool.load_grade(tool.grade_index + 1)
+		FacilitySound.play(tool,&"uni_reload")
 	elif event.is_action_pressed("tool_replenish"):
+		var missing := tool.rounds.size() < FasteningTool.CAPACITY
 		tool.replenish()
+		if missing:
+			FacilitySound.play(tool,&"uni_reload")
 	else:
 		return false
 	return true

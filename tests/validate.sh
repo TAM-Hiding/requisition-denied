@@ -67,4 +67,10 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_world_machi
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_file.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_candidates.gd
 bash tests/validate_world_publication_linux.sh
+run_check --headless --fixed-fps 60 --path . --script tests/validate_facility_art.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_facility_audio.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_festoon_presentation.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_equipment_audio.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_fabrication_contacts.gd
+python3 tests/validate_rd019_world_compatibility.py
 run_check --headless --path . --quit-after 120

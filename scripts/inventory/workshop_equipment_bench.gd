@@ -24,8 +24,6 @@ func build(facility: Node3D) -> void:
 	facility.box(self, "BenchTop", Vector3(2.5, 0.10, 0.82), Vector3(0, 0.91, 0), dark, true)
 	for x in [-1.06, 1.06]:
 		facility.box(self, "BenchLeg", Vector3(0.12, 0.86, 0.63), Vector3(x, 0.43, 0), steel, true)
-	facility.label_at(self, "PERSONNEL EQUIPMENT", Vector3(0, 1.60, -0.38), 30)
-	facility.label_at(self, "E to equip belt  •  T to configure", Vector3(0, 1.43, -0.38), 18)
 
 	packed_belt = wearable(BELT, "Service belt", 0.8, Vector3(0.672, 0.26, 0.115), Vector3(0, 1.20, 0.12), 0)
 	packed_belt.mounting_cells = 6
@@ -47,7 +45,8 @@ func build(facility: Node3D) -> void:
 		var envelope: Vector3 = module.get_node("CollisionShape3D").shape.size
 		facility.box(module, "Shell", Vector3(envelope.x, envelope.y * (0.22 if module.footprint == 0 else 1.0), envelope.z), Vector3.ZERO, material)
 		if module.footprint > 0:
-			facility.box(module, "Webbing", Vector3(envelope.x * 0.8, 0.02, 0.007),
+			module.fabric = material
+			module.webbing_visual = facility.box(module, "Webbing", Vector3(envelope.x * 0.8, 0.02, 0.007),
 				Vector3(0, envelope.y * 0.18, envelope.z / 2.0), amber)
 
 	var tool: FasteningTool = facility.make_uni_bolt(UNI, "BenchUniBolt", self, Vector3(-0.4, 1.12, 0.0), true)
@@ -71,6 +70,7 @@ func build(facility: Node3D) -> void:
 	face.height = 0.019
 	face.radial_segments = 12
 	var striking_face := MeshInstance3D.new()
+	striking_face.name = "StrikingFace"
 	striking_face.mesh = face
 	striking_face.material_override = steel
 	striking_face.position = Vector3(0.042, 0, -0.097)
@@ -183,8 +183,9 @@ func build_search_fixtures(facility: Node3D, dark: Material, steel: Material, am
 	define(pouch, &"RD016B-SEARCH-POUCH", "Loaded spares pouch", 0.27, Vector3(0.198, 0.108, 0.108), Vector3(-0.39, 0.52, 0.13))
 	registry.erase(pouch.definition.object_id)
 	pouch.set_meta(&"no_fasteners", true)
-	facility.box(pouch, "Canvas", Vector3(0.198, 0.108, 0.108), Vector3.ZERO, facility.material(Color("#59664d")))
-	facility.box(pouch, "Strap", Vector3(0.16, 0.023, 0.008), Vector3(0, 0.019, 0.055), amber)
+	pouch.fabric = facility.material(Color("#59664d"))
+	facility.box(pouch, "Canvas", Vector3(0.198, 0.108, 0.108), Vector3.ZERO, pouch.fabric)
+	pouch.webbing_visual = facility.box(pouch, "Strap", Vector3(0.16, 0.023, 0.008), Vector3(0, 0.019, 0.055), amber)
 	search_fixtures.append(pouch)
 	make_search_item(facility, pouch.storage, &"RD016B-SHIM", "Brass shim pack", Vector3(0.09, 0.018, 0.041), amber)
 	make_search_item(facility, parts.storage, &"RD016B-FITTINGS", "Bagged fittings", Vector3(0.11, 0.048, 0.088), steel)
@@ -200,7 +201,7 @@ func build_search_fixtures(facility: Node3D, dark: Material, steel: Material, am
 			record.internal_pose = Transform3D(Basis.IDENTITY, Vector3(-0.028, 0.050, 0.0))
 		record.packed = true
 
-func make_search_box(facility: Node3D, id: StringName, title: String, style: StringName,
+func make_search_box(_facility: Node3D, id: StringName, title: String, style: StringName,
 		inside: Vector3, at: Vector3, label: String) -> PhysicalContainer:
 	var body := PhysicalContainer.new()
 	body.capacity = inside
@@ -211,30 +212,8 @@ func make_search_box(facility: Node3D, id: StringName, title: String, style: Str
 	define(body, id, title, empty_mass, shell, at)
 	registry.erase(id)
 	body.set_meta(&"no_fasteners", true)
-	var finish: Material = facility.material(Color("#515f69") if style == &"bin" else Color("#566653"))
-	facility.box(body, "Base", Vector3(shell.x, 0.019, shell.z), Vector3(0, -shell.y / 2.0 + 0.01, 0), finish)
-	for side in [-1.0, 1.0]:
-		facility.box(body, "ShortWall", Vector3(0.016, shell.y - 0.02, shell.z),
-			Vector3(side * (shell.x / 2.0 - 0.008), 0, 0), finish)
-		facility.box(body, "LongWall", Vector3(shell.x, shell.y - 0.02, 0.016),
-			Vector3(0, 0, side * (shell.z / 2.0 - 0.008)), finish)
-	if style != &"bin":
-		body.lid_visual = facility.box(body, "Lid", Vector3(shell.x, 0.017, shell.z), Vector3(0, shell.y / 2.0 - 0.008, 0), finish)
-	if style == &"toolbox":
-		body.lid_hinge = Node3D.new()
-		body.add_child(body.lid_hinge)
-		body.lid_hinge.position = Vector3(0, shell.y / 2.0, -shell.z / 2.0)
-		body.lid_visual.reparent(body.lid_hinge)
-		var hardware: Material = facility.material(Color("#b49d70"))
-		for x in [-0.10, 0.10]:
-			facility.box(body, "DrawLatch", Vector3(0.025, 0.034, 0.006), Vector3(x, shell.y * 0.33, shell.z / 2), hardware)
-	if style == &"crate":
-		for x in [-1, 1]:
-			for z in [-1, 1]:
-				facility.box(body, "CornerPost", Vector3(0.033, shell.y, 0.032),
-					Vector3(x * (shell.x / 2 - 0.016), 0, z * (shell.z / 2 - 0.016)), facility.material(Color("#424c51")))
+	WorkshopSkin.carry_case(body, shell)
 	body.set_opened(style == &"bin")
-	facility.label_at(body, label, Vector3(0, 0, shell.z / 2.0 + 0.002), 6)
 	search_fixtures.append(body)
 	return body
 

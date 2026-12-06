@@ -16,6 +16,7 @@ var trolley_min: float
 var trolley_max: float
 var suspension_origin_y: float
 var component_anchors: Dictionary = {}
+var festoon := CraneFestoon.new()
 var bridge: Node3D
 var trolley: Node3D
 var hook: Node3D
@@ -49,6 +50,9 @@ func build(hall_width: float, hall_depth: float, rail_height: float) -> void:
 	build_bridge(rail_x)
 	trolley = group(bridge, &"Trolley")
 	build_trolley()
+	festoon.name = "Festoon"
+	bridge.add_child(festoon)
+	festoon.build(self,rail_height)
 	hook = group(trolley, &"HookBlock")
 	build_hook()
 	build_chain()
@@ -57,6 +61,7 @@ func build(hall_width: float, hall_depth: float, rail_height: float) -> void:
 func pose(bridge_z: float, trolley_x: float, hook_y: float, hook_yaw: float) -> void:
 	bridge.position.z = bridge_z
 	trolley.position.x = trolley_x
+	festoon.pose(trolley_x)
 	hook.position = Vector3.UP * hook_y
 	hook.rotation.y = hook_yaw
 	pose_chain(Vector3.UP * (hook_y + 0.23))
@@ -65,6 +70,7 @@ func pose(bridge_z: float, trolley_x: float, hook_y: float, hook_yaw: float) -> 
 func pose_suspended(bridge_z: float, trolley_x: float, block: Transform3D) -> void:
 	bridge.position.z = bridge_z
 	trolley.position.x = trolley_x
+	festoon.pose(trolley_x)
 	hook.global_transform = block
 	pose_chain(trolley.to_local(block * (Vector3.UP * 0.23)))
 
