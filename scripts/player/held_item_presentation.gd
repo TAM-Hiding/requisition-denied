@@ -12,6 +12,7 @@ var item: InteractableObject
 var actor: OtisController
 var anchor: Node3D
 var profile: HeldItemProfile
+var strike_time := 0.0
 var extension: float = 1.0
 var obstructed: bool = false
 var _previous_origin: Vector3
@@ -78,6 +79,7 @@ func clear() -> void:
 func _process(delta: float) -> void:
 	# Runs after input and physics, before rendering: rotation is checked even
 	# on render frames between physics ticks, including sudden camera turns.
+	strike_time = maxf(0, strike_time - delta)
 	update_pose(delta)
 	update_first_person_hand()
 
@@ -131,6 +133,8 @@ func sight_replaces_crosshair() -> bool:
 func presentation_basis() -> Basis:
 	var aligned := item.definition.grip != null and item.definition.grip.camera_aligned
 	var frame := actor.camera.global_basis if item is FasteningTool or aligned else anchor.global_basis
+	if strike_time > 0 and item.definition.properties.get("workshop_kind") == &"hammer":
+		frame = frame * Basis(Vector3.RIGHT, sin(PI * strike_time / 0.32) * 0.65)
 	return frame * WorkshopEquipmentVisual.grip_basis(item)
 
 func retraction_origin_camera(normal: Vector3, amount: float, depth: float = 1.0) -> Vector3:

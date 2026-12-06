@@ -37,6 +37,8 @@ func _ready() -> void:
 	var resume := add_button(menu, "Continue equipment checkpoint", start.bind(true, true))
 	resume.disabled = not EquipmentCheckpoint.exists()
 	resume.tooltip_text = "Save an equipment checkpoint in the Engineering Test Hall to enable Continue."
+	if not resume.disabled:
+		menu.add_child(InventoryScreen.label("Equipment saved " + EquipmentCheckpoint.saved_at(), 14))
 	add_button(menu, "New Game", start.bind(false, false))
 	add_button(menu, "Engineering Test Hall", start.bind(true, false)).grab_focus()
 	settings_button = add_button(menu, "Settings", open_settings)

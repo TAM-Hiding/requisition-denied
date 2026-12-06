@@ -14,6 +14,7 @@ const INVALID := Color("#e57562")
 
 static var _finishes := {}
 
+var doors: Array[LockerDoor] = []
 var _type := ""
 var _integrated_portal := false
 var _base_size := Vector3.ZERO
@@ -110,6 +111,9 @@ func update_highlight() -> void:
 		mesh.cast_shadow = shadows
 
 func update_collision() -> void:
+	for door in doors:
+		door.free()
+	doors.clear()
 	if _body != null:
 		_body.free()
 		_body = null
@@ -121,6 +125,13 @@ func update_collision() -> void:
 	_body.collision_mask = 0
 	_body.set_meta(&"no_fasteners", true)
 	add_child(_body)
+	if _type in ["lockers", "storage_cabinet"]:
+		for i in 2:
+			var door := LockerDoor.new()
+			add_child(door)
+			door.position = Vector3(-0.465 + i * 0.485, 0.51, -0.525) * _base_size
+			door.build(Vector3(0.453, 0.923, 0.045) * _base_size, finish(MACHINE))
+			doors.append(door)
 	var boxes := _collision_boxes
 	if boxes.is_empty():
 		boxes = [{"size": Vector3.ONE, "position": Vector3(0, 0.5, 0)}]
@@ -150,10 +161,12 @@ func build_silhouette() -> void:
 			build_horizontal_rack()
 		"bandsaw_infeed_stand", "bandsaw_outfeed_support":
 			build_saw_support()
-		"lockers":
-			build_storage(3, true)
-		"storage_cabinet":
-			build_storage(2, false)
+		"lockers", "storage_cabinet":
+			for x in [-0.49, 0.49]:
+				box(Vector3(0.02, 1, 0.98), Vector3(x, 0.5, 0), STORAGE, true)
+			box(Vector3(0.96, 1, 0.035), Vector3(0, 0.5, 0.48), STORAGE, true)
+			for y in [0.025, 0.39, 0.68, 0.987]:
+				box(Vector3(0.96, 0.024, 0.91), Vector3(0, y, 0), DARK, true)
 		"storage_room_marker":
 			build_room_marker()
 		"personnel_door_marker":
@@ -262,18 +275,6 @@ func build_rack() -> void:
 	for height in [0.12, 0.40, 0.66, 0.86]:
 		box(Vector3(0.98, 0.035, 0.90), Vector3(0, height, 0), STORAGE)
 		box(Vector3(0.98, 0.052, 0.05), Vector3(0, height, -0.45), SAFETY)
-
-func build_storage(doors: int, vents: bool) -> void:
-	box(Vector3(0.88, 0.10, 0.84), Vector3(0, 0.05, 0.025), DARK)
-	box(Vector3(1.0, 0.93, 0.93), Vector3(0, 0.535, 0.035), STORAGE)
-	var panel_width := 1.0 / doors
-	for index in doors:
-		var x := -0.5 + panel_width * (index + 0.5)
-		box(Vector3(panel_width - 0.025, 0.86, 0.04), Vector3(x, 0.54, -0.446), MACHINE)
-		box(Vector3(0.025, 0.11, 0.03), Vector3(x + panel_width * 0.32, 0.56, -0.48), SURFACE)
-		if vents:
-			for y in [0.80, 0.827, 0.854]:
-				box(Vector3(panel_width * 0.55, 0.010, 0.008), Vector3(x, y, -0.469), DARK)
 
 func build_room_marker() -> void:
 	for side in [-1, 1]:

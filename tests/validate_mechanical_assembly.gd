@@ -53,6 +53,9 @@ func run() -> void:
 	check(generator.inspection_information().description.contains("Stage 3"), "Inspection exposes configured capability")
 	check(module_mount.remove().contains("access_panel"), "Panel blocks module removal")
 
+	panel.service_panel.configure(0)
+	for i in panel.service_panel.bolts.size():
+		panel.service_panel.take_bolt(i)
 	var service := InteractionService.new()
 	otis.position = Vector3(3.21, 0.01, -0.35)
 	otis.camera.look_at(panel.global_position)

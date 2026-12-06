@@ -89,7 +89,7 @@ func make_wall_panel(size: Vector3, at: Vector3, segment: int, segments: int) ->
 		var material := StandardMaterial3D.new()
 		var style := container.definition.interior_style
 		material.albedo_color = Color({"satchel": "#625d46", "pouch": "#455845", "box": "#5c7075",
-			"bin": "#52636e", "parts_box": "#596650"}.get(String(style), "#5c7075"))
+			"bin": "#52636e", "parts_box": "#596650", "toolbox": "#42656d", "crate": "#5f6456"}.get(String(style), "#5c7075"))
 		if style not in [&"satchel", &"pouch"]:
 			material.metallic = 0.25
 		material.roughness = 0.95
@@ -297,6 +297,8 @@ func _physics_process(delta: float) -> void:
 		var box := ContainerPacking.bounds(InventoryItem.from_body(drag_item), proxies[drag_item].transform)
 		if box.end.y <= extent.y - 0.001:
 			end_drag(true)
+	if not is_instance_valid(container) or container.definition.interior_style not in [&"satchel", &"pouch"]:
+		return
 	for wall in walls:
 		var rest: Vector3 = wall.get_meta(&"rest_position")
 		var offset := Vector3.ZERO

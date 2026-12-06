@@ -174,6 +174,10 @@ func _detach() -> String:
 	if not is_instance_valid(occupant):
 		return "Mount vacant."
 	var component := occupant
+	if component.service_panel != null:
+		var issue := component.service_panel.retention_issue()
+		if not issue.is_empty():
+			return issue
 	if component.fastened:
 		return "Remove freeform fasteners first."
 	if not is_instance_valid(component.loose_parent):

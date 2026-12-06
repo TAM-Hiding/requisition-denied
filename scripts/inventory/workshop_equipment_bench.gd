@@ -112,7 +112,7 @@ func resume(path: String) -> void:
 	var issue := EquipmentCheckpoint.load_into(self, path)
 	if not issue.is_empty():
 		seed_defaults()
-		equipment.feedback.emit("Equipment checkpoint unavailable. " + issue)
+		equipment.feedback.emit("CHECKPOINT RESTORE INCOMPLETE · " + issue)
 
 func wearable(id: StringName, title: String, mass_kg: float, size: Vector3, at: Vector3, cells: int) -> WorkshopWearable:
 	var item := WorkshopWearable.new()
@@ -200,7 +200,8 @@ func make_search_box(facility: Node3D, id: StringName, title: String, style: Str
 	body.interior_style = style
 	body.markings = label
 	var shell := inside + Vector3(0.024, 0.034, 0.024)
-	define(body, id, title, 0.7 if style != &"box" else 1.2, shell, at)
+	var empty_mass: float = {&"toolbox": 1.2, &"crate": 1.65, &"box": 1.2}.get(style, 0.7)
+	define(body, id, title, empty_mass, shell, at)
 	registry.erase(id)
 	body.set_meta(&"no_fasteners", true)
 	var finish: Material = facility.material(Color("#515f69") if style == &"bin" else Color("#566653"))
@@ -212,6 +213,19 @@ func make_search_box(facility: Node3D, id: StringName, title: String, style: Str
 			Vector3(0, 0, side * (shell.z / 2.0 - 0.008)), finish)
 	if style != &"bin":
 		body.lid_visual = facility.box(body, "Lid", Vector3(shell.x, 0.017, shell.z), Vector3(0, shell.y / 2.0 - 0.008, 0), finish)
+	if style == &"toolbox":
+		body.lid_hinge = Node3D.new()
+		body.add_child(body.lid_hinge)
+		body.lid_hinge.position = Vector3(0, shell.y / 2.0, -shell.z / 2.0)
+		body.lid_visual.reparent(body.lid_hinge)
+		var hardware: Material = facility.material(Color("#b49d70"))
+		for x in [-0.10, 0.10]:
+			facility.box(body, "DrawLatch", Vector3(0.025, 0.034, 0.006), Vector3(x, shell.y * 0.33, shell.z / 2), hardware)
+	if style == &"crate":
+		for x in [-1, 1]:
+			for z in [-1, 1]:
+				facility.box(body, "CornerPost", Vector3(0.033, shell.y, 0.032),
+					Vector3(x * (shell.x / 2 - 0.016), 0, z * (shell.z / 2 - 0.016)), facility.material(Color("#424c51")))
 	body.set_opened(style == &"bin")
 	facility.label_at(body, label, Vector3(0, 0, shell.z / 2.0 + 0.002), 6)
 	search_fixtures.append(body)
