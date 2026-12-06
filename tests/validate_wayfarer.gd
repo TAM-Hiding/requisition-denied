@@ -48,6 +48,12 @@ func run() -> void:
 	var hand: Node3D = rig.limbs[1].hand
 	var grip := hand.get_node("PrimaryGrip") as Marker3D
 	var alignment := hand.get_node("ToolAlignment") as Marker3D
+	var palm_back := hand.get_node("BackPlate") as MeshInstance3D
+	check((palm_back.mesh as BoxMesh).size.is_equal_approx(Vector3(0.065, 0.048, 0.016) * 1.12)
+		and grip.position.is_equal_approx(Vector3(0, -0.081, -0.036) * 1.12)
+		and hand.global_basis.get_scale().is_equal_approx(Vector3.ONE)
+		and rig.limbs[1].forearm.get_node("WristConnection").position == Vector3(0, -0.31, 0),
+		"The larger palm and grip landmarks retain the independent forearm and tool size")
 	var grip_transform := grip.global_transform
 	var gun_transform := tool.global_transform
 	check(not rig.display_meshes.is_empty() and rig.displayed_item == tool, "The hand carries a visual projection of the equipped tool")

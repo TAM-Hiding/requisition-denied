@@ -40,8 +40,8 @@ static func build_belt(parent: Node3D, belt: WorkshopWearable) -> void:
 		child.queue_free()
 	if not is_instance_valid(belt):
 		return
-	var webbing := surface("#293638")
-	var hardware := surface("#a48c57")
+	var webbing := FacilityPalette.get_surface(&"rubber")
+	var hardware := FacilityPalette.get_surface(&"machined")
 	for index in 16:
 		var angle := TAU * index / 16
 		var section := box(parent, Vector3(0.059, 0.039, 0.020),
@@ -59,7 +59,7 @@ static func build_belt(parent: Node3D, belt: WorkshopWearable) -> void:
 		socket.rotation.y = -angle
 		var holster := not module.accepted_tools.is_empty()
 		var width := 0.050 * module.footprint
-		var color := surface("#63543b" if holster else "#455448")
+		var color := FacilityPalette.get_surface(&"cast" if holster else &"olive")
 		box(socket, Vector3(width, 0.079 if holster else 0.068, 0.045), Vector3.ZERO, color)
 		box(socket, Vector3(width * 0.86, 0.017, 0.010), Vector3(0, 0.019, -0.025), hardware)
 		var contents := module.storage.items()
@@ -79,10 +79,10 @@ static func build_thigh(parent: Node3D, socket: WorkshopWearable) -> void:
 		child.queue_free()
 	# Inboard ear seats on the thigh plate. The two jaws engage the
 	# receiver's left flank with clearance behind the grip and barrel.
-	var metal := surface("#39474b")
+	var metal := FacilityPalette.get_surface(&"cast")
 	box(parent, Vector3(0.055, 0.084, 0.072), Vector3(-0.035, 0, -0.034), metal).name = "ThighFlange"
 	box(parent, Vector3(0.042, 0.072, 0.060), Vector3(-0.010, 0, -0.026), metal).name = "DockBridge"
-	box(parent, Vector3(0.028, 0.043, 0.055), Vector3(0.028, 0, 0), surface("#ac9464"))
+	box(parent, Vector3(0.028, 0.043, 0.055), Vector3(0.028, 0, 0), FacilityPalette.get_surface(&"machined"))
 	if is_instance_valid(socket) and not socket.storage.items().is_empty():
 		var tool := socket.storage.items()[0]
 		var display := Node3D.new()
@@ -91,11 +91,6 @@ static func build_thigh(parent: Node3D, socket: WorkshopWearable) -> void:
 		display.position = Vector3(0.074, -0.02, 0.005)
 		display.rotation.x = -PI / 2
 		copy_model(tool, display)
-
-static func surface(hex: String) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(hex)
-	return material
 
 static func box(parent: Node3D, size: Vector3, offset: Vector3, material: Material) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()

@@ -6,24 +6,14 @@ var handedness := 1.0
 var target_angle := 0.0
 var slab := CollisionShape3D.new()
 
-func build(dimensions: Vector3, finish: Material) -> void:
+func build(dimensions: Vector3, _finish: Material, locker := false) -> void:
 	set_meta(&"no_fasteners", true)
 	var shape := BoxShape3D.new()
 	shape.size = dimensions
 	slab.shape = shape
 	slab.position.x = handedness * dimensions.x * 0.5
 	add_child(slab)
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = BoxMesh.new()
-	mesh.mesh.size = dimensions
-	mesh.material_override = finish
-	slab.add_child(mesh)
-	var handle := MeshInstance3D.new()
-	handle.mesh = BoxMesh.new()
-	handle.mesh.size = Vector3(0.023, 0.13, 0.026)
-	handle.position = Vector3(handedness * dimensions.x * 0.38, 0, -dimensions.z)
-	handle.material_override = LayoutPlaceholder.finish(LayoutPlaceholder.SURFACE)
-	slab.add_child(handle)
+	WorkshopSkin.door(slab, dimensions, handedness, locker)
 	set_physics_process(false)
 
 func toggle() -> void:

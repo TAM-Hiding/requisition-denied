@@ -2,18 +2,8 @@ class_name ProbeChassis
 extends Node3D
 
 var optic := Node3D.new()
-var pupil: MeshInstance3D
+var lens: MeshInstance3D
 var fins: Array[Node3D] = []
-
-func finish(color: Color, metal := 0.5, glow := false) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.metallic = metal
-	material.roughness = 0.38
-	material.emission_enabled = glow
-	material.emission = color
-	material.emission_energy_multiplier = 2.3
-	return material
 
 func part(parent: Node3D, mesh: Mesh, at: Vector3, material: Material) -> MeshInstance3D:
 	var model := MeshInstance3D.new()
@@ -57,38 +47,32 @@ func shell_panel(start: float, end: float, mat: Material) -> void:
 	part(self, mesh, Vector3.ZERO, mat)
 
 func _ready() -> void:
-	var ivory := finish(Color("#d6c9a6"), 0.34)
+	var ivory := FacilityPalette.get_surface(&"cream").duplicate() as StandardMaterial3D
 	ivory.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var pearl := finish(Color("#abb7b0"), 0.48)
+	var pearl := FacilityPalette.get_surface(&"ivory").duplicate() as StandardMaterial3D
 	pearl.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var dark := finish(Color("#26363b"))
-	var steel := finish(Color("#829398"), 0.76)
-	var brass := finish(Color("#b48d51"), 0.62)
-	var light := finish(Color("#58f0ed"), 0.22, true)
+	var dark := FacilityPalette.get_surface(&"graphite")
+	var steel := FacilityPalette.get_surface(&"machined")
+	var socket := FacilityPalette.get_surface(&"cast")
+	var light := FacilityPalette.get_surface(&"cool_lamp")
 	oval(self, Vector3.ZERO, Vector3(0.349, 0.276, 0.315), dark)
 	for i in 8:
 		shell_panel(i * TAU / 8 + 0.029, (i + 1) * TAU / 8 - 0.029, pearl if i in [2, 5] else ivory)
 	optic.name = "OpticalGimbal"
 	optic.position = Vector3(0, 0.012, -0.139)
 	add_child(optic)
-	link(optic, Vector3.ZERO, Vector3.FORWARD * 0.047, 0.089, 0.078, dark)
-	link(optic, Vector3.FORWARD * 0.047, Vector3.FORWARD * 0.059, 0.077, 0.072, brass)
+	link(optic, Vector3.ZERO, Vector3.FORWARD * 0.047, 0.089, 0.078, socket)
+	link(optic, Vector3.FORWARD * 0.047, Vector3.FORWARD * 0.059, 0.077, 0.072, steel)
 	link(optic, Vector3.FORWARD * 0.059, Vector3.FORWARD * 0.063, 0.063, 0.062, dark)
-	var glass := finish(Color("#17619a"), 0.38, true)
-	glass.emission_energy_multiplier = 0.45
-	glass.roughness = 0.20
-	var coating := finish(Color("#287e98"), 0.42)
-	for stage in 3:
-		var depth := 0.064 + stage * 0.002
-		var radius := 0.059 - stage * 0.005
-		link(optic, Vector3.FORWARD * depth, Vector3.FORWARD * (depth + 0.002), radius, radius, coating if stage != 1 else dark)
-	oval(optic, Vector3.FORWARD * 0.069, Vector3(0.093, 0.093, 0.014), glass)
-	pupil = oval(optic, Vector3.FORWARD * 0.076, Vector3(0.012, 0.012, 0.002), dark)
+	# A broad convex window sits inside the retaining ring. Glancing light
+	# follows its curved surface while the complete instrument pans and tilts.
+	lens = oval(optic, Vector3.FORWARD * 0.062, Vector3(0.121, 0.121, 0.025), FacilityPalette.get_surface(&"sky_lens"))
+	lens.name = "CoatedOpticalWindow"
 	for side: float in [-1, 1]:
 		for y: float in [-1, 1]:
 			var root := Vector3(side * 0.078, y * 0.063, 0.123)
 			var end := Vector3(side * (0.164 if y > 0 else 0.138), y * 0.13, 0.33 if y > 0 else 0.267)
-			link(self, root, root.lerp(end, 0.24), 0.016, 0.012, brass)
+			link(self, root, root.lerp(end, 0.24), 0.016, 0.012, socket)
 			link(self, root.lerp(end, 0.22), end, 0.005, 0.0025, steel)
 			oval(self, end, Vector3.ONE * 0.012, light)
 		var fin := Node3D.new()
@@ -116,8 +100,5 @@ func express(time: float, observing: bool, speed: float, delta: float, shake_tim
 		yaw = sin(shake_time / 0.9 * TAU * 1.5) * sin(shake_time / 0.9 * PI) * 0.24
 	optic.rotation.y = lerpf(optic.rotation.y, yaw, minf(1, delta * (12.0 if shaking else 3.0)))
 	optic.rotation.x = lerpf(optic.rotation.x, -0.18 if observing else 0.0, minf(1, delta * 2))
-	var aperture := 0.010 if observing else 0.014
-	pupil.scale.x = lerpf(pupil.scale.x, aperture, minf(1, delta * 2))
-	pupil.scale.y = pupil.scale.x
 	for i in fins.size():
 		fins[i].rotation.z = (-1 if i == 0 else 1) * (speed * 0.13 + scan * 0.035)

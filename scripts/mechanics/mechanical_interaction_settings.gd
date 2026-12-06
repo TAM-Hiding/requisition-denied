@@ -22,6 +22,7 @@ const LIMITS := {
 }
 const DEFAULTS := {
 	"schema_version": VERSION,
+	"lighting": "shift",
 	"fastener_visual_scale_percent": 100,
 	"controls": {
 		"removal_behavior": "Timed",
@@ -66,6 +67,10 @@ func apply(candidate: Variant) -> String:
 	if typeof(version) not in [TYPE_INT, TYPE_FLOAT] or version != VERSION:
 		return "Unsupported mechanical settings schema version: %s." % str(version)
 	var validated := DEFAULTS.duplicate(true)
+	var lighting: Variant = candidate.get("lighting", DEFAULTS.lighting)
+	if lighting not in FacilityLighting.MODES:
+		return "Unknown Facility lighting preset."
+	validated.lighting = lighting
 	for section: String in ["installation", "pickup", "rotation", "debug"]:
 		var fields: Variant = candidate.get(section)
 		if not fields is Dictionary:

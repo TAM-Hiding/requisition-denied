@@ -41,6 +41,7 @@ var _mouse_mode_before_focus_loss := Input.MOUSE_MODE_VISIBLE
 
 func _ready() -> void:
 	add_child(contact_sound)
+	otis.equipment.presentation.hammer_contact.connect(apply_hammer_contact)
 	otis.locomotion.feedback.connect(show_feedback)
 	inventory = InventoryScreen.new()
 	inventory.actor = get_parent().get_node("Otis")
@@ -73,8 +74,14 @@ func _ready() -> void:
 	heading.position = Vector2(24, 18)
 	hud.add_child(heading)
 	help = Label.new()
-	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	help.position += Vector2(24, -40)
+	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	help.offset_left = 24
+	help.offset_right = -24
+	help.offset_top = -74
+	help.offset_bottom = -12
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	help.add_theme_font_size_override("font_size", 13)
 	hud.add_child(help)
 	equipment_readout = EquipmentDiagnostics.new()
 	equipment_readout.workshop = otis.equipment.workshop
@@ -114,6 +121,7 @@ func _ready() -> void:
 	crosshair.position -= Vector2(8, 8)
 	crosshair.size = Vector2(16, 16)
 	crosshair.draw.connect(func() -> void:
+		crosshair.draw_circle(crosshair.size * 0.5, 2.7, Color("#162021"), true, -1.0, true)
 		crosshair.draw_circle(crosshair.size * 0.5, 1.8, Color.WHITE, true, -1.0, true))
 	hud.add_child(crosshair)
 	tool_readout = Label.new()
@@ -167,6 +175,10 @@ func _ready() -> void:
 	status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	status.position += Vector2(24, -178)
 	hud.add_child(status)
+	for readout: Label in [heading, help, prompt, tool_readout, status, debug_label]:
+		readout.add_theme_constant_override("outline_size", 4)
+		readout.add_theme_color_override("font_outline_color", Color("#162021"))
+		readout.add_theme_color_override("font_color", Color("#e2e6dc"))
 	otis.equipment.feedback.connect(show_feedback)
 	otis.placement.grab_feedback.connect(show_feedback)
 	panel.hide()
@@ -237,6 +249,8 @@ func _physics_process(delta: float) -> void:
 		var guidance: String = aim.issue
 		if guidance.is_empty():
 			guidance = "REMOVE BOLT #%d" % aim.bolt.id if tool.removing else "INSTALL UNI-BOLT"
+		if aim.get("structural", false):
+			guidance += " · ANCHOR TO FIXED SUPPORT"
 		if not tool.removing and tool.rounds.is_empty():
 			guidance = "MAGAZINE EMPTY"
 		tool_readout.text += "\n" + guidance
@@ -446,19 +460,7 @@ func maintenance_input(event: InputEvent) -> bool:
 	var kind: StringName = held.definition.properties.get("workshop_kind", &"") if held != null else &""
 	var i := panel.hardware_at(hit.position) if panel else -1
 	if kind == &"hammer":
-		var presentation := otis.equipment.presentation
-		if presentation.strike_time > 0:
-			return true
-		presentation.strike_time = 0.32
-		if target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
-			contact_sound.play_contact(MaintenanceSound.Contact.STRIKE)
-			get_parent().activity.emit("hammer", hit.position)
-		if panel != null and panel.strike_corner(hit.position):
-			show_feedback("Flange cleared" if panel.bend == 0 else "Flange moved")
-		elif target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
-			if target_body is RigidBody3D and not target_body.freeze:
-				target_body.apply_impulse(-otis.camera.global_basis.z * minf(1.5, target_body.mass * 0.9), hit.position - target_body.global_position)
-			show_feedback("Impact")
+		otis.equipment.presentation.start_hammer(hit if target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8 else {})
 		return true
 	if i < 0 or held is FasteningTool:
 		return false
@@ -467,6 +469,25 @@ func maintenance_input(event: InputEvent) -> bool:
 	else:
 		show_feedback(panel.take_bolt(i))
 	return true
+
+func apply_hammer_contact(expected: PhysicsBody3D) -> void:
+	if not gameplay_input_allowed() or otis.placement.is_active() or otis.view_camera.orbiting:
+		return
+	var hit := otis.target_hit(false)
+	if hit.get("collider") != expected or otis.camera.global_position.distance_to(hit.position) > 1.8:
+		return
+	var held := otis.equipment.held_item()
+	if held == null or held.definition.properties.get("workshop_kind") != &"hammer":
+		return
+	contact_sound.play_contact(MaintenanceSound.Contact.STRIKE)
+	get_parent().activity.emit("hammer", hit.position)
+	var panel := service_target(hit)
+	if panel != null and panel.strike_corner(hit.position):
+		show_feedback("Flange cleared" if panel.bend == 0 else "Flange moved")
+	else:
+		if expected is RigidBody3D and not expected.freeze:
+			expected.apply_impulse(-otis.camera.global_basis.z * minf(1.5, expected.mass * 0.9), hit.position - expected.global_position)
+		show_feedback("Impact")
 
 func _input(event: InputEvent) -> void:
 	if application_focused and debug_visible and OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F6:

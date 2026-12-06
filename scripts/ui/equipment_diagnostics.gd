@@ -1,9 +1,9 @@
 class_name EquipmentDiagnostics
 extends Control
 
-const ACTIVE := Color("#a8edf2")
-const READY := Color("#82bdc5")
-const DIM := Color("#778a91")
+const ACTIVE := Color("#e0f2da")
+const READY := Color("#c3d8d5")
+const DIM := Color("#a5b3b1")
 var row := HBoxContainer.new()
 var workshop: WorkshopEquipment
 
@@ -52,8 +52,10 @@ func add_slot(key: int, title: String, color: Color, available_width: float) -> 
 	var cell := PanelContainer.new()
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#4b5965c7")
-	style.set_corner_radius_all(4)
+	style.bg_color = Color("#223537f5") if color == ACTIVE else Color("#192527e8")
+	style.border_width_bottom = 2 if color == ACTIVE else 1
+	style.border_color = Color("#bd9b64") if color == ACTIVE else Color("#516663")
+	style.set_corner_radius_all(2)
 	style.content_margin_top = 4
 	style.content_margin_bottom = 4
 	style.content_margin_left = 6 if available_width >= 40 else 3

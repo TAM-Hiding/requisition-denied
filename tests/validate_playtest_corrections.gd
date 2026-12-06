@@ -311,4 +311,6 @@ func work_camera_checks(target: InteractableObject) -> void:
 	switch.physical_keycode = KEY_C
 	switch.pressed = true
 	switch.shift_pressed = true
-	check(view.route(switch) and view.shoulder_side == 0 and view.third_person, "Shift+C chooses centered gameplay")
+	check(view.shoulder_side == 0 and view.third_person, "Exterior gameplay defaults to a centered view")
+	check(view.route(switch) and view.shoulder_side == 1 and view.route(switch) and view.shoulder_side == -1
+		and view.route(switch) and view.shoulder_side == 0, "Shift+C offers both shoulders and returns to centered gameplay")

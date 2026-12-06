@@ -148,7 +148,7 @@ func begin_world(target: InteractableObject) -> bool:
 		return false
 	var item := root_body as InteractableObject
 	if item == null or item.mobility() == ObjectDefinition.Mobility.FIXED:
-		report_grab("The assembly is anchored." if target.fastened else "The object is fixed.")
+		report_grab("The assembly is anchored. Remove its structural fasteners before moving it." if target.fastened else "The object is fixed.")
 		return false
 	if item.state != InteractableObject.State.WORLD or item.freeze:
 		report_grab("Invalid assembly state. The physics root is unavailable." if target.fastened

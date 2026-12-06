@@ -22,6 +22,11 @@ func run() -> void:
 	var bench: WorkshopEquipmentBench = facility.equipment_bench
 	var mount: MechanicalMount = facility.generator.get_node("Assembly").mount(&"access_panel")
 	var panel := mount.occupant.service_panel
+	var skin := facility.generator.get_node("GeneratorCasting") as MeshInstance3D
+	var power_mount: MechanicalMount = facility.generator.get_node("Assembly").mount(&"power_module")
+	check(skin.mesh is ArrayMesh and skin.mesh.get_surface_count() > 1, "Generator casting batches its manufactured surfaces")
+	check(power_mount.occupant.has_node("PowerCartridge") and mount.occupant.has_node("AccessCoverPressings"),
+		"Cartridge and cover artwork travel with their mechanical components")
 	for config in 4:
 		panel.configure(config)
 		check((panel.bend > 0) == (config in [2, 3]), "Authored flange condition")
@@ -91,6 +96,9 @@ func run() -> void:
 	var actor := bench.equipment.actor
 	var locker: LayoutPlaceholder = facility.get_node("InteractionUI").layout_editor.workspace.items["99067a5f1e59612450e2360676c29aec"]
 	var door := locker.doors[0]
+	var door_skin := door.slab.get_node("StampedDoor") as MeshInstance3D
+	check(door_skin.mesh is ArrayMesh and door_skin.transform == Transform3D.IDENTITY,
+		"Stamped door shares the hinge slab datum")
 	var box := bench.search_fixtures.back() as PhysicalContainer
 	actor.set_physics_process(false)
 	actor.global_position += locker.to_global(Vector3(-0.25, 1.10, -1.15)) - actor.camera.global_position

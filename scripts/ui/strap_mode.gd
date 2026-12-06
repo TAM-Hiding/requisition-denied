@@ -99,6 +99,9 @@ func status_text() -> String:
 		text += "\nSTRAP POINT SET  •  Aim at hook, then E"
 	else:
 		text += "\nLMB Select load surface"
+	var anchor_issue := _crane.structural_lift_issue(_hit.get("collider") as PhysicsBody3D)
+	if not anchor_issue.is_empty():
+		return text + "\n" + anchor_issue
 	if hovered != null and is_instance_valid(hovered.root):
 		var confidence: String = LiftMassProperties.Confidence.keys()[hovered.confidence]
 		var measure := "%.1f kg" % hovered.mass_kg if hovered.mass_kg > 0.0 else "MASS UNKNOWN"
@@ -123,6 +126,9 @@ func _aiming_at_hook() -> bool:
 func _select_surface() -> String:
 	if is_instance_valid(_crane.rigged_body()):
 		return "Release the current load before selecting a strap point."
+	var anchor_issue := _crane.structural_lift_issue(_hit.get("collider") as PhysicsBody3D)
+	if not anchor_issue.is_empty():
+		return anchor_issue
 	if hovered == null or not hovered.is_liftable():
 		return "Aim at a movable load surface."
 	var member := _hit.get("collider") as RigidBody3D

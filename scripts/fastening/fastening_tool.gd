@@ -99,6 +99,8 @@ func aim_feedback(camera: Camera3D, actor: PhysicsBody3D) -> Dictionary:
 		}
 	else:
 		feedback = system.probe(origin, direction, RANGE, actor)
+		if feedback.issue.is_empty():
+			feedback.structural = system.anchored(system.physics_root(feedback.a)) or system.anchored(system.physics_root(feedback.b))
 	if ray.get("prone", false):
 		var end := origin + direction * RANGE
 		var hit := system.cast(origin, end, [actor.get_rid(), get_rid()], true, actor.collision_mask)
@@ -130,7 +132,8 @@ func use(camera: Camera3D, actor: PhysicsBody3D) -> String:
 	if not issue.is_empty():
 		return issue
 	rounds.pop_back()
-	return "INSTALLED %s #%d" % [bolt.grade.title, bolt.id]
+	var message := "INSTALLED %s #%d" % [bolt.grade.title, bolt.id]
+	return message + " · STRUCTURALLY ANCHORED" if system.structural_anchor(bolt.a) != null else message
 
 func hud_text() -> String:
 	return "%s™  |  %s  |  %s  |  %d/%d  ·  %d IN RESERVE" % [

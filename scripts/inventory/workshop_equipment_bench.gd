@@ -24,8 +24,6 @@ func build(facility: Node3D) -> void:
 	facility.box(self, "BenchTop", Vector3(2.5, 0.10, 0.82), Vector3(0, 0.91, 0), dark, true)
 	for x in [-1.06, 1.06]:
 		facility.box(self, "BenchLeg", Vector3(0.12, 0.86, 0.63), Vector3(x, 0.43, 0), steel, true)
-	facility.label_at(self, "PERSONNEL EQUIPMENT", Vector3(0, 1.60, -0.38), 30)
-	facility.label_at(self, "E to equip belt  •  T to configure", Vector3(0, 1.43, -0.38), 18)
 
 	packed_belt = wearable(BELT, "Service belt", 0.8, Vector3(0.672, 0.26, 0.115), Vector3(0, 1.20, 0.12), 0)
 	packed_belt.mounting_cells = 6
@@ -71,6 +69,7 @@ func build(facility: Node3D) -> void:
 	face.height = 0.019
 	face.radial_segments = 12
 	var striking_face := MeshInstance3D.new()
+	striking_face.name = "StrikingFace"
 	striking_face.mesh = face
 	striking_face.material_override = steel
 	striking_face.position = Vector3(0.042, 0, -0.097)
@@ -211,7 +210,7 @@ func make_search_box(facility: Node3D, id: StringName, title: String, style: Str
 	define(body, id, title, empty_mass, shell, at)
 	registry.erase(id)
 	body.set_meta(&"no_fasteners", true)
-	var finish: Material = facility.material(Color("#515f69") if style == &"bin" else Color("#566653"))
+	var finish := FacilityPalette.get_surface(&"slate" if style == &"bin" else &"olive")
 	facility.box(body, "Base", Vector3(shell.x, 0.019, shell.z), Vector3(0, -shell.y / 2.0 + 0.01, 0), finish)
 	for side in [-1.0, 1.0]:
 		facility.box(body, "ShortWall", Vector3(0.016, shell.y - 0.02, shell.z),
@@ -233,6 +232,7 @@ func make_search_box(facility: Node3D, id: StringName, title: String, style: Str
 			for z in [-1, 1]:
 				facility.box(body, "CornerPost", Vector3(0.033, shell.y, 0.032),
 					Vector3(x * (shell.x / 2 - 0.016), 0, z * (shell.z / 2 - 0.016)), facility.material(Color("#424c51")))
+	WorkshopSkin.carry_case(body, shell)
 	body.set_opened(style == &"bin")
 	facility.label_at(body, label, Vector3(0, 0, shell.z / 2.0 + 0.002), 6)
 	search_fixtures.append(body)

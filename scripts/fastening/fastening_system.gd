@@ -58,6 +58,10 @@ func valid_round(bolt: InstalledFastener) -> bool:
 func anchored(body: PhysicsBody3D) -> bool:
 	return body is StaticBody3D or (body is InteractableObject and body.mobility() == ObjectDefinition.Mobility.FIXED)
 
+func structural_anchor(body: PhysicsBody3D) -> PhysicsBody3D:
+	var support := connected_root(body)
+	return support if support != null and anchored(support) else null
+
 func cast(from: Vector3, to: Vector3, exclusions: Array[RID] = [], inside := false,
 		mask := 1 | PROBE_LAYER) -> Dictionary:
 	var params := PhysicsRayQueryParameters3D.create(from, to, mask, exclusions)

@@ -22,17 +22,17 @@ const STORAGE_CELL_SIZE := Vector3(4.0, 2.80, 5.0)
 ## Offsets from the right wall keep the stair and rail slot aligned on resize.
 @export var stair_center_inset := 1.994
 
-var concrete := finish("747879")
-var wall := finish("747c7b")
-var dado := finish("535d5e")
-var roof := finish("495354")
-var steel := finish("383b40")
-var flange := finish("4d4946")
-var primer := finish("61524a")
-var rail := finish("888b81")
-var amber := finish("9f824b")
-var fixture := finish("c2d0cc", 1.4)
-var shadow_line := finish("576063")
+var concrete := FacilityPalette.get_surface("concrete")
+var wall := FacilityPalette.get_surface("concrete_light")
+var dado := FacilityPalette.get_surface("teal")
+var roof := FacilityPalette.get_surface("slate")
+var steel := FacilityPalette.get_surface("graphite")
+var flange := FacilityPalette.get_surface("cast")
+var primer := FacilityPalette.get_surface("olive")
+var rail := FacilityPalette.get_surface("machined")
+var amber := FacilityPalette.get_surface("yellow")
+var fixture := FacilityPalette.get_surface("cool_lamp")
+var shadow_line := FacilityPalette.get_surface("slate")
 
 @onready var half_width := width * 0.5
 @onready var deck_front := depth - deck_depth
@@ -46,6 +46,7 @@ func _ready() -> void:
 	build_lighting()
 	build_markings()
 	build_storage_cells()
+	HallRenderBatches.install(self)
 
 func build_shell() -> void:
 	# One continuous slab collider shares the chamber's floor datum.
@@ -287,9 +288,11 @@ func build_lighting() -> void:
 func light_fixture(at: Vector3, footprint: Vector2, reach: float, energy: float, casts_shadows := false,
 		parent: Node3D = null) -> void:
 	var group := parent if parent != null else $Lighting
-	box(group, "FixtureHousing", Vector3(footprint.x, 0.15, footprint.y), at, steel)
-	box(group, "FixtureLens", Vector3(footprint.x * 0.89, 0.034, footprint.y * 0.78),
-		at - Vector3.UP * 0.092, fixture)
+	var housing := Node3D.new()
+	housing.name = "FixtureHousing"
+	housing.position = at
+	group.add_child(housing, true)
+	FacilityLighting.build_luminaire(housing, footprint)
 	var lamp := SpotLight3D.new()
 	lamp.name = "WorkLight"
 	lamp.position = at - Vector3.UP * 0.12
@@ -301,7 +304,7 @@ func light_fixture(at: Vector3, footprint: Vector2, reach: float, energy: float,
 	lamp.light_energy = energy
 	lamp.shadow_enabled = casts_shadows
 	lamp.light_color = Color("e0e4d7")
-	group.add_child(lamp)
+	group.add_child(lamp, true)
 
 func build_markings() -> void:
 	# Low curb marks the perimeter of a former utility footing. It is genuine
@@ -316,36 +319,14 @@ func build_markings() -> void:
 		var x: float = side * (half_width - 1.09)
 		box($Markings, "AisleEdge", Vector3(0.045, 0.005, depth - 2), Vector3(x, 0.003, depth / 2), amber)
 	box($Markings, "ThresholdStripe", Vector3(1.80, 0.005, 0.085), Vector3(0, 0.003, 0.33), amber)
-	placard("HallEntrySign", "THE FACILITY   /   ENGINEERING TEST HALL", Vector3(0, 2.99, -0.222), PI, 4.45)
-	placard("ChamberReturnSign", "SYSTEMS TEST CHAMBER   /   RD-001", Vector3(0, 2.99, 0.012), 0, 3.9)
-	placard("HallDesignation", "THE FACILITY   /   ENGINEERING TEST HALL", Vector3(0, ceiling_height - 4.65, depth - 0.012), PI, 7.2)
+	placard("HallEntrySign", "ENGINEERING TEST HALL", Vector3(0, 2.99, -0.222), PI, 4.45, "ENG 02")
+	placard("ChamberReturnSign", "SYSTEMS TEST CHAMBER", Vector3(0, 2.99, 0.012), 0, 3.9, "RD-001")
+	placard("HallDesignation", "ENGINEERING TEST HALL", Vector3(4.14, ceiling_height - 4.15, depth - 0.012), PI, 5.58, "02")
 
-func placard(title: String, caption: String, at: Vector3, yaw: float, plaque_width: float) -> void:
-	var sign := Node3D.new()
-	sign.name = title
-	sign.position = at
-	sign.rotation.y = yaw
-	$Markings.add_child(sign)
-	box(sign, "EnamelBacking", Vector3(plaque_width, plaque_width * 0.114, 0.035), Vector3.ZERO, steel)
-	box(sign, "HeaderRule", Vector3(plaque_width, 0.033, 0.039), Vector3(0, plaque_width * 0.052, 0), amber)
-	var label := Label3D.new()
-	label.text = caption
-	label.font_size = 64
-	label.pixel_size = plaque_width / 1840.0
-	label.outline_size = 0
-	label.modulate = Color("d8ded7")
-	label.position.z = 0.021
-	sign.add_child(label)
-
-func finish(rgb: String, emission := 0.0) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(rgb)
-	material.roughness = 0.84
-	if emission > 0.0:
-		material.emission_enabled = true
-		material.emission = material.albedo_color
-		material.emission_energy_multiplier = emission
-	return material
+func placard(title: String, caption: String, at: Vector3, yaw: float, plaque_width: float, code := "") -> void:
+	var kit := IndustrialKit.new($Markings, title, at, yaw)
+	kit.enamel(Vector3.ZERO, Vector2(plaque_width, plaque_width * 0.126), caption, code)
+	kit.finish()
 
 func ibeam(parent: Node3D, title: String, start: Vector3, end: Vector3, height: float, breadth: float) -> void:
 	span(parent, title, start, end, height, breadth * 0.27, steel)

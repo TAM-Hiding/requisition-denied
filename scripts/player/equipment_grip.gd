@@ -6,6 +6,7 @@ enum Pose { RELAXED, POWER, TRIGGER, CARRY }
 @export var camera_aligned := false
 # Hand +X runs from little finger to thumb, -Z faces into the grip.
 # In the tool frame the thumb points up and the back of the hand faces right.
+const HAND_SIZE := 1.12
 const HAND_IN_TOOL_FRAME := Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT)
 @export var center := Vector3.ZERO
 @export var rotation_degrees := Vector3.ZERO
@@ -32,7 +33,7 @@ static func pose_hand(hand: Node3D, profile: EquipmentGrip) -> void:
 			continue
 		var radii := profile.handle_radii
 		var x := finger_rest.origin.x
-		var root := Vector3(x, -0.078, -0.008)
+		var root := Vector3(x, -0.078 * HAND_SIZE, -0.008 * HAND_SIZE)
 		var knuckle := Vector3(x, socket.y - radii.y - 0.006, socket.z + radii.x * 0.60)
 		var hinge := Vector3(x, socket.y - radii.y * 0.85, socket.z - radii.x - 0.005)
 		var end := Vector3(x, socket.y + radii.y * 0.20, hinge.z)
@@ -55,8 +56,8 @@ static func pose_hand(hand: Node3D, profile: EquipmentGrip) -> void:
 		var side := signf(thumb_rest.origin.x)
 		var width := profile.handle_radii.x
 		var near_y := socket.y + profile.handle_radii.y + 0.005
-		var joint := Vector3(side * 0.032, near_y, socket.z - width * 0.35)
-		between(thumb, Vector3(side * 0.039, -0.058, -0.017), joint)
+		var joint := Vector3(side * 0.032 * HAND_SIZE, near_y, socket.z - width * 0.35)
+		between(thumb, Vector3(side * 0.039, -0.058, -0.017) * HAND_SIZE, joint)
 		between(tip, joint, Vector3(side * 0.015, near_y, socket.z - width))
 
 static func between(link: MeshInstance3D, start: Vector3, end: Vector3) -> void:
