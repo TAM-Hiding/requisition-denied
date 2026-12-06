@@ -354,8 +354,9 @@ func transfer_finished(issue: String) -> void:
 
 func save_checkpoint() -> void:
 	var bench := actor.get_parent().get("equipment_bench") as WorkshopEquipmentBench
-	var issue := "Engineering Test Hall station unavailable." if bench == null else EquipmentCheckpoint.save(bench)
-	feedback.text = "Equipment saved. Use Continue after launch." if issue.is_empty() else "DENIED · " + issue
+	var path: String = actor.get_parent().equipment_checkpoint_path
+	var issue := "Engineering Test Hall station unavailable." if bench == null else EquipmentCheckpoint.save(bench, path)
+	feedback.text = "CHECKPOINT SAVED · %s · Resume with Continue" % EquipmentCheckpoint.saved_at(path) if issue.is_empty() else "SAVE DENIED · " + issue
 
 func select_item(item: InteractableObject) -> void:
 	selected = item

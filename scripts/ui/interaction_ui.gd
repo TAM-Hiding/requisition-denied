@@ -5,6 +5,9 @@ var strap_mode := StrapMode.new()
 var inventory: InventoryScreen
 var container_search: ContainerSearch
 var layout_editor: LayoutEditor
+var contact_sound := MaintenanceSound.new()
+var wrench_meter := WrenchMeter.new()
+var turning: ServiceFastener
 var hud: Control
 var target: InteractableObject
 var menu_target: InteractableObject
@@ -34,6 +37,7 @@ var application_focused := true
 var _mouse_mode_before_focus_loss := Input.MOUSE_MODE_VISIBLE
 
 func _ready() -> void:
+	add_child(contact_sound)
 	otis.locomotion.feedback.connect(show_feedback)
 	inventory = InventoryScreen.new()
 	inventory.actor = get_parent().get_node("Otis")
@@ -81,9 +85,16 @@ func _ready() -> void:
 	update_equipment_readout()
 	location_readout = InventoryScreen.label("", 12)
 	location_readout.add_theme_color_override("font_color", EquipmentDiagnostics.READY)
+	location_readout.add_theme_constant_override("outline_size", 4)
+	location_readout.add_theme_color_override("font_outline_color", Color("#172024"))
 	location_readout.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	location_readout.position += Vector2(24, -144)
 	hud.add_child(location_readout)
+	hud.add_child(wrench_meter)
+	wrench_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrench_meter.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	wrench_meter.position += Vector2(-110, 70)
+	wrench_meter.hide()
 	crosshair = Control.new()
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -183,13 +194,13 @@ func _physics_process(delta: float) -> void:
 	update_location_readout()
 	crane_control.update(otis, crane_context_ready())
 	strap_mode.update(strap_context_ready())
-	if inventory.active or container_search.visible or layout_editor.active:
+	if inventory.active or container_search.visible or layout_editor.active or not application_focused or active_station() != null:
+		turning = null
+		wrench_meter.hide()
 		return
 	var tool := otis.equipped_tool()
 	if tool != null:
 		tool.update_removal(delta, gameplay_input_allowed())
-	if not application_focused or active_station() != null:
-		return
 	var ram: StructuralTestRam = get_parent().test_ram
 	var aim := {}
 	var crane_active := crane_control.active()
@@ -295,6 +306,30 @@ func _physics_process(delta: float) -> void:
 		prompt.text = "[E]  " + target.definition.display_name
 	else:
 		prompt.text = ""
+	if gameplay_input_allowed() and not placing and not otis.view_camera.orbiting:
+		var door := hit.get("collider") as LockerDoor
+		var panel := service_target(hit)
+		if door:
+			prompt.text = "[E] Locker door"
+		if panel:
+			var i := panel.hardware_at(hit.position)
+			if i >= 0:
+				prompt.text = panel.hint(i)
+			var held := otis.equipment.held_item()
+			if i >= 0 and turning != null and panel.bolts[i] == turning and held != null and held.definition.properties.get("workshop_kind") == &"wrench" and Input.is_action_pressed("tool_primary"):
+				turning.turn(delta, Input.get_axis("ui_left", "ui_right"))
+				panel.update_geometry()
+				if turning.condition != ServiceFastener.Condition.SEIZED:
+					contact_sound.play_contact(MaintenanceSound.Contact.SNAP if turning.condition == ServiceFastener.Condition.BROKEN else MaintenanceSound.Contact.RELEASE)
+					show_feedback("Head snapped · Stud remains" if turning.condition == ServiceFastener.Condition.BROKEN else "Bolt loosened")
+					turning = null
+			else:
+				turning = null
+		else:
+			turning = null
+	else:
+		turning = null
+	wrench_meter.display(turning)
 	prompt.modulate = Color("eda79a") if otis.placement.is_active() and not otis.placement.valid else Color.WHITE
 	var actions: Array[StringName] = []
 	if target != null:
@@ -343,6 +378,58 @@ func _physics_process(delta: float) -> void:
 				debug_label.text += otis.placement.alignment_diagnostics(socket, mount_issue)
 			elif placing:
 				debug_label.text += "\nMOUNT  " + ("SEATING" if otis.placement.is_seating() else "NO CANDIDATE")
+
+func service_target(hit: Dictionary) -> ServicePanel:
+	var part := hit.get("collider") as MechanicalComponent
+	if part != null and part.installed_mount != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
+		return part.service_panel
+	return null
+
+func maintenance_input(event: InputEvent) -> bool:
+	if otis.placement.is_active() or otis.view_camera.orbiting:
+		return false
+	if event.is_action_released("tool_primary"):
+		turning = null
+	if not (event.is_action_pressed("tool_primary") or event.is_action_pressed("interact") or (event is InputEventKey and event.pressed and event.keycode == KEY_F8)):
+		return false
+	var hit := otis.target_hit()
+	var target_body := hit.get("collider") as PhysicsBody3D
+	if target_body is LockerDoor and event.is_action_pressed("interact"):
+		target_body.toggle()
+		return true
+	var panel := service_target(hit)
+	if event is InputEventKey and event.keycode == KEY_F8 and panel != null:
+		panel.configure((panel.configuration + 1) % ServicePanel.CONFIGURATIONS.size())
+		show_feedback(ServicePanel.CONFIGURATIONS[panel.configuration])
+		return true
+	if not event.is_action_pressed("tool_primary") or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return false
+	var held := otis.equipment.held_item()
+	var kind: StringName = held.definition.properties.get("workshop_kind", &"") if held != null else &""
+	var i := panel.hardware_at(hit.position) if panel else -1
+	if kind == &"hammer":
+		var presentation := otis.equipment.presentation
+		if presentation.strike_time > 0:
+			return true
+		presentation.strike_time = 0.32
+		if target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
+			contact_sound.play_contact(MaintenanceSound.Contact.STRIKE)
+		if i == 0 and panel.bend > 0:
+			panel.bend -= 1
+			panel.update_geometry()
+			show_feedback("Flange cleared" if panel.bend == 0 else "Flange moved")
+		elif target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
+			if target_body is RigidBody3D and not target_body.freeze:
+				target_body.apply_impulse(-otis.camera.global_basis.z * minf(1.5, target_body.mass * 0.9), hit.position - target_body.global_position)
+			show_feedback("Impact")
+		return true
+	if i < 0 or held is FasteningTool:
+		return false
+	if kind == &"wrench" and panel.bolts[i].condition == ServiceFastener.Condition.SEIZED and (i != 0 or panel.bend == 0):
+		turning = panel.bolts[i]
+	else:
+		show_feedback(panel.take_bolt(i))
+	return true
 
 func _input(event: InputEvent) -> void:
 	if not application_focused:
@@ -406,7 +493,7 @@ func _input(event: InputEvent) -> void:
 		use_equipment_hotkey(digit)
 		get_viewport().set_input_as_handled()
 		return
-	if gameplay_input_allowed() and handle_fastening_input(event):
+	if gameplay_input_allowed() and (maintenance_input(event) or handle_fastening_input(event)):
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("debug_overlay"):

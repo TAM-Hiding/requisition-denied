@@ -4,6 +4,7 @@ extends InteractableObject
 enum Integrity { INTACT, DAMAGED, BROKEN }
 @export var profile: ComponentProfile
 @export var integrity := Integrity.INTACT
+var service_panel: ServicePanel
 var installed_mount: MechanicalMount
 var seating_mount: MechanicalMount
 var loose_parent: Node3D

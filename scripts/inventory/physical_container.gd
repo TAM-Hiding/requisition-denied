@@ -9,6 +9,7 @@ var interior_style := &"box"
 var markings := ""
 var opened := false
 var lid_visual: Node3D
+var lid_hinge: Node3D
 
 func _ready() -> void:
 	super()
@@ -28,7 +29,9 @@ func _ready() -> void:
 
 func set_opened(value: bool) -> void:
 	opened = value
-	if is_instance_valid(lid_visual):
+	if is_instance_valid(lid_hinge):
+		lid_hinge.rotation.x = -deg_to_rad(96) if value else 0.0
+	elif is_instance_valid(lid_visual):
 		lid_visual.visible = not value
 
 static func refuse_nested(record: InventoryItem) -> String:

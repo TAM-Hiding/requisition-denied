@@ -1,4 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project_root="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../.." && pwd)"
-exec "${GODOT_BIN:-godot}" --path "$project_root" "$@"
+engine="${GODOT_BIN:-godot}"
+run_game() {
+  "$project_root/packaging/linux/refresh-imports" "$project_root" "$engine" || return $?
+  "$engine" --path "$project_root" "$@"
+}
+if [[ "${RD_DESKTOP_LAUNCH:-}" != 1 ]]; then
+  run_game "$@"
+  exit
+fi
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/requisition-denied"
+mkdir -p -- "$log_dir"
+if run_game "$@" > "$log_dir/launch.log" 2>&1; then
+  exit 0
+else
+  result=$?
+fi
+cat "$log_dir/launch.log" >&2
+printf 'Requisition Denied failed to start. See %s/launch.log\n' "$log_dir" >&2
+if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v notify-send >/dev/null; then
+  notify-send 'Requisition Denied failed to start' "See $log_dir/launch.log" || true
+fi
+exit "$result"

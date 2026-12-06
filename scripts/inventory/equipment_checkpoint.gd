@@ -7,6 +7,9 @@ const VERSION := 2
 static func exists(path := PATH) -> bool:
 	return FileAccess.file_exists(path)
 
+static func saved_at(path := PATH) -> String:
+	return Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(path)).replace("T", " ") + " UTC" if exists(path) else ""
+
 static func save(bench: WorkshopEquipmentBench, path := PATH) -> String:
 	var equipment := bench.equipment
 	var workshop := equipment.workshop
@@ -51,7 +54,10 @@ static func save(bench: WorkshopEquipmentBench, path := PATH) -> String:
 		elif item.state == InteractableObject.State.WORLD and not item.fastened and not item.has_meta(CraneRigging.ATTACHED_META):
 			if item.global_position.y < -1.0:
 				return "Recover equipment below the floor before saving."
-			record = {"where": "world", "pose": InventoryItem.transform_array(item.global_transform.orthonormalized())}
+			var pose := item.global_transform.orthonormalized()
+			if not valid_pose(pose):
+				return "Return %s to the Facility before saving." % item.definition.display_name
+			record = {"where": "world", "pose": InventoryItem.transform_array(pose)}
 		else:
 			return "Finish handling every bench item before saving."
 		if item is FasteningTool:
@@ -63,14 +69,20 @@ static func save(bench: WorkshopEquipmentBench, path := PATH) -> String:
 		if resolve_storage(bench, String(id)) == null:
 			return "Clear the binding for the demonstration pouch before saving."
 		bindings[str(key)] = String(workshop.bindings[key])
-	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	var data := {"version": VERSION, "equipment": records, "bindings": bindings}
+	var plan := validate(bench, data, false)
+	if plan.has("issue"):
+		return plan.issue
+	var temporary := "%s.%d.tmp" % [path, OS.get_process_id()]
+	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		return "Cannot open the equipment checkpoint for writing."
-	file.store_string(JSON.stringify({"version": VERSION, "equipment": records, "bindings": bindings}, "\t", true, true))
+	file.store_string(JSON.stringify(data, "\t", true, true))
 	file.flush()
 	var error := file.get_error()
 	file.close()
-	if error != OK or DirAccess.rename_absolute(path + ".tmp", path) != OK:
+	if error != OK or DirAccess.rename_absolute(temporary, path) != OK:
+		DirAccess.remove_absolute(temporary)
 		return "Cannot write the equipment checkpoint."
 	return ""
 
@@ -122,8 +134,10 @@ static func load_into(bench: WorkshopEquipmentBench, path := PATH) -> String:
 		restore_tool(item, plan.tools[item])
 	workshop.bindings = plan.bindings
 	equipment.container.changed.emit()
+	var report := "CHECKPOINT RESTORED · " + saved_at(path)
 	if not recovered_name.is_empty():
-		equipment.feedback.emit("%s is beside the bench because its updated size exceeds the old satchel packing." % recovered_name)
+		report += "\n%s is beside the bench because its updated size exceeds the old satchel packing." % recovered_name
+	equipment.feedback.emit(report)
 	return ""
 
 static func recovery_pose(bench: WorkshopEquipmentBench, envelope: AABB, records: Dictionary, mounts: Dictionary) -> Variant:
@@ -155,7 +169,7 @@ static func restore_contents(source: InventoryContainer, items: Array) -> void:
 		source.commit_insert(item)
 	source.changed.emit()
 
-static func validate(bench: WorkshopEquipmentBench, data: Dictionary) -> Dictionary:
+static func validate(bench: WorkshopEquipmentBench, data: Dictionary, require_fresh := true) -> Dictionary:
 	var equipment := bench.equipment
 	var belt := bench.packed_belt
 	var registry := bench.registry
@@ -165,8 +179,8 @@ static func validate(bench: WorkshopEquipmentBench, data: Dictionary) -> Diction
 	var occupied := {}
 	var order := {}
 	var legacy_catalog: bool = data.get("version") == 1 and data.equipment.size() == registry.size() - 1 and not data.equipment.has(String(WorkshopEquipmentBench.DEEP))
-	if (data.equipment.size() != registry.size() and not legacy_catalog) or equipment.held_item() != null \
-			or equipment.workshop.available() or belt.mounts.size() > 0 or not equipment.container.items().is_empty():
+	if (data.equipment.size() != registry.size() and not legacy_catalog) or (require_fresh and (equipment.held_item() != null \
+			or equipment.workshop.available() or belt.mounts.size() > 0 or not equipment.container.items().is_empty())):
 		return {"issue": "Checkpoint requires a fresh equipment station with the same item catalog."}
 	for id: StringName in registry:
 		# RD-016 checkpoints predate the deep pouch. Keep it on the authored bench.
@@ -174,7 +188,7 @@ static func validate(bench: WorkshopEquipmentBench, data: Dictionary) -> Diction
 			continue
 		var item := registry[id]
 		var entry: Variant = data.equipment.get(String(id))
-		if not entry is Dictionary or not entry.get("where") is String or item.state != InteractableObject.State.WORLD:
+		if not entry is Dictionary or not entry.get("where") is String or (require_fresh and item.state != InteractableObject.State.WORLD):
 			return {"issue": "Missing or conflicting item record."}
 		var location: String = entry.where
 		match location:
@@ -272,7 +286,7 @@ static func validate(bench: WorkshopEquipmentBench, data: Dictionary) -> Diction
 
 static func valid_pose(pose: Transform3D) -> bool:
 	return pose.origin.is_finite() and pose.origin.length() < 200.0 and pose.origin.y >= -1.0 \
-		and pose.basis.is_equal_approx(pose.basis.orthonormalized())
+		and absf(pose.basis.determinant() - 1.0) < 0.001 and pose.basis.is_equal_approx(pose.basis.orthonormalized())
 
 static func integer(value: Variant, low: int, high: int) -> bool:
 	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and value >= low and value <= high and value == floorf(float(value))

@@ -173,6 +173,18 @@ func install_approved_layout() -> void:
 	var issue: String = $InteractionUI.layout_editor.workspace.replace_all(approved.records)
 	if not issue.is_empty():
 		push_error("Approved Engineering Test Hall layout: " + issue)
+		return
+	var locker: LayoutPlaceholder = $InteractionUI.layout_editor.workspace.items.get("99067a5f1e59612450e2360676c29aec")
+	if locker != null:
+		var shelf := locker.to_global(Vector3(-0.25, 0.402, 0.0) * locker._base_size)
+		var other_shelf := locker.to_global(Vector3(0.25, 0.402, 0.0) * locker._base_size)
+		var crate := equipment_bench.make_search_box(self, &"RD017-CRATE", "Storage crate", &"crate",
+			Vector3(0.36, 0.18, 0.24), equipment_bench.to_local(other_shelf + Vector3.UP * 0.11), "EMPTY / RETURNS")
+		crate.global_basis = locker.global_basis
+		var box := equipment_bench.make_search_box(self, &"RD017-TOOLS", "Service toolbox", &"toolbox",
+			Vector3(0.33, 0.13, 0.18), equipment_bench.to_local(shelf + Vector3.UP * 0.085), "SERVICE / 17")
+		box.global_basis = locker.global_basis
+		equipment_bench.make_search_item(self, box.storage, &"RD017-SHIMS", "Spare shim pack", Vector3(0.09, 0.022, 0.06), material(Color("#ad9157")))
 
 func build_hall_opening(wall_mat: Material, frame: Material) -> void:
 	const CLEAR_HALF_WIDTH := 0.90
@@ -232,6 +244,9 @@ func build_machinery(floor: StaticBody3D, dark: Material, amber: Material) -> vo
 		&"aux_cover", Vector3(0.84, 0.86, 0.08), material(Color("63736d")))
 	label_at(cover, "SERVICE ACCESS", Vector3(0, 0.04, 0.044), 16)
 	panel_mount.seed(cover)
+	cover.service_panel = ServicePanel.new()
+	cover.add_child(cover.service_panel)
+	cover.service_panel.build(self)
 
 	var fixture_definition := part_definition(&"RD-FIX-BASE", "Mechanical test fixture", 70.0)
 	fixture_definition.mobility = ObjectDefinition.Mobility.FIXED

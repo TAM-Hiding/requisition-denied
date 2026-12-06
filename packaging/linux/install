@@ -20,22 +20,13 @@ if ! engine="$(command -v -- "${GODOT_BIN:-godot}")" || [[ ! -f "$engine" || ! -
 fi
 # Keep the final path component: Snap dispatches based on the invocation name.
 engine="$(cd -- "$(dirname -- "$engine")" && pwd)/$(basename -- "$engine")"
-if ! version="$("$engine" --version 2>&1)" || [[ ! "$version" =~ ^4\.7\.2(\.|$) ]]; then
-  printf 'Requisition Denied requires Godot 4.7.2. Selected %s reported: %s\nSet GODOT_BIN to the compatible executable and run this installer again.\n' "$engine" "$version" >&2
-  exit 1
-fi
-import_log="$(mktemp)"
-trap 'rm -f -- "$import_log"' EXIT
-if ! "$engine" --headless --editor --path "$root" --import > "$import_log" 2>&1 \
-   || grep -Eq 'SCRIPT ERROR:|ERROR:' "$import_log"; then
-  cat -- "$import_log" >&2
-  exit 1
-fi
+"$root/packaging/linux/refresh-imports" "$root" "$engine"
 mkdir -p -- "$(dirname -- "$entry")" "$(dirname -- "$icon")" "$(dirname -- "$launcher")"
 install -m 644 -- "$root/icon.svg" "$icon"
 {
   printf '#!/usr/bin/env bash\n'
   printf 'export GODOT_BIN=%q\n' "$engine"
+  printf 'export RD_DESKTOP_LAUNCH=1\n'
   printf 'exec %q "$@"\n' "$root/packaging/linux/launch"
 } > "$launcher"
 chmod 755 -- "$launcher"

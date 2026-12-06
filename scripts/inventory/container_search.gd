@@ -57,7 +57,7 @@ func _ready() -> void:
 	column.add_child(feedback)
 	hide()
 
-func reachable(target: InteractableObject) -> bool:
+func reachable(target: InteractableObject, opening := false) -> bool:
 	if PhysicalContainer.contents_of(target) == null:
 		return false
 	var equipment := actor.equipment
@@ -65,11 +65,19 @@ func reachable(target: InteractableObject) -> bool:
 		return true
 	if target.storage_owner == equipment.container and equipment.container.accessible and equipment.container.contains(target):
 		return true
-	return target.state == InteractableObject.State.WORLD and target.storage_owner == null and target.equipment_owner == null \
-		and target.global_position.distance_to(actor.camera.global_position) <= actor.interaction_distance + 0.08
+	if target.state != InteractableObject.State.WORLD or target.storage_owner != null or target.equipment_owner != null:
+		return false
+	if target.global_position.distance_to(actor.camera.global_position) > actor.interaction_distance + 0.08:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(actor.camera.global_position, target.global_position, 5)
+	query.exclude = [actor.get_rid()]
+	var hit := actor.get_world_3d().direct_space_state.intersect_ray(query)
+	if not opening:
+		return not (hit.get("collider") is LockerDoor)
+	return hit.is_empty() or hit.collider == target or actor.target_hit().get("collider") == target
 
 func enter(target: InteractableObject, hud: Control) -> String:
-	if visible or not reachable(target) or not actor.equipment.workshop.ready_to_transfer():
+	if visible or not reachable(target, true) or not actor.equipment.workshop.ready_to_transfer():
 		return "Container is out of reach or currently being moved."
 	body = target
 	bag.container = PhysicalContainer.contents_of(body)
