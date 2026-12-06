@@ -86,7 +86,7 @@ func run() -> void:
 	preview_core = screen.preview.pivot.get_child(0)
 	var hand_path := rig.core.get_path_to(rig.limbs[1].hand)
 	check(eq.held_item() == null and absf((preview_core.get_node(shoulder_path) as Node3D).rotation.x) < 0.001
-		and (preview_core.get_node(hand_path) as Node3D).basis.is_equal_approx(WayfarerRig.resting_wrist(1)),
+		and (preview_core.get_node(hand_path) as Node3D).basis.is_equal_approx(WayfarerRig.standing_wrist(1)),
 		"Unequip immediately restores neutral preview arm and correct hand orientation")
 	check(tool.inventory_state() == ammo, "Direct context transfers preserve the actual magazine and grade")
 	screen.hide_inventory()

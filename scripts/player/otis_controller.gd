@@ -19,6 +19,7 @@ var equipment: EquipmentController
 var locomotion: OtisLocomotion
 var view_camera: OtisViewCamera
 var knowledge := PlayerKnowledge.new()
+var survey_probe: AuroraProbe
 var controls_enabled: bool = true
 @onready var placement: PrecisionPlacement = $PrecisionPlacement
 @onready var camera: Camera3D = $Camera3D
@@ -77,13 +78,35 @@ func _physics_process(delta: float) -> void:
 	if tool_aiming and (equipped_tool() == null or not controls_enabled or placement.input_suspended):
 		set_tool_aiming(false)
 	camera.fov = move_toward(camera.fov, tool_aim_fov if tool_aiming else camera_fov, delta * 100.0)
+	# Aurora yields underfoot. The lightweight probe must not carry the
+	# player along with her as she steers out from under the capsule.
+	var floor_layers := platform_floor_layers
+	if standing_on_probe():
+		platform_floor_layers = 0
 	locomotion.tick(delta)
+	platform_floor_layers = floor_layers
 	view_camera.tick(delta)
 
-func target_hit() -> Dictionary:
+func standing_on_probe() -> bool:
+	if not is_on_floor() or not is_instance_valid(survey_probe) or global_position.distance_squared_to(survey_probe.global_position) > 0.65 * 0.65:
+		return false
+	for i in get_slide_collision_count():
+		var slide := get_slide_collision(i)
+		for j in slide.get_collision_count():
+			if slide.get_collider(j) == survey_probe and slide.get_normal(j).dot(up_direction) >= cos(floor_max_angle):
+				return true
+	return false
+
+func physical_tool_exclusions() -> Array[RID]:
+	var excluded: Array[RID] = [get_rid()]
+	if is_instance_valid(survey_probe):
+		excluded.append(survey_probe.get_rid())
+	return excluded
+
+func target_hit(include_probe := true) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position,
-		camera.global_position - camera.global_basis.z * interaction_distance, 5)
-	query.exclude = [get_rid()]
+		camera.global_position - camera.global_basis.z * interaction_distance, (5 | AuroraProbe.SENSOR_LAYER) if include_probe else 5)
+	query.exclude = [get_rid()] if include_probe else physical_tool_exclusions()
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty() and hit.collider is PhysicsBody3D:
 		hit.collider = FasteningSystem.logical_body(hit.collider, hit.shape)

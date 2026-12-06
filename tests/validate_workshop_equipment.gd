@@ -36,10 +36,10 @@ func run() -> void:
 	var uni_holster := bench.registry[WorkshopEquipmentBench.UNI_HOLSTER] as WorkshopWearable
 	var long_pouch := bench.registry[WorkshopEquipmentBench.LARGE] as WorkshopWearable
 	var plug := bench.registry[&"RD016-PLUG"]
-	check(otis.position.z > 12.0 and belt.mounts.size() == 4 and belt.is_visible_in_tree(), "Direct Hall start and populated physical station")
-	check(not workshop.choose(2).is_empty() and equipment.held_item() == null, "Number key cannot access a belt on the bench")
+	check(otis.position.z > 12.0 and belt.mounts.size() == 3 and not belt.mounts.has(uni_holster) and belt.is_visible_in_tree(), "Direct Hall start and populated physical station")
+	check(workshop.choose(2).is_empty() and equipment.held_item() == uni and workshop.choose(2).is_empty(), "Draw and stow from the thigh before wearing a belt")
 	check(equipment.pick_up(belt).ok and workshop.wear(belt).is_empty() and workshop.belt == belt, "Pick up and wear the same belt body")
-	check(equipment.held_item() == null and is_equal_approx(otis.carrying_loads().equipped, belt.mass), "Worn belt contributes to carried mass without occupying hands")
+	check(equipment.held_item() == null and is_equal_approx(otis.carrying_loads().equipped, belt.mass + uni_holster.mass), "Worn belt contributes to carried mass without occupying hands")
 	check(workshop.choose(2).is_empty() and equipment.held_item() == uni and uni.storage_owner == null, "Default Uni-Bolt hotkey retrieves from installed holster")
 	check(workshop.choose(2).is_empty() and equipment.held_item() == null and uni_holster.storage.contains(uni),
 		"Pressing the empty return binding deliberately holsters the same physical tool")
@@ -50,13 +50,13 @@ func run() -> void:
 	check(workshop.choose(1).is_empty() and equipment.held_item() == null, "Bare hands is idempotent")
 	check(workshop.assign(9, small).is_empty() and not workshop.choose(9).is_empty(), "Empty attachment produces feedback")
 	check(workshop.assign(9, null).is_empty() and not workshop.bindings.has(9), "Clear hotkey")
-	check(not workshop.install(long_pouch, 0, 0).is_empty() and belt.mounts[long_pouch].x == 4,
+	check(not workshop.install(long_pouch, 2, 0).is_empty() and belt.mounts[long_pouch].x == 4,
 		"Direct rearrangement cannot overlap another module")
 	check(workshop.detach(wrench_holster, false).is_empty() and equipment.container.contains(wrench_holster), "Loaded holster moves through the satchel")
 	check(wrench.storage_owner == wrench_holster.storage and is_equal_approx(wrench_holster.mass, wrench_holster.definition.mass_kg + wrench.mass),
 		"Detached holster preserves physical contents and loaded mass")
 	check(not workshop.choose(3).is_empty() and equipment.held_item() == null, "Detached binding is unavailable")
-	check(not workshop.install(wrench_holster, 0, 0).is_empty() and equipment.container.contains(wrench_holster), "Occupied cells reject without ownership change")
+	check(not workshop.install(wrench_holster, 4, 0).is_empty() and equipment.container.contains(wrench_holster), "Occupied cells reject without ownership change")
 	check(not workshop.install(wrench_holster, 2, 180).is_empty() and equipment.container.contains(wrench_holster), "Keyed orientation rejects")
 	check(workshop.detach(small, false).is_empty(), "Detach empty utility pouch")
 	check(workshop.install(wrench_holster, 3, 0).is_empty() and workshop.choose(3).is_empty() and equipment.held_item() == wrench,
@@ -113,7 +113,7 @@ func run() -> void:
 	check(not legacy_plan.has("issue") and not legacy_plan.world.has(bench.registry[WorkshopEquipmentBench.DEEP]),
 		"RD-016 checkpoint keeps existing item placements and leaves the new deep pouch at its authored location")
 	var invalid := data.duplicate(true)
-	invalid.equipment[String(WorkshopEquipmentBench.SMALL)].cell = 0
+	invalid.equipment[String(WorkshopEquipmentBench.SMALL)].cell = 3
 	check(EquipmentCheckpoint.validate(bench, invalid).has("issue") and bench.packed_belt.mounts.is_empty(),
 		"Invalid checkpoint is rejected before ownership changes")
 	await physics_frame
@@ -138,12 +138,10 @@ func run() -> void:
 	var ballast := bench.registry[&"RD016-PLUG"]
 	bag.commit_remove(ballast)
 	equipment.restore_world(ballast, Transform3D(Basis.IDENTITY, Vector3(-6.8, 1.1, 16.6)), true)
-	check(not workshop.take_off(false).is_empty() and workshop.available(), "Fully loaded belt physically exceeds satchel volume")
 	uni_holster = bench.registry[WorkshopEquipmentBench.UNI_HOLSTER] as WorkshopWearable
-	check(workshop.detach(uni_holster, false).is_empty() and bag.contains(uni_holster), "Loaded holster fits the available satchel")
-	bag.commit_remove(uni_holster)
-	equipment.restore_world(uni_holster, Transform3D(Basis.IDENTITY, Vector3(-5.8, 1.1, 16.6)), true)
-	check(workshop.take_off(false).is_empty() and bag.contains(bench.packed_belt), "Reduced belt fits the satchel with remaining attachments")
+	check(not workshop.detach(uni_holster, false).is_empty() and not bag.contains(uni_holster), "Integrated socket cannot be detached into satchel")
+	check(workshop.take_off(false).is_empty() and bag.contains(bench.packed_belt), "Belt fits satchel with three mounted attachments")
+	check(workshop.choose(7).is_empty() and equipment.held_item() == uni and workshop.choose(7).is_empty(), "Socket remains available while populated belt is packed")
 	check(workshop.wear(bench.packed_belt).is_empty() and workshop.choose(3).is_empty(), "Re-equip stored belt with the same loaded attachment and binding")
 	facility.queue_free()
 	await process_frame
@@ -179,10 +177,8 @@ func legacy_tight_pack(original: Dictionary) -> void:
 	await process_frame
 	var bench: WorkshopEquipmentBench = facility.equipment_bench
 	var long_pouch := bench.registry[WorkshopEquipmentBench.LARGE] as WorkshopWearable
-	check(long_pouch.state == InteractableObject.State.WORLD and long_pouch.global_position.distance_to(bench.global_position) < 3.0
-		and long_pouch.storage.contains(bench.registry[WorkshopEquipmentBench.HAMMER])
-		and long_pouch.global_position.distance_to(first_spot.origin) > 0.30
+	check(bench.equipment.container.contains(long_pouch) and long_pouch.storage.contains(bench.registry[WorkshopEquipmentBench.HAMMER])
 		and bench.equipment.container.items().size() == 4 and bench.equipment.workshop.available(),
-		"Tight legacy checkpoint keeps the loaded long pouch beside the bench and restores the other records")
+		"Migrating the legacy holster frees space for the loaded long pouch without dropping its contents")
 	facility.queue_free()
 	await process_frame

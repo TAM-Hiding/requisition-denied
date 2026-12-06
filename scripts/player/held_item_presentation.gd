@@ -54,11 +54,14 @@ func track(held: InteractableObject) -> void:
 		var rig := actor.get_node("ICF01_Wayfarer") as WayfarerRig
 		first_person_hand = InventoryPreview.copy_visual(rig.right_grip().get_parent(), anchor)
 		EquipmentGrip.pose_hand(first_person_hand, held.definition.grip)
-		if held.definition.grip.camera_aligned:
-			var steel := WorkshopEquipmentVisual.surface("#546167")
-			var dark := WorkshopEquipmentVisual.surface("#303b41")
-			WorkshopEquipmentVisual.box(first_person_hand, Vector3(0.061, 0.24, 0.057), Vector3(0, 0.125, 0), dark)
-			WorkshopEquipmentVisual.box(first_person_hand, Vector3(0.067, 0.17, 0.055), Vector3(0, 0.150, 0.009), steel)
+		var forearm: Node3D = rig.limbs[1].forearm
+		var wrist := forearm.get_node("WristConnection") as Node3D
+		var sleeve := Node3D.new()
+		first_person_hand.add_child(sleeve)
+		sleeve.transform = (wrist.transform * Transform3D(WayfarerRig.occupied_wrist(), Vector3.ZERO)).affine_inverse()
+		for part in forearm.get_children():
+			if part is MeshInstance3D:
+				InventoryPreview.copy_visual(part, sleeve)
 		for mesh: MeshInstance3D in first_person_hand.find_children("*", "MeshInstance3D", true, false):
 			mesh.layers = WayfarerRig.FIRST_PERSON_ITEM
 	update_pose(0)
@@ -91,8 +94,7 @@ func update_first_person_hand() -> void:
 	if show_hand:
 		var grip := first_person_hand.get_node("ToolAlignment") as Node3D
 		var socket := Transform3D(WorkshopEquipmentVisual.grip_basis(item).inverse(), WorkshopEquipmentVisual.grip_center(item))
-		var wrist := Basis(Vector3.RIGHT, deg_to_rad(item.definition.grip.camera_wrist_pitch_degrees))
-		first_person_hand.global_transform = item.global_transform * socket * Transform3D(wrist, Vector3.ZERO) * grip.transform.affine_inverse()
+		first_person_hand.global_transform = item.global_transform * socket * grip.transform.affine_inverse()
 
 func set_station_active(active: bool) -> void:
 	station_active = active
@@ -131,7 +133,7 @@ func sight_replaces_crosshair() -> bool:
 	return absf(tip.x) < 0.001 and absf(tip.y) < 0.001 and -tip.z > actor.camera.near + 0.01
 
 func presentation_basis() -> Basis:
-	var aligned := item.definition.grip != null and item.definition.grip.camera_aligned
+	var aligned := item.definition.grip != null and item.definition.grip.pose in [EquipmentGrip.Pose.POWER, EquipmentGrip.Pose.TRIGGER]
 	var frame := actor.camera.global_basis if item is FasteningTool or aligned else anchor.global_basis
 	if strike_time > 0 and item.definition.properties.get("workshop_kind") == &"hammer":
 		frame = frame * Basis(Vector3.RIGHT, sin(PI * strike_time / 0.32) * 0.65)

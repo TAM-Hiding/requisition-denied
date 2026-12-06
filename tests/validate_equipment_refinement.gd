@@ -43,18 +43,20 @@ func run() -> void:
 	var shell := uni.get_node("Housing").get_child(0) as MeshInstance3D
 	check(shell.mesh is ArrayMesh and shell.material_override.albedo_color.r > 0.6 and shell.material_override.albedo_color.g < 0.2, "Revision uses cherry-red beveled geometry")
 	check(equipment.pick_up(belt).ok and workshop.wear(belt).is_empty(), "Wear the demonstration belt")
+	var filler := bench.registry[&"RD016-SPARE2"] as WorkshopWearable
+	check(equipment.pick_up(filler).ok and workshop.install(filler, 0, 0).is_empty(), "Former Uni-Bolt cells accept a full two-cell attachment")
 	var before := belt.mounts.duplicate()
 	var wrench_mount := bench.registry[WorkshopEquipmentBench.WRENCH_HOLSTER] as WorkshopWearable
 	var reordered := workshop.plan_rearrangement(wrench_mount, 1, 0)
 	check(reordered.issue.is_empty() and reordered.mounts[small].x == 0 and reordered.mounts[long].x == 4,
 		"Reorder only when the requested cell cannot preserve neighbor order")
 	var proposed := workshop.plan_rearrangement(long, 0, 0)
-	check(proposed.issue.is_empty() and proposed.mounts[long].x == 0 and proposed.mounts[holster].x == 2
+	check(proposed.issue.is_empty() and proposed.mounts[long].x == 0 and proposed.mounts[filler].x == 2
 		and proposed.mounts[small].x == 5 and belt.mounts == before, "Multi-cell plan previews several shifts without mutating the rail")
 	check(workshop.plan_rearrangement(long, 0, 0).mounts == proposed.mounts, "Least displacement is deterministic")
 	check(workshop.rearrange(long, 0, 0).is_empty() and belt.mounts == proposed.mounts
 		and long.storage.contains(hammer) and holster.storage.contains(uni), "Commit matches plan and preserves loaded identities")
-	check(workshop.choose(2).is_empty() and equipment.held_item() == uni and workshop.hand_origin == holster.storage, "Hotkey and return target follow the shifted holster")
+	check(workshop.choose(2).is_empty() and equipment.held_item() == uni and workshop.hand_origin == holster.storage, "Chassis hotkey and return target survive belt rearrangement")
 	var one := workshop.plan_rearrangement(small, 2, 180)
 	check(one.issue.is_empty() and workshop.rearrange(small, 2, 180).is_empty()
 		and belt.mounts[small].y == 180 and workshop.choose(2).is_empty(), "One-cell move preserves return target and honors explicit orientation")
@@ -72,6 +74,25 @@ func run() -> void:
 		presentation.update_first_person_hand()
 		check(not hand.visible or grip.global_position.distance_to(hammer.to_global(hammer.definition.grip.center)) < 0.001,
 			"First-person grip is attached at the actual tool handle")
+		var hand_to_model := hammer.global_transform.affine_inverse() * hand.global_transform
+		check((actor.camera.global_basis.inverse() * hand.global_basis * Vector3.FORWARD).dot(Vector3.LEFT) > 0.95,
+			"First-person hammer palm presses into the side of the grip wrap")
+		var metacarpal := hand.get_node("MiddleFinger") as Node3D
+		var finger_pad := hand.get_node("MiddleTip") as Node3D
+		var thumb_pad := hand.get_node("ThumbTip") as Node3D
+		check((hand_to_model * finger_pad.position).distance_to(hammer.definition.grip.center) < 0.04
+			and finger_pad.basis.y.dot(metacarpal.basis.y) < 0.50
+			and finger_pad.position.y < grip.position.y and thumb_pad.position.y > grip.position.y,
+			"Power-grip finger pads curl across the shaft opposite the thumb")
+		presentation.strike_time = 0.16
+		presentation.update_pose(0)
+		presentation.update_first_person_hand()
+		check(grip.global_position.distance_to(hammer.to_global(hammer.definition.grip.center)) < 0.001
+			and (hammer.global_transform.affine_inverse() * hand.global_transform).is_equal_approx(hand_to_model),
+			"The hand and hammer retain the same grasp through a strike")
+		presentation.strike_time = 0
+		presentation.update_pose(0)
+		presentation.update_first_person_hand()
 	check((presentation.presentation_basis() * Vector3.RIGHT).dot(-actor.camera.global_basis.z) > 0.9,
 		"Actual first-person hammer pose puts the flat face forward")
 	check(equipment.store_world(wrench).ok and equipment.equip_item(wrench).ok and long.storage.contains(hammer), "Switching returns hammer while drawing Chamber wrench")

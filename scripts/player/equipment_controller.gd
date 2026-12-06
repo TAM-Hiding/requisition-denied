@@ -77,7 +77,8 @@ func inventory_mass_kg() -> float:
 	return container.mass_kg()
 
 func equipped_mass_kg() -> float:
-	return (_held.mass if is_instance_valid(_held) else 0.0) + (workshop.belt.mass if workshop.available() else 0.0)
+	var socket_mass := workshop.thigh_socket.mass if is_instance_valid(workshop.thigh_socket) else 0.0
+	return socket_mass + (_held.mass if is_instance_valid(_held) else 0.0) + (workshop.belt.mass if workshop.available() else 0.0)
 
 func store_world(item: InteractableObject) -> Dictionary:
 	if is_instance_valid(item) and item.has_meta(CraneRigging.ATTACHED_META):

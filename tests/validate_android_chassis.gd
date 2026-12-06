@@ -176,11 +176,11 @@ func run() -> void:
 	grab(actor, crate)
 	aim(actor, crate.position + Vector3.UP * 0.35)
 	await frames(30)
-	check(is_equal_approx(plate.measured_kg, actor.body_mass_kg + 35.0) and plate.is_active(),
+	check(is_equal_approx(plate.measured_kg, actor.body_mass_kg + actor.equipment.workshop.thigh_socket.mass + 35.0) and plate.is_active(),
 		"Suspended load transfers through Otis exactly once")
 	place_gesture(placement)
 	await frames(100)
-	check(is_equal_approx(plate.measured_kg, actor.body_mass_kg)
+	check(is_equal_approx(plate.measured_kg, actor.body_mass_kg + actor.equipment.workshop.thigh_socket.mass)
 		and facility.barrier.state == PoweredBarrier.State.OPEN, "Released crate outside plate contributes no carried mass")
 
 	actor.global_position = Vector3(0, 0.02, 1.25)

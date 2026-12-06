@@ -4,3 +4,4 @@
 script = ExtResource("1")
 pose = 1
 center = Vector3(0, 0, 0.057)
+rotation_degrees = Vector3(90, 0, 0)

@@ -4,6 +4,5 @@
 script = ExtResource("1")
 pose = 1
 camera_aligned = true
-camera_wrist_pitch_degrees = 112.0
 center = Vector3(0, 0, 0.055)
 rotation_degrees = Vector3(90, 0, -90)

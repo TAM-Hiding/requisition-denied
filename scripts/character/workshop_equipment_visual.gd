@@ -70,10 +70,27 @@ static func build_belt(parent: Node3D, belt: WorkshopWearable) -> void:
 			socket.add_child(display)
 			display.position = Vector3(0, 0.045, -0.011)
 			display.basis = Basis(Vector3.RIGHT, (1.0 if mount.y == 0 else -1.0) * PI / 2)
-			var dimensions := InventoryItem.from_body(item).dimensions()
-			var factor := minf(0.37, 0.094 / maxf(dimensions.z, 0.094))
-			display.scale = Vector3.ONE * factor
+			display.scale = Vector3.ONE * 0.90
 			copy_model(item, display)
+
+static func build_thigh(parent: Node3D, socket: WorkshopWearable) -> void:
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()
+	# Inboard ear seats on the thigh plate. The two jaws engage the
+	# receiver's left flank with clearance behind the grip and barrel.
+	var metal := surface("#39474b")
+	box(parent, Vector3(0.055, 0.084, 0.072), Vector3(-0.035, 0, -0.034), metal).name = "ThighFlange"
+	box(parent, Vector3(0.042, 0.072, 0.060), Vector3(-0.010, 0, -0.026), metal).name = "DockBridge"
+	box(parent, Vector3(0.028, 0.043, 0.055), Vector3(0.028, 0, 0), surface("#ac9464"))
+	if is_instance_valid(socket) and not socket.storage.items().is_empty():
+		var tool := socket.storage.items()[0]
+		var display := Node3D.new()
+		display.name = String(tool.definition.object_id)
+		parent.add_child(display)
+		display.position = Vector3(0.074, -0.02, 0.005)
+		display.rotation.x = -PI / 2
+		copy_model(tool, display)
 
 static func surface(hex: String) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()

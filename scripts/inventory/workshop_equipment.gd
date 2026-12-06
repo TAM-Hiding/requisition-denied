@@ -5,6 +5,7 @@ extends Node
 var equipment: EquipmentController
 var belt: WorkshopWearable
 var bindings: Dictionary[int, StringName] = {}
+var thigh_socket: WorkshopWearable
 var hand_origin: InventoryContainer
 
 func ready_to_transfer() -> bool:
@@ -14,17 +15,28 @@ func available() -> bool:
 	return is_instance_valid(belt)
 
 func find_attachment(id: StringName) -> WorkshopWearable:
+	if is_instance_valid(thigh_socket) and thigh_socket.definition.object_id == id:
+		return thigh_socket
 	if available():
 		for attachment: WorkshopWearable in belt.mounts:
 			if attachment.definition.object_id == id:
 				return attachment
 	return null
 
-func wear(item: WorkshopWearable) -> String:
+func can_wear_from_world(item: InteractableObject) -> bool:
+	return ready_to_transfer() and not available() and is_instance_valid(item) and item is WorkshopWearable \
+		and item.mounting_cells > 0 and item.state == InteractableObject.State.WORLD \
+		and item.storage_owner == null and item.equipment_owner == null and not item.fastened \
+		and item.mobility() == ObjectDefinition.Mobility.CARRYABLE and not item.has_meta(CraneRigging.ATTACHED_META)
+
+func wear(item: WorkshopWearable, from_world := false) -> String:
 	if not ready_to_transfer() or available() or not is_instance_valid(item) or item.mounting_cells == 0:
 		return "Free the belt position and finish other transfers first."
 	var bag := equipment.container
-	if item == equipment.held_item():
+	if from_world:
+		if not can_wear_from_world(item):
+			return "This belt is unavailable."
+	elif item == equipment.held_item():
 		equipment.release_hand()
 	elif item.storage_owner == bag and bag.accessible and bag.contains(item):
 		bag.commit_remove(item)
@@ -128,7 +140,7 @@ func assign(key: int, item: WorkshopWearable) -> String:
 		return "Select a hotkey from 2 to 9."
 	if item == null:
 		bindings.erase(key)
-	elif not available() or not belt.mounts.has(item):
+	elif item != thigh_socket and (not available() or not belt.mounts.has(item)):
 		return "Only mounted attachments can be assigned."
 	else:
 		bindings[key] = item.definition.object_id
@@ -136,7 +148,7 @@ func assign(key: int, item: WorkshopWearable) -> String:
 	return ""
 
 func accessible_origin(source: InventoryContainer) -> bool:
-	return is_instance_valid(source) and source.accessible and (source == equipment.container or (
+	return is_instance_valid(source) and source.accessible and (source == equipment.container or source.get_parent() == thigh_socket or (
 		available() and belt.mounts.has(source.get_parent())))
 
 func storage_issue(item: InteractableObject, destination: InventoryContainer, during_grab := false) -> String:
@@ -227,7 +239,7 @@ func stow_hand() -> String:
 	return ""
 
 func retrieve_to_hand(attachment: WorkshopWearable, item: InteractableObject) -> String:
-	if not is_instance_valid(attachment) or not available() or not belt.mounts.has(attachment):
+	if not is_instance_valid(attachment) or find_attachment(attachment.definition.object_id) != attachment:
 		return "Attachment unavailable."
 	return equip_stored(attachment.storage, item)
 

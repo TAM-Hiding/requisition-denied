@@ -164,6 +164,9 @@ func hand() -> void:
 		var end_y := -0.078 - length
 		block(Vector3(0.013, length, 0.017), Vector3(x, -0.078 - length * 0.5, -0.009),
 			"steel", Vector3(0.24, 0, 0)).name = finger_names[i] + "Finger"
+		var middle := block(Vector3(0.013, 0.026, 0.014), Vector3(x, end_y, -0.012), "gunmetal")
+		middle.name = finger_names[i] + "Middle"
+		middle.hide()
 		block(Vector3(0.013, 0.019, 0.020), Vector3(x, end_y, -0.022), "graphite").name = finger_names[i] + "Tip"
 	# The thumb has a mirrored base and curls back across its own palm.
 	block(Vector3(0.019, 0.028, 0.022), Vector3(thumb_side * 0.039, -0.064, -0.018),

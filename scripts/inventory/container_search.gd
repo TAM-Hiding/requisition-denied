@@ -7,6 +7,7 @@ var bag: BagView
 var title: Label
 var details: Label
 var hint: Label
+var hover_tip := Label.new()
 var feedback: Label
 var stored_button: Button
 var gameplay_hud: Control
@@ -38,7 +39,7 @@ func _ready() -> void:
 	bag.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	bag.item_selected.connect(inspect_selection)
 	bag.drag_drop_requested.connect(take)
-	bag.context_requested.connect(inspect_selection)
+	bag.context_requested.connect(inspect_detail)
 	column.add_child(bag)
 	hint = InventoryScreen.label("", 13)
 	bag.manipulation_changed.connect(func(message: String) -> void: hint.text = message)
@@ -55,6 +56,13 @@ func _ready() -> void:
 	actions.add_child(stored_button)
 	feedback = InventoryScreen.label("LMB drag · wheel to lift · RMB plow · MMB orbit", 14)
 	column.add_child(feedback)
+	hover_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hover_tip.top_level = true
+	hover_tip.z_index = 5
+	hover_tip.add_theme_stylebox_override("normal", InventoryScreen.style(Color("#18292d")))
+	hover_tip.add_theme_font_size_override("font_size", 13)
+	add_child(hover_tip)
+	hover_tip.hide()
 	hide()
 
 func reachable(target: InteractableObject, opening := false) -> bool:
@@ -110,6 +118,15 @@ func refresh_header() -> void:
 func inspect_selection(item: InteractableObject) -> void:
 	if is_instance_valid(item):
 		feedback.text = "%s · %.2f kg" % [item.definition.display_name, item.mass]
+
+func inspect_detail(item: InteractableObject) -> void:
+	if body == null or not bag.container.contains(item):
+		return
+	var info := item.inspection_information()
+	var mm := InventoryItem.from_body(item).dimensions() * 1000
+	details.text = "%s  ·  %s  ·  %.2f kg  ·  %s\n%.0f × %.0f × %.0f mm\n%s" % [
+		info.name, item.definition.object_id, item.mass, item.definition.condition,
+		mm.x, mm.y, mm.z, str(info.description).strip_edges()]
 
 func take(item: InteractableObject) -> void:
 	if not visible or not reachable(body) or not is_instance_valid(item) or item.storage_owner != bag.container:
@@ -185,12 +202,28 @@ func route(event: InputEvent) -> void:
 			bag.orbiting = false
 
 func _process(_delta: float) -> void:
-	if visible and not reachable(body):
+	if not visible:
+		return
+	if not reachable(body):
 		leave()
+		return
+	var pointer := bag.get_local_mouse_position()
+	if not bag.active or not Rect2(Vector2.ZERO, bag.size).has_point(pointer) or bag._dragging or bag.interior.plowing or bag.orbiting:
+		hover_tip.hide()
+		return
+	var item := bag.interior.pick(bag.camera, pointer).get("item") as InteractableObject
+	if item == null:
+		hover_tip.hide()
+		return
+	hover_tip.text = "%s  ·  %.2f kg\n%s  ·  RMB inspect" % [item.definition.display_name, item.mass, item.definition.condition]
+	hover_tip.reset_size()
+	hover_tip.global_position = (get_global_mouse_position() + Vector2(14, 18)).min(get_viewport_rect().size - hover_tip.size)
+	hover_tip.show()
 
 func leave() -> void:
 	if not visible:
 		return
+	hover_tip.hide()
 	bag.close()
 	if is_instance_valid(body) and body is PhysicalContainer:
 		body.set_opened(body.interior_style == &"bin")

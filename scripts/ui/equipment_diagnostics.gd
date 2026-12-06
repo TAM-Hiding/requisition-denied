@@ -23,11 +23,11 @@ func refresh() -> void:
 	var held := workshop.equipment.held_item()
 	var keys := workshop.bindings.keys()
 	keys.sort()
-	visible = workshop.available() or held != null
+	visible = workshop.thigh_socket != null or workshop.available() or held != null
 	var slot_width := clampf((size.x - 3.0 * keys.size()) / (keys.size() + 1), 20.0, 132.0)
 	var origin := workshop.hand_origin
 	var matched := false
-	if held != null and workshop.available():
+	if held != null:
 		for key in keys:
 			var attachment := workshop.find_attachment(workshop.bindings[key])
 			if attachment != null and attachment.storage == origin:

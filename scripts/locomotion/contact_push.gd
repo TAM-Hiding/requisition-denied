@@ -30,7 +30,7 @@ static func apply(actor: OtisController, approach: Vector3, delta: float) -> voi
 			var speed_deficit := minf(approach.dot(direction), MAX_PUSH_SPEED) - body.linear_velocity.dot(direction)
 			if approach.dot(direction) > MIN_APPROACH_SPEED and speed_deficit > 0.0:
 				if not contacts.has(body) or speed_deficit > contacts[body].speed:
-					contacts[body] = {"direction": direction, "speed": speed_deficit}
+					contacts[body] = {"direction": direction, "speed": speed_deficit, "point": slide.get_position(hit_index)}
 
 	# Spend one traction budget across all contacts. Never stack impulses per
 	# shape, and never apply directly to a follower in a bolted island.
@@ -40,7 +40,10 @@ static func apply(actor: OtisController, approach: Vector3, delta: float) -> voi
 		var contact: Dictionary = contacts[body]
 		if body.mass <= actor.body_mass_kg * MASS_RATIO_LIMIT:
 			var impulse := minf(share, body.mass * contact.speed)
-			body.apply_central_impulse(contact.direction * impulse)
+			if body is AuroraProbe:
+				body.contact_with_otis(contact.direction * impulse, contact.point, delta)
+			else:
+				body.apply_central_impulse(contact.direction * impulse)
 
 static func eligible(body: RigidBody3D, member: InteractableObject) -> bool:
 	if member == null or member.state != InteractableObject.State.WORLD or member.support_carrier != null:
@@ -48,4 +51,4 @@ static func eligible(body: RigidBody3D, member: InteractableObject) -> bool:
 	if member.fastened:
 		return is_instance_valid(member.fastening_system) and member.assembly_root() == body \
 			and member.fastening_system.assembly_available(body)
-	return member == body and member.mobility() != ObjectDefinition.Mobility.FIXED
+	return member == body and (member is AuroraProbe or member.mobility() != ObjectDefinition.Mobility.FIXED)

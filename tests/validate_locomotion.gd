@@ -101,13 +101,32 @@ func jump_checks() -> void:
 	check(actor.velocity.y > 0 and not actor.is_on_floor(), "Space initiates a physical jump")
 	var previous_y := actor.velocity.y
 	check(not movement.request_jump() and actor.velocity.y == previous_y, "Airborne Space cannot double-jump without a ledge")
+	var rig := actor.get_node("ICF01_Wayfarer") as WayfarerRig
 	var peak := actor.position.y
+	var ascent_knee := 0.0
+	var descent_knee := -PI
+	var landing_knee := 0.0
 	for frame in 90:
 		await frames(1)
 		peak = maxf(peak, actor.position.y)
+		var knee: float = rig.limbs[1].shin.rotation.x
+		if actor.velocity.y > 0.0:
+			ascent_knee = minf(ascent_knee, knee)
+		elif actor.velocity.y < -2.5:
+			descent_knee = maxf(descent_knee, knee)
+		if rig.landing_age >= 0.0:
+			landing_knee = minf(landing_knee, knee)
 	check(peak > 0.65 and peak < 0.82, "Unloaded jump reaches approximately 0.75m under gravity")
 	check(actor.is_on_floor() and absf(actor.position.y) < 0.03 and actor.velocity.y <= 0.01,
 		"Landing restores actual grounded movement")
+	check(ascent_knee < -0.45 and descent_knee > ascent_knee + 0.2, "Airborne knees tuck in ascent and extend for ground contact")
+	check(landing_knee < -0.48 and absf(rig.limbs[1].shin.rotation.x + 0.13) < 0.06,
+		"Landing compresses the knees and recovers to the standing posture")
+	actor.position.y += 1.5
+	await frames(10)
+	check(actor.velocity.y < -0.8 and rig.jump_age < 0, "A drop enters descent without playing jump preparation")
+	await frames(65)
+	check(actor.is_on_floor() and rig.landing_strength > 0.9, "A drop uses actual impact speed to select landing compression")
 
 func posture_checks() -> void:
 	var alt := InputEventKey.new()

@@ -129,7 +129,8 @@ func update_collision() -> void:
 		for i in 2:
 			var door := LockerDoor.new()
 			add_child(door)
-			door.position = Vector3(-0.465 + i * 0.485, 0.51, -0.525) * _base_size
+			door.handedness = 1.0 if i == 0 else -1.0
+			door.position = Vector3(-0.465 * door.handedness, 0.51, -0.525) * _base_size
 			door.build(Vector3(0.453, 0.923, 0.045) * _base_size, finish(MACHINE))
 			doors.append(door)
 	var boxes := _collision_boxes
@@ -165,6 +166,8 @@ func build_silhouette() -> void:
 			for x in [-0.49, 0.49]:
 				box(Vector3(0.02, 1, 0.98), Vector3(x, 0.5, 0), STORAGE, true)
 			box(Vector3(0.96, 1, 0.035), Vector3(0, 0.5, 0.48), STORAGE, true)
+			if _type == "lockers":
+				box(Vector3(0.016, 0.96, 0.91), Vector3(0, 0.50, 0), STORAGE, true)
 			for y in [0.025, 0.39, 0.68, 0.987]:
 				box(Vector3(0.96, 0.024, 0.91), Vector3(0, y, 0), DARK, true)
 		"storage_room_marker":

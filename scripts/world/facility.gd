@@ -17,6 +17,8 @@ var scrap_supply: ScrapSupply
 var overhead_crane: BridgeCrane
 var crane_remote: CraneRemote
 var equipment_bench: WorkshopEquipmentBench
+signal activity(kind: String, point: Vector3)
+var aurora: AuroraProbe
 var enter_at_hall := false
 var resume_equipment_checkpoint := false
 var equipment_checkpoint_path := EquipmentCheckpoint.PATH
@@ -122,6 +124,11 @@ func _ready() -> void:
 	equipment_bench.register_item(bolt_tool)
 	if enter_at_hall:
 		$Otis.position = $EngineeringTestHall.position + equipment_bench.position + Vector3(0, 0.06, 2.15)
+	aurora = AuroraProbe.new()
+	aurora.name = "Aurora"
+	aurora.position = equipment_bench.global_position + Vector3(0.95, 1.66, 0.92)
+	add_child(aurora)
+	aurora.transmission.connect($InteractionUI.show_transmission)
 	if load_approved_layout or resume_equipment_checkpoint:
 		finish_initialization.call_deferred()
 
@@ -634,7 +641,8 @@ func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector
 			box(tool, "RevisionInlay", Vector3(0.006, 0.002, 0.029),
 				Vector3(mark, 0.098, 0.086), material(Color("#eed3aa")))
 	box(tool, "Barrel", Vector3(0.069, 0.070, 0.14), Vector3(0, 0.042, -0.12), steel)
-	box(tool, "Grip", Vector3(0.073, 0.145, 0.072), Vector3(0, -0.035, 0.10), dark)
+	box(tool, "Grip", Vector3(0.038, 0.145, 0.044), Vector3(0, -0.035, 0.10), dark)
+	box(tool, "TriggerPaddle", Vector3(0.014, 0.026, 0.016), Vector3(0, -0.028, 0.071), steel)
 	box(tool, "Magazine", Vector3(0.11, 0.073, 0.12), Vector3(0, -0.055, -0.005), steel)
 	box(tool, "Identification", Vector3(0.152, 0.026, 0.08), Vector3(0, 0.041, 0.042), amber)
 	tool.indicator = material(Color("83d6a8"), true)

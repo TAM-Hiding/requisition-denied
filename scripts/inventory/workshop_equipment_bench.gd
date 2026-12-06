@@ -25,12 +25,15 @@ func build(facility: Node3D) -> void:
 	for x in [-1.06, 1.06]:
 		facility.box(self, "BenchLeg", Vector3(0.12, 0.86, 0.63), Vector3(x, 0.43, 0), steel, true)
 	facility.label_at(self, "PERSONNEL EQUIPMENT", Vector3(0, 1.60, -0.38), 30)
-	facility.label_at(self, "Pick up belt  •  T to fit and configure", Vector3(0, 1.43, -0.38), 18)
+	facility.label_at(self, "E to equip belt  •  T to configure", Vector3(0, 1.43, -0.38), 18)
 
 	packed_belt = wearable(BELT, "Service belt", 0.8, Vector3(0.672, 0.26, 0.115), Vector3(0, 1.20, 0.12), 0)
 	packed_belt.mounting_cells = 6
 	facility.box(packed_belt, "Buckle", Vector3(0.10, 0.055, 0.018), Vector3(0.19, 0.08, 0.03), amber)
-	var uni := attachment(UNI_HOLSTER, "Uni-Bolt holster", 2, Vector3(0.40, 0.26, 0.17), 3.6, &"uni_bolt", Vector3.ZERO)
+	var uni := attachment(UNI_HOLSTER, "Right thigh socket", 2, Vector3(0.40, 0.26, 0.17), 3.6, &"uni_bolt", Vector3.ZERO)
+	uni.integrated = true
+	equipment.workshop.thigh_socket = uni
+	WorkshopWearable.keep_body(uni, equipment.actor)
 	var wrench := attachment(WRENCH_HOLSTER, "Wrench holster", 1, Vector3(0.365, 0.13, 0.09), 1.6, &"wrench", Vector3.ZERO)
 	var small := attachment(SMALL, "Utility pouch", 1, Vector3(0.19, 0.10, 0.10), 1.0, &"", Vector3.ZERO)
 	var large := attachment(LARGE, "Long utility pouch", 2, Vector3(0.366, 0.12, 0.12), 2.0, &"", Vector3.ZERO)
@@ -99,7 +102,10 @@ func build(facility: Node3D) -> void:
 		item.set_meta(&"no_fasteners", true)
 
 func seed_defaults() -> void:
-	var placements := [[UNI_HOLSTER, UNI, 0], [WRENCH_HOLSTER, WRENCH, 2], [SMALL, &"", 3], [LARGE, HAMMER, 4]]
+	var socket := equipment.workshop.thigh_socket
+	var socket_issue := socket.storage.insert(registry[UNI])
+	assert(socket_issue.is_empty(), socket_issue)
+	var placements := [[WRENCH_HOLSTER, WRENCH, 2], [SMALL, &"", 3], [LARGE, HAMMER, 4]]
 	for entry in placements:
 		var module := registry[entry[0]] as WorkshopWearable
 		packed_belt.mount(module, entry[2], 0)

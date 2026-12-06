@@ -79,7 +79,9 @@ func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody
 			# its pose before Godot flushes the transform to Jolt.
 			sync_body_transform(workpiece)
 	var exclude: Array[RID] = []
-	if actor != null:
+	if actor is OtisController:
+		exclude = actor.physical_tool_exclusions()
+	elif actor != null:
 		exclude.append(actor.get_rid())
 	for root in _roots.values():
 		if not usable_body(root):
@@ -319,7 +321,9 @@ func between(a: PhysicsBody3D, b: PhysicsBody3D) -> FastenerConnection:
 
 func target_bolt(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody3D = null) -> InstalledFastener:
 	var exclude: Array[RID] = []
-	if actor != null:
+	if actor is OtisController:
+		exclude = actor.physical_tool_exclusions()
+	elif actor != null:
 		exclude.append(actor.get_rid())
 	var dir := direction.normalized()
 	var wall := cast(origin, origin + dir * reach, exclude, false, 1)

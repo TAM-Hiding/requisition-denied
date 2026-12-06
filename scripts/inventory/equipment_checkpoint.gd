@@ -2,7 +2,7 @@ class_name EquipmentCheckpoint
 extends RefCounted
 ## A development checkpoint for the authored Hall equipment, not a world save.
 const PATH := "user://equipment_checkpoint.json"
-const VERSION := 2
+const VERSION := 3
 
 static func exists(path := PATH) -> bool:
 	return FileAccess.file_exists(path)
@@ -35,7 +35,9 @@ static func save(bench: WorkshopEquipmentBench, path := PATH) -> String:
 	for id: StringName in definitions:
 		var item := definitions[id]
 		var record := {}
-		if item == hand:
+		if item == workshop.thigh_socket:
+			record.where = "chassis"
+		elif item == hand:
 			record.where = "hand"
 			var origin := workshop.hand_origin
 			if workshop.accessible_origin(origin):
@@ -91,8 +93,20 @@ static func load_into(bench: WorkshopEquipmentBench, path := PATH) -> String:
 	if file == null or file.get_length() > 262144:
 		return "Missing or oversized checkpoint."
 	var data: Variant = JSON.parse_string(file.get_as_text())
-	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != VERSION) or not data.get("equipment") is Dictionary or not data.get("bindings") is Dictionary:
+	if not data is Dictionary or not integer(data.get("version"), 1, VERSION) or not data.get("equipment") is Dictionary or not data.get("bindings") is Dictionary:
 		return "Unsupported checkpoint format."
+	var migrated: bool = data.version < VERSION
+	if migrated:
+		var old: Variant = data.equipment.get(String(WorkshopEquipmentBench.UNI_HOLSTER))
+		if not old is Dictionary or old.get("where") not in ["bag", "world", "mounted", "hand", "chassis"]:
+			return "Invalid legacy Uni-Bolt holster."
+		if old.where == "bag":
+			if not integer(old.get("order"), 0, data.equipment.size() - 1):
+				return "Invalid legacy holster order."
+			for entry in data.equipment.values():
+				if entry is Dictionary and entry.get("where") == "bag" and integer(entry.get("order"), 0, data.equipment.size() - 1) and entry.order > old.order:
+					entry.order = int(entry.order) - 1
+		data.equipment[String(WorkshopEquipmentBench.UNI_HOLSTER)] = {"where": "chassis"}
 	var plan := validate(bench, data)
 	var recovered_name := ""
 	if plan.has("legacy_unpack"):
@@ -135,6 +149,8 @@ static func load_into(bench: WorkshopEquipmentBench, path := PATH) -> String:
 	workshop.bindings = plan.bindings
 	equipment.container.changed.emit()
 	var report := "CHECKPOINT RESTORED · " + saved_at(path)
+	if migrated:
+		report += "\nUni-Bolt holster and its contents moved to the right thigh socket."
 	if not recovered_name.is_empty():
 		report += "\n%s is beside the bench because its updated size exceeds the old satchel packing." % recovered_name
 	equipment.feedback.emit(report)
@@ -188,10 +204,14 @@ static func validate(bench: WorkshopEquipmentBench, data: Dictionary, require_fr
 			continue
 		var item := registry[id]
 		var entry: Variant = data.equipment.get(String(id))
-		if not entry is Dictionary or not entry.get("where") is String or (require_fresh and item.state != InteractableObject.State.WORLD):
+		if not entry is Dictionary or not entry.get("where") is String or (require_fresh and item != equipment.workshop.thigh_socket and item.state != InteractableObject.State.WORLD):
 			return {"issue": "Missing or conflicting item record."}
 		var location: String = entry.where
+		if (location == "chassis") != (item == equipment.workshop.thigh_socket):
+			return {"issue": "Invalid integrated thigh socket location."}
 		match location:
+			"chassis":
+				continue
 			"world":
 				var pose: Variant = InventoryItem.parse_pose(entry.get("pose"))
 				if pose == null or not valid_pose(pose):
@@ -241,7 +261,7 @@ static func validate(bench: WorkshopEquipmentBench, data: Dictionary, require_fr
 			if not valid_tool_state(magazine):
 				return {"issue": "Invalid Uni-Bolt magazine."}
 			plan.tools[item] = magazine
-	if plan.origin != null and plan.origin != equipment.container and (not plan.worn or not plan.mounts.has(plan.origin.get_parent())):
+	if plan.origin != null and plan.origin != equipment.container and plan.origin.get_parent() != equipment.workshop.thigh_socket and (not plan.worn or not plan.mounts.has(plan.origin.get_parent())):
 		return {"issue": "Return attachment is unavailable."}
 	for storage in plan.contents:
 		var candidates: Array[InventoryItem] = []
