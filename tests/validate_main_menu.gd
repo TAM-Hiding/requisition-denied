@@ -30,7 +30,7 @@ func run() -> void:
 	check(ProjectSettings.get_setting("application/config/version") == "0.16.0-dev", "Application version")
 	var menu := mount()
 	var resume := find_button(menu, "Continue")
-	check(resume != null and resume.disabled != EquipmentCheckpoint.exists(), "Continue is enabled only when a checkpoint exists")
+	check(resume != null and resume.disabled != WorldPersistence.load_candidate().ok, "Continue requires a validated world checkpoint")
 	var settings := find_button(menu, "Settings")
 	check(settings != null and not settings.disabled, "Existing settings are available from the main menu")
 	settings.pressed.emit()

@@ -104,6 +104,7 @@ func _ready() -> void:
 	headers.add_child(satchel_header)
 	var checkpoint := Button.new()
 	checkpoint.text = "Save equipment"
+	checkpoint.tooltip_text = "Legacy equipment export. Save the whole Facility at the administrative terminal."
 	checkpoint.pressed.connect(save_checkpoint)
 	headers.add_child(checkpoint)
 	view_toggle = Button.new()
@@ -356,7 +357,7 @@ func save_checkpoint() -> void:
 	var bench := actor.get_parent().get("equipment_bench") as WorkshopEquipmentBench
 	var path: String = actor.get_parent().equipment_checkpoint_path
 	var issue := "Engineering Test Hall station unavailable." if bench == null else EquipmentCheckpoint.save(bench, path)
-	feedback.text = "CHECKPOINT SAVED · %s · Resume with Continue" % EquipmentCheckpoint.saved_at(path) if issue.is_empty() else "SAVE DENIED · " + issue
+	feedback.text = "CHECKPOINT SAVED · %s · Import legacy equipment from the menu" % EquipmentCheckpoint.saved_at(path) if issue.is_empty() else "SAVE DENIED · " + issue
 
 func select_item(item: InteractableObject) -> void:
 	selected = item

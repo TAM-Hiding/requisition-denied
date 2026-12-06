@@ -114,11 +114,12 @@ func seed_defaults() -> void:
 			assert(issue.is_empty(), issue)
 	equipment.workshop.bindings = {2: UNI_HOLSTER, 3: WRENCH_HOLSTER, 4: LARGE}
 
-func resume(path: String) -> void:
+func resume(path: String) -> String:
 	var issue := EquipmentCheckpoint.load_into(self, path)
 	if not issue.is_empty():
 		seed_defaults()
 		equipment.feedback.emit("CHECKPOINT RESTORE INCOMPLETE · " + issue)
+	return issue
 
 func wearable(id: StringName, title: String, mass_kg: float, size: Vector3, at: Vector3, cells: int) -> WorkshopWearable:
 	var item := WorkshopWearable.new()

@@ -25,6 +25,9 @@ signal transmission(line: String)
 var chassis := ProbeChassis.new()
 var actor: OtisController
 var behavior := "Investigate"
+var target_layout_id := ""
+var optic_shake_at := -10.0
+var next_optic_reaction := 0.0
 var target_name := "equipment bench"
 var desired_position := Vector3.ZERO
 var attention := Vector3.ZERO
@@ -110,9 +113,17 @@ func query_actions() -> Array[StringName]:
 	actions.append(&"follow_me" if waiting or not following else &"return_to_me")
 	if not waiting:
 		actions.append(&"wait_here")
+	if waiting or following or resume_follow:
+		actions.append(&"resume_independent_activity")
 	return actions
 
 func command(action: StringName) -> void:
+	if action == &"resume_independent_activity":
+		waiting = false
+		following = false
+		resume_follow = false
+		ordinary_activity()
+		return
 	waiting = action == &"wait_here"
 	following = not waiting
 	resume_follow = following
@@ -132,6 +143,7 @@ func room(point: Vector3) -> String:
 func set_goal(mode: String, title: String, point: Vector3, look: Vector3) -> void:
 	behavior = mode
 	target_name = title
+	target_layout_id = ""
 	desired_position = point
 	attention = look
 	obstruction_time = 0
@@ -197,21 +209,23 @@ func speak(kind: String) -> void:
 
 func ordinary_activity() -> void:
 	var facility := get_parent()
-	var points := {}
+	var points: Array[Dictionary] = []
 	if room(global_position) == "chamber":
-		points["auxiliary generator"] = facility.generator.global_position + Vector3.BACK
-		points["administration terminal"] = facility.get_node("Terminal").global_position + Vector3.UP
+		points.append({"title": "auxiliary generator", "point": facility.generator.global_position + Vector3.BACK})
+		points.append({"title": "administration terminal", "point": facility.get_node("Terminal").global_position + Vector3.UP})
 	else:
-		points["equipment bench"] = facility.equipment_bench.global_position + Vector3.UP
+		points.append({"title": "equipment bench", "point": facility.equipment_bench.global_position + Vector3.UP})
 		var workspace: LayoutWorkspace = facility.get_node("InteractionUI").layout_editor.workspace
 		for furniture in workspace.items.values():
 			if furniture._type in ["drill_press", "workbench", "storage_cabinet"]:
-				points[String(furniture.get_meta("layout_record").name)] = furniture.to_global(Vector3(0, 1.15, -0.65))
-	var candidates := points.keys().filter(func(title: String) -> bool: return title not in recent_targets)
+				var record: Dictionary = furniture.get_meta("layout_record")
+				points.append({"title": record.name, "id": record.id, "point": furniture.to_global(Vector3(0, 1.15, -0.65))})
+	var candidates := points.filter(func(item: Dictionary) -> bool: return item.title not in recent_targets)
 	if candidates.is_empty():
-		candidates = points.keys()
-	var choice: String = candidates[rng.randi_range(0, candidates.size() - 1)]
-	investigate(choice, points[choice], 0)
+		candidates = points
+	var choice: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+	investigate(choice.title, choice.point, 0)
+	target_layout_id = choice.get("id", "")
 
 func decide() -> void:
 	var crane: BridgeCrane = get_parent().overhead_crane
@@ -342,7 +356,7 @@ func _physics_process(delta: float) -> void:
 			follow_side = -follow_side
 			set_goal("Recover", "clearance", global_position, attention)
 			dwell_until = age + 2.5
-	chassis.express(age, behavior in ["Investigate", "Observe"], linear_velocity.length(), delta)
+	chassis.express(age, behavior in ["Investigate", "Observe"], linear_velocity.length(), delta, age - optic_shake_at)
 
 func contact_with_otis(impulse: Vector3, world_point: Vector3, delta: float) -> void:
 	var frame := Engine.get_physics_frames()
@@ -364,7 +378,12 @@ func contact_with_otis(impulse: Vector3, world_point: Vector3, delta: float) -> 
 			if lateral.length_squared() < 0.01:
 				lateral = actor.global_basis.x * follow_side
 			away = choose_steering(lateral.normalized(), 1.0)
-		displaced(away, world_point, impulse.length() / mass)
+		var speed := impulse.length() / mass
+		displaced(away, world_point, speed)
+		if speed > 0.85 and age >= next_optic_reaction:
+			next_optic_reaction = age + 42.0
+			if rng.randf() < 0.35:
+				optic_shake_at = age + 0.7
 
 func displaced(away: Vector3, source: Vector3, speed: float) -> void:
 	contact_direction = away
@@ -386,7 +405,10 @@ func _integrate_forces(body: PhysicsDirectBodyState3D) -> void:
 	var accel := ((commanded_velocity - body.linear_velocity) * 3.2).limit_length(4.2)
 	thrust = (mass * (accel - body.total_gravity * hover_compensation)).limit_length(max_thrust_n)
 	body.apply_central_force(thrust)
-	var nose := (contact_point if age < recover_until else attention) - body.transform.origin
+	var focus := contact_point if age < recover_until else attention
+	if age >= optic_shake_at - 0.18 and age < optic_shake_at + 1.1:
+		focus = actor.camera.global_position
+	var nose := focus - body.transform.origin
 	nose.y = 0
 	if nose.length_squared() < 0.0001:
 		nose = Vector3.FORWARD

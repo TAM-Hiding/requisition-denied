@@ -68,11 +68,12 @@ func remove(id: String) -> void:
 	if active_id == id:
 		active_id = ""
 
-func replace_all(incoming: Array[Dictionary]) -> String:
+func replace_all(incoming: Array[Dictionary], transient_bodies: Array[RID] = []) -> String:
 	var accepted: Array[Dictionary] = []
 	var ids := {}
 	var kept_storage := {}
 	var exclude := excluded_bodies()
+	exclude.append_array(transient_bodies)
 	for candidate in incoming:
 		if ids.has(candidate.id):
 			return "Duplicate equipment ID: %s." % candidate.id

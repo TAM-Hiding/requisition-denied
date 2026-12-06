@@ -20,6 +20,12 @@ var equipment_bench: WorkshopEquipmentBench
 signal activity(kind: String, point: Vector3)
 var aurora: AuroraProbe
 var enter_at_hall := false
+signal world_restored(issue: String)
+var world_ready := false
+var world_save_path := WorldPersistence.PATH
+var pending_world := {}
+var preserve_recovery_copy := false
+var last_world_report := ""
 var resume_equipment_checkpoint := false
 var equipment_checkpoint_path := EquipmentCheckpoint.PATH
 var _barrier_was_blocked := false
@@ -129,14 +135,54 @@ func _ready() -> void:
 	aurora.position = equipment_bench.global_position + Vector3(0.95, 1.66, 0.92)
 	add_child(aurora)
 	aurora.transmission.connect($InteractionUI.show_transmission)
-	if load_approved_layout or resume_equipment_checkpoint:
+	WorldEntities.register_authored(self)
+	if load_approved_layout or resume_equipment_checkpoint or not pending_world.is_empty():
 		finish_initialization.call_deferred()
+	else:
+		world_ready = true
 
 func finish_initialization() -> void:
 	if load_approved_layout:
 		await install_approved_layout()
-	if resume_equipment_checkpoint:
-		equipment_bench.resume(equipment_checkpoint_path)
+	var issue := ""
+	if not pending_world.is_empty():
+		var started := Time.get_ticks_msec()
+		issue = WorldPersistence.restore(self, pending_world)
+		if issue.is_empty():
+			last_world_report = "FACILITY STATE RESTORED\n" + WorldPersistence.diagnostics(pending_world, Time.get_ticks_msec() - started, world_save_path)
+			var notes: Array = get_meta(&"world_restore_notes", [])
+			if not notes.is_empty():
+				last_world_report += "\n" + "\n".join(notes)
+			$InteractionUI.show_feedback(last_world_report)
+		pending_world = {}
+	elif resume_equipment_checkpoint:
+		issue = equipment_bench.resume(equipment_checkpoint_path)
+		if issue.is_empty():
+			$InteractionUI.show_feedback("Legacy equipment restored in a fresh Facility. Save the world at the administrative terminal.")
+	world_ready = issue.is_empty()
+	world_restored.emit(issue)
+
+func world_status() -> String:
+	var report := "FACILITY CHECKPOINT\n" + WorldPersistence.describe(WorldPersistence.load_candidate(world_save_path))
+	var backup := WorldPersistence.load_candidate(world_save_path + ".bak")
+	if backup.ok:
+		report += "\nPrevious checkpoint · " + WorldPersistence.describe(backup)
+	if not last_world_report.is_empty():
+		report += "\n\n" + last_world_report
+	return report
+
+func save_world() -> String:
+	var result := WorldPersistence.save(self, world_save_path)
+	if result.ok:
+		preserve_recovery_copy = false
+		last_world_report = "FACILITY STATE SAVED\n" + WorldPersistence.describe(result) + "\n" + WorldPersistence.diagnostics(result.data, result.ms, world_save_path)
+		if not result.warning.is_empty():
+			last_world_report += "\n" + result.warning
+	else:
+		last_world_report = "SAVE DENIED · " + String(result.error)
+		if WorldPersistence.load_candidate(world_save_path).ok or WorldPersistence.load_candidate(world_save_path + ".bak").ok:
+			last_world_report += "\nPREVIOUS CHECKPOINT PRESERVED"
+	return last_world_report
 
 func install_overhead_crane(dark: Material, amber: Material, steel: Material) -> void:
 	var hall: Node3D = $EngineeringTestHall
@@ -193,6 +239,8 @@ func install_approved_layout() -> void:
 		box.global_basis = locker.global_basis
 		equipment_bench.make_search_item(self, box.storage, &"RD017-SHIMS", "Spare shim pack", Vector3(0.09, 0.022, 0.06), material(Color("#ad9157")))
 
+	WorldEntities.register_authored(self)
+
 func build_hall_opening(wall_mat: Material, frame: Material) -> void:
 	const CLEAR_HALF_WIDTH := 0.90
 	const CLEAR_HEIGHT := 2.45
@@ -229,12 +277,17 @@ func build_machinery(floor: StaticBody3D, dark: Material, amber: Material) -> vo
 	for y in [-0.3, -0.1, 0.1, 0.3]:
 		box(generator, "Vent", Vector3(0.55, 0.055, 0.04), Vector3(-0.49, y, 0.62), dark)
 	label_at(generator, "AUX / 01", Vector3(-0.48, 0.53, 0.625), 24)
+	var seal := material(Color("#363c3b"))
 	# The service bay projects from the housing face so its empty volume is usable.
 	for x in [0.10, 0.92]:
 		box(generator, "BayRail", Vector3(0.045, 0.85, 0.39), Vector3(x, 0.04, 0.81), dark, true)
+		box(generator, "BayGasket", Vector3(0.045, 0.85, 0.0015), Vector3(x, 0.04, 1.00575), seal)
 	for y in [-0.36, 0.44]:
 		box(generator, "BayRail", Vector3(0.78, 0.045, 0.39), Vector3(0.51, y, 0.81), dark, true)
-	var cover_spec := mount_spec(&"access_panel", Vector3(0.51, 0.04, 1.07), &"aux_cover", 150.0)
+		box(generator, "BayGasket", Vector3(0.78, 0.045, 0.0015), Vector3(0.51, y, 1.00575), seal)
+	# Back skin is +34 mm from the cover datum. It seats on the gasket
+	# while the existing placement sweep clears the rigid rail face.
+	var cover_spec := mount_spec(&"access_panel", Vector3(0.51, 0.04, 0.9725), &"aux_cover", 150.0)
 	var core_spec := mount_spec(&"power_module", Vector3(0.51, 0.04, 0.83), &"aux_power", 500.0)
 	core_spec.requires_vacant = [&"access_panel"]
 	core_spec.approach_distance = 0.18

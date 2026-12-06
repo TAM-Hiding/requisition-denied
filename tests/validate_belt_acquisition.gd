@@ -103,7 +103,7 @@ func run() -> void:
 	check(wrench_glyph_visible, "Loaded wrench has a visible icon at normal belt-card size")
 	var save := button_with_text(ui.inventory, "Save equipment")
 	save.pressed.emit()
-	check(ui.inventory.feedback.text.begins_with("CHECKPOINT SAVED") and ui.inventory.feedback.text.contains("Continue"), "Inventory save confirms success and names Continue")
+	check(ui.inventory.feedback.text.begins_with("CHECKPOINT SAVED") and ui.inventory.feedback.text.contains("Import legacy equipment"), "Inventory save confirms success and identifies the legacy import")
 	var snapshot := FileAccess.get_file_as_bytes(checkpoint)
 	check(not snapshot.is_empty(), "Checkpoint created")
 	await photograph("wrench-inventory")

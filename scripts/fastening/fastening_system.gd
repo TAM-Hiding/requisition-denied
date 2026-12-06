@@ -368,6 +368,8 @@ func unlink(group: FastenerConnection, bolt: InstalledFastener, broken: bool) ->
 	_installed.erase(bolt.id)
 	bolt.state = InstalledFastener.State.FAILED if broken else InstalledFastener.State.RECOVERED
 	if broken:
+		bolt.failed_a_id = WorldEntities.id_for(bolt.a)
+		bolt.failed_b_id = WorldEntities.id_for(bolt.b)
 		failed.append(bolt)
 		last_failed_group = group.id
 		# A blunt nub replaces the tapered shaft and keeps the local datum.
@@ -597,7 +599,7 @@ func make_cylinder(parent: Node3D, radius: float, length: float, z: float, sides
 	parent.add_child(instance)
 	return instance
 
-func rebuild() -> void:
+func rebuild(preferred_roots: Dictionary = {}) -> void:
 	topology_revision += 1
 	var velocities := {}
 	for body in _roots:
@@ -661,9 +663,9 @@ func rebuild() -> void:
 				if not island.has(next):
 					island.append(next)
 			index += 1
-		build_island(island)
+		build_island(island, preferred_roots)
 
-func build_island(island: Array[PhysicsBody3D]) -> void:
+func build_island(island: Array[PhysicsBody3D], preferred_roots: Dictionary = {}) -> void:
 	var root := island[0]
 	for member in island:
 		if anchored(member) and not anchored(root):
@@ -674,6 +676,12 @@ func build_island(island: Array[PhysicsBody3D]) -> void:
 			var root_rigged := root.has_meta(CraneRigging.ATTACHED_META)
 			if (member_rigged and not root_rigged) or (member_rigged == root_rigged and member.mass > root.mass):
 				root = member
+	# A restored island may have acquired a heavier member while suspended.
+	# Retain the saved solver body without overriding a fixed support.
+	for member in island:
+		if preferred_roots.has(member) and anchored(member) == anchored(root):
+			root = member
+			break
 	if root is RigidBody3D and not anchored(root):
 		_root_masses[root] = root.mass
 	for member in island:

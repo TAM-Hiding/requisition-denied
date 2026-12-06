@@ -4,6 +4,10 @@ const FACILITY := preload("res://scenes/facility.tscn")
 var menu_page: Control
 var settings_page: PanelContainer
 var settings_button: Button
+var save_path := WorldPersistence.PATH
+var legacy_path := EquipmentCheckpoint.PATH
+var status := Label.new()
+var launching := false
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -34,11 +38,21 @@ func _ready() -> void:
 	strip.add_child(menu)
 	menu.add_child(InventoryScreen.label("FACILITY  /  PERSONNEL ACCESS", 14))
 	menu.add_child(InventoryScreen.label("REQUISITION DENIED", 34))
-	var resume := add_button(menu, "Continue equipment checkpoint", start.bind(true, true))
-	resume.disabled = not EquipmentCheckpoint.exists()
-	resume.tooltip_text = "Save an equipment checkpoint in the Engineering Test Hall to enable Continue."
-	if not resume.disabled:
-		menu.add_child(InventoryScreen.label("Equipment saved " + EquipmentCheckpoint.saved_at(), 14))
+	var primary := WorldPersistence.load_candidate(save_path)
+	var backup := WorldPersistence.load_candidate(save_path + ".bak")
+	var resume := add_button(menu, "Continue saved world", continue_world.bind(save_path))
+	resume.disabled = not primary.ok
+	if backup.ok:
+		add_button(menu, "Recover previous world", continue_world.bind(save_path + ".bak")).tooltip_text = WorldPersistence.describe(backup)
+	if not primary.ok and EquipmentCheckpoint.exists(legacy_path):
+		add_button(menu, "Import legacy equipment", start.bind(true, true)).tooltip_text = "Restore equipment in a fresh Facility."
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.text = WorldPersistence.describe(primary)
+	if backup.ok:
+		status.text += "\nBackup available · " + WorldPersistence.describe(backup)
+	elif FileAccess.file_exists(save_path + ".bak"):
+		status.text += "\nBackup unavailable · " + String(backup.error)
+	menu.add_child(status)
 	add_button(menu, "New Game", start.bind(false, false))
 	add_button(menu, "Engineering Test Hall", start.bind(true, false)).grab_focus()
 	settings_button = add_button(menu, "Settings", open_settings)
@@ -97,16 +111,53 @@ func close_settings() -> void:
 	menu_page.show()
 	settings_button.grab_focus()
 
+func continue_world(path: String) -> void:
+	if launching:
+		return
+	var candidate := WorldPersistence.load_candidate(path)
+	if not candidate.ok:
+		status.text = candidate.error
+		return
+	launching = true
+	status.text = "Restoring Facility…"
+	enter_facility.call_deferred(false, false, candidate.data, path)
+
 func start(hall: bool, resume: bool) -> void:
-	for button in find_children("*", "Button", true, false):
-		button.disabled = true
+	if launching:
+		return
+	launching = true
 	enter_facility.call_deferred(hall, resume)
 
-func enter_facility(hall: bool, resume: bool) -> void:
+func enter_facility(hall: bool, resume: bool, data: Dictionary = {}, source_path := "") -> void:
 	var tree := get_tree()
 	var facility := FACILITY.instantiate()
 	facility.enter_at_hall = hall
 	facility.resume_equipment_checkpoint = resume
+	facility.equipment_checkpoint_path = legacy_path
+	facility.world_save_path = save_path
+	# The authored Hall seeds three locker items before overlaying the saved layout.
+	# Bare development Facilities were built without these authored entities.
+	if not data.is_empty():
+		facility.load_approved_layout = data.entities.authored.has("RD017-TOOLS")
+	facility.pending_world = data
+	facility.preserve_recovery_copy = source_path == save_path + ".bak"
+	if not data.is_empty() or resume:
+		facility.world_restored.connect(finish_restore.bind(facility), CONNECT_ONE_SHOT)
 	tree.root.add_child(facility)
-	tree.current_scene = facility
-	queue_free()
+	if data.is_empty() and not resume:
+		tree.current_scene = facility
+		queue_free()
+	else:
+		hide()
+
+func finish_restore(issue: String, facility: Node) -> void:
+	if issue.is_empty():
+		get_tree().current_scene = facility
+		queue_free()
+		return
+	facility.get_parent().remove_child(facility)
+	facility.queue_free()
+	launching = false
+	status.text = "Restore failed · " + issue
+	show()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

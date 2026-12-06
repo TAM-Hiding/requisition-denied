@@ -124,7 +124,9 @@ func pose_origin_camera() -> Vector3:
 	if item.definition.grip == null or not item.definition.grip.camera_aligned:
 		return normal
 	var grip := WorkshopEquipmentVisual.grip_center(item)
-	return normal - actor.camera.global_basis.inverse() * (presentation_basis() * grip)
+	var swing := hammer_stroke()
+	var reach := Vector3(0, -0.075, -0.12) * swing
+	return normal + reach - actor.camera.global_basis.inverse() * (presentation_basis() * grip)
 
 func sight_replaces_crosshair() -> bool:
 	if uses_prone_grip() or not aim_requested or aim_blend < 0.999 or not is_instance_valid(item) or not item.visible:
@@ -132,11 +134,16 @@ func sight_replaces_crosshair() -> bool:
 	var tip := actor.camera.to_local(item.to_global(FasteningTool.REAR_SIGHT_TIP))
 	return absf(tip.x) < 0.001 and absf(tip.y) < 0.001 and -tip.z > actor.camera.near + 0.01
 
+func hammer_stroke() -> float:
+	if strike_time <= 0 or not is_instance_valid(item) or item.definition.properties.get("workshop_kind") != &"hammer":
+		return 0.0
+	var t := 0.32 - strike_time
+	return smoothstep(0.0, 0.085, t) * (1.0 - smoothstep(0.085, 0.32, t))
+
 func presentation_basis() -> Basis:
 	var aligned := item.definition.grip != null and item.definition.grip.pose in [EquipmentGrip.Pose.POWER, EquipmentGrip.Pose.TRIGGER]
 	var frame := actor.camera.global_basis if item is FasteningTool or aligned else anchor.global_basis
-	if strike_time > 0 and item.definition.properties.get("workshop_kind") == &"hammer":
-		frame = frame * Basis(Vector3.RIGHT, sin(PI * strike_time / 0.32) * 0.65)
+	frame *= Basis(Vector3.RIGHT, -0.68 * hammer_stroke())
 	return frame * WorkshopEquipmentVisual.grip_basis(item)
 
 func retraction_origin_camera(normal: Vector3, amount: float, depth: float = 1.0) -> Vector3:

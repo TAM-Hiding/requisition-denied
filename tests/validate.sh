@@ -60,4 +60,11 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_
 run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_lifts.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_moving_platforms.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_beam_response.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_entities.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_environment.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_connections.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_machinery.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_file.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_candidates.gd
+bash tests/validate_world_publication_linux.sh
 run_check --headless --path . --quit-after 120

@@ -6,12 +6,15 @@ func permitted(actor: Node3D, camera: Camera3D, target: InteractableObject, reac
 		return false
 	if target.definition == null or not actor.is_inside_tree() or not target.is_inside_tree():
 		return false
+	if actor is OtisController and camera == actor.camera:
+		return actor.target_hit(true, reach).get("collider") == target
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position,
 		camera.global_position - camera.global_basis.z * reach, 5 | AuroraProbe.SENSOR_LAYER)
 	if actor is CollisionObject3D:
 		query.exclude = [actor.get_rid()]
 	var hit := actor.get_world_3d().direct_space_state.intersect_ray(query)
-	return not hit.is_empty() and hit.collider is PhysicsBody3D 		and FasteningSystem.logical_body(hit.collider, hit.shape) == target
+	return not hit.is_empty() and hit.collider is PhysicsBody3D \
+		and FasteningSystem.logical_body(hit.collider, hit.shape) == target
 
 func request(action: StringName, actor: Node3D, camera: Camera3D,
 		target: InteractableObject, reach: float, knowledge: PlayerKnowledge) -> Dictionary:

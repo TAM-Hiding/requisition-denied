@@ -84,7 +84,17 @@ func run() -> void:
 			and finger_pad.basis.y.dot(metacarpal.basis.y) < 0.50
 			and finger_pad.position.y < grip.position.y and thumb_pad.position.y > grip.position.y,
 			"Power-grip finger pads curl across the shaft opposite the thumb")
-		presentation.strike_time = 0.16
+		var chassis := actor.get_node("ICF01_Wayfarer") as WayfarerRig
+		chassis.animate(1, true, false)
+		var arm: Dictionary = chassis.limbs[1]
+		var shoulder: float = arm.shoulder.rotation.x
+		var elbow: float = arm.forearm.rotation.x
+		var grip_start := chassis.right_grip().global_position
+		presentation.strike_time = 0.235
+		chassis.animate(1, true, false)
+		check(arm.shoulder.rotation.x > shoulder + 0.25 and arm.forearm.rotation.x < elbow - 0.50
+			and grip_start.distance_to(chassis.right_grip().global_position) > 0.05,
+			"Real shoulder and elbow swing the hammer through space while the hand keeps its grasp")
 		presentation.update_pose(0)
 		presentation.update_first_person_hand()
 		check(grip.global_position.distance_to(hammer.to_global(hammer.definition.grip.center)) < 0.001

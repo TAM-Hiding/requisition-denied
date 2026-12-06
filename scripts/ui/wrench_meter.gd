@@ -17,7 +17,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, WIDTH, 116), Color("#19272df8"))
 	var instruction := "Seat wrench" if bolt.elapsed < ServiceFastener.ENGAGEMENT_SECONDS else "Keep pointer in green"
 	draw_string(font, Vector2(14, 22), instruction, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#eef3e7"))
-	draw_string(font, Vector2(160, 22), "←  →   to correct", HORIZONTAL_ALIGNMENT_RIGHT, 154, 14, Color("#cee5e4"))
+	draw_string(font, Vector2(160, 22), "Mouse X or ←  →", HORIZONTAL_ALIGNMENT_RIGHT, 154, 14, Color("#cee5e4"))
 	draw_rect(TRACK, Color("#694a41"))
 	var half := TRACK.size.x * 0.5
 	var center := TRACK.get_center().x

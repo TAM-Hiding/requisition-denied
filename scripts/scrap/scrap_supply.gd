@@ -36,10 +36,14 @@ func dispense(index: int) -> InteractableObject:
 	if get_meta(&"last_dispense_frame", -1) == Engine.get_physics_frames():
 		return null
 	set_meta(&"last_dispense_frame", Engine.get_physics_frames())
+	return create_article(entry, next_id, pose)
+
+## Rebuild directly from the same stock recipe without dispensing at an occupied pad.
+func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> InteractableObject:
 	var part := InteractableObject.new()
-	part.name = "Scrap_%d" % next_id
+	part.name = "Scrap_%d" % serial
 	part.definition = ObjectDefinition.new()
-	part.definition.object_id = StringName("RD-SCRAP-%d" % next_id)
+	part.definition.object_id = StringName("RD-SCRAP-%d" % serial)
 	part.definition.display_name = entry.title
 	part.definition.mass_kg = entry.mass
 	part.definition.properties["inventory_icon"] = entry.icon
@@ -48,7 +52,8 @@ func dispense(index: int) -> InteractableObject:
 	part.definition.description = "%s %s." % [
 		entry.get("description", "Rigid steel development stock."), dimensions(entry.size)]
 	part.set_meta(PROVENANCE, true)
-	next_id += 1
+	part.set_meta(&"stock_recipe", entry.recipe)
+	next_id = maxi(next_id, serial + 1)
 	for component: Array in entry.shapes:
 		var collision := CollisionShape3D.new()
 		collision.name = "CollisionShape3D" if part.get_child_count() == 0 else "StockCollider"
@@ -62,7 +67,7 @@ func dispense(index: int) -> InteractableObject:
 	# Use the same world parent as authored loose parts.
 	part.transform = (get_parent() as Node3D).global_transform.affine_inverse() * pose
 	get_parent().add_child(part)
-	if industrial:
+	if entry.get("industrial", false):
 		# Industrial articles are free bodies on delivery, including roll around bar stock.
 		part.lock_rotation = false
 	return part

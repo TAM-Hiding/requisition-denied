@@ -30,7 +30,7 @@ func run() -> void:
 		if panel.bend > 0:
 			panel.take_bolt(0)
 			check(panel.bolts[0].retains(), "Bent corner blocks ordinary removal")
-	panel.configure(3)
+	panel.configure(3, 5)
 	var bolt := panel.bolts[1]
 	var initial_width := bolt.safe_width()
 	for step in 60:
@@ -53,9 +53,9 @@ func run() -> void:
 	check(bolt.safe_width() < initial_width * 0.5, "Final travel has a narrower working region")
 	panel.take_bolt(1)
 	check(not bolt.retains() and not mount.remove().is_empty(), "Other bolt still retains the panel")
-	check(not panel.strike_corner(panel.to_global(ServicePanel.CENTERS[1])) and panel.bend == 3,
+	check(not panel.strike_corner(panel.to_global(ServicePanel.CENTERS[1])) and panel.bend == 5,
 		"An impact outside the folded sheet cannot straighten it")
-	for remaining in [3, 2, 1]:
+	for remaining in range(5, 0, -1):
 		await physics_frame
 		var target := panel.flange.to_global(Vector3(-0.037, 0.037, -0.003))
 		var ahead := panel.global_basis.z * 0.18
