@@ -2,6 +2,7 @@ class_name WorkshopEquipmentPanel
 extends VBoxContainer
 
 var screen: InventoryScreen
+var socket_button := Button.new()
 var caption: Label
 var rail: Panel
 var status: Label
@@ -14,6 +15,9 @@ var pressed_actions: Dictionary[int, Callable] = {}
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 5)
+	socket_button.tooltip_text = "Draw, stow or assign the chassis socket."
+	socket_button.pressed.connect(socket_menu)
+	add_child(socket_button)
 	caption = InventoryScreen.label("TOOL BELT", 17)
 	caption.mouse_filter = Control.MOUSE_FILTER_PASS
 	caption.tooltip_text = "Right-click for belt actions."
@@ -53,6 +57,12 @@ func refresh() -> void:
 	markers.clear()
 	highlight.hide()
 	clear_displacement()
+	var socket := workshop().thigh_socket
+	socket_button.visible = is_instance_valid(socket)
+	if socket_button.visible:
+		var contents := socket.storage.items()
+		var keys := workshop().bindings.keys().filter(func(k: int) -> bool: return workshop().bindings[k] == socket.definition.object_id)
+		socket_button.text = "Right thigh   /   %s%s" % [contents[0].definition.display_name if not contents.is_empty() else "Empty", "    " + str(keys) if not keys.is_empty() else ""]
 	var belt := workshop().belt
 	if not is_instance_valid(belt):
 		caption.text = "TOOL BELT"
@@ -86,6 +96,12 @@ func refresh() -> void:
 		card.add_theme_stylebox_override("normal", InventoryScreen.style(fill))
 		card.add_theme_stylebox_override("hover", InventoryScreen.style(fill.lightened(0.14)))
 		card.add_theme_stylebox_override("pressed", InventoryScreen.style(fill.lightened(0.23)))
+		var badge := EquipmentGlyph.new()
+		badge.item = attachment
+		card.add_child(badge)
+		badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		badge.offset_left = -32
+		badge.offset_top = -23
 		card.tooltip_text = attachment.definition.display_name
 		card.gui_input.connect(module_input.bind(attachment))
 		card.set_drag_forwarding(module_drag.bind(attachment, card), can_card_drop.bind(card), drop_on_card.bind(card))
@@ -246,6 +262,18 @@ func _process(_delta: float) -> void:
 		if workshop().available():
 			status.text = "Drag attachments to move them. Right-click for actions."
 
+func socket_menu() -> void:
+	var socket := workshop().thigh_socket
+	menu.clear()
+	pressed_actions.clear()
+	for item in socket.storage.items():
+		add_action("Draw " + item.definition.display_name, workshop().retrieve_to_hand.bind(socket, item))
+	var held := screen.actor.equipment.held_item()
+	if held != null:
+		add_action("Dock held item", workshop().store_in.bind(held, socket))
+	binding_actions(socket)
+	open_menu()
+
 func module_input(event: InputEvent, attachment: WorkshopWearable) -> void:
 	if not event is InputEventMouseButton or not event.pressed:
 		return
@@ -263,11 +291,14 @@ func module_input(event: InputEvent, attachment: WorkshopWearable) -> void:
 	if attachment.reversible:
 		var place := workshop().belt.mounts[attachment]
 		add_action("Reverse orientation", workshop().install.bind(attachment, place.x, 180 - place.y))
+	binding_actions(attachment)
+	open_menu()
+
+func binding_actions(attachment: WorkshopWearable) -> void:
 	menu.add_separator()
 	for digit in range(2, 10):
 		var assigned: bool = workshop().bindings.get(digit) == attachment.definition.object_id
 		add_action(("Clear " if assigned else "Assign ") + str(digit), workshop().assign.bind(digit, null if assigned else attachment))
-	open_menu()
 
 func tool_input(event: InputEvent, attachment: WorkshopWearable, item: InteractableObject) -> void:
 	if not event is InputEventMouseButton or not event.pressed:

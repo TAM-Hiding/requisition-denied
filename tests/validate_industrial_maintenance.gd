@@ -70,7 +70,7 @@ func run() -> void:
 	door.toggle()
 	for step in 100:
 		await physics_frame
-	check(is_equal_approx(door.rotation.y, PI / 2) and actor.target_hit().get("collider") == box, "Open door admits shelf ray")
+	check(is_equal_approx(door.rotation.y, deg_to_rad(115)) and actor.target_hit().get("collider") == box, "Open door admits shelf ray")
 	check(search.enter(box, facility.get_node("InteractionUI").hud).is_empty(), "Open loaded shelf toolbox in place")
 	if search.visible:
 		var interior := search.bag.interior

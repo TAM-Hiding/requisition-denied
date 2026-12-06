@@ -23,7 +23,7 @@ func _draw() -> void:
 		draw_rect(Rect2(4, 13, 46, 10), dark.lightened(0.2))
 		draw_rect(Rect2(22, 10, 11, 16), amber, false, 2.0)
 	elif item is WorkshopWearable:
-		draw_rect(Rect2(9, 6, 36, 24), dark.lightened(0.25))
+		draw_colored_polygon(PackedVector2Array([Vector2(9, 7), Vector2(45, 7), Vector2(42, 27), Vector2(36, 31), Vector2(15, 31), Vector2(10, 27)]), dark.lightened(0.25))
 		draw_rect(Rect2(9, 6, 36, 8), amber)
 		draw_line(Vector2(30, 12), Vector2(30, 28), steel, 2)
 	elif item.definition.properties.get("workshop_kind") == &"hammer":

@@ -2,6 +2,7 @@ class_name WorkshopWearable
 extends InteractableObject
 ## A live belt or attachment. Ownership follows the body through every transfer.
 
+var integrated := false
 var mounting_cells := 0
 var footprint := 0
 var reversible := true
@@ -35,6 +36,8 @@ func _ready() -> void:
 
 func check_contents(record: InventoryItem) -> String:
 	var item := record.body
+	if integrated and not item is FasteningTool:
+		return "The thigh socket accepts Uni-Bolt tools only."
 	if item is WorkshopWearable or item is PhysicalContainer or item is CraneRemote:
 		return "This attachment cannot hold another container or the crane remote."
 	var kind: StringName = item.definition.properties.get("workshop_kind", &"uni_bolt" if item is FasteningTool else &"")
@@ -43,7 +46,7 @@ func check_contents(record: InventoryItem) -> String:
 	return ""
 
 func check_mount(attachment: WorkshopWearable, cell: int, direction: int) -> String:
-	if mounting_cells == 0 or not is_instance_valid(attachment) or attachment.footprint < 1:
+	if mounting_cells == 0 or not is_instance_valid(attachment) or attachment.footprint < 1 or attachment.integrated:
 		return "A belt attachment is required."
 	if direction not in [0, 180] or (direction == 180 and not attachment.reversible):
 		return "This attachment does not support that orientation."

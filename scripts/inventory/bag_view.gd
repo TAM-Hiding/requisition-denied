@@ -23,6 +23,7 @@ var inversion_time := 0.0
 var _rmb_pending := false
 var _rmb_consumed := false
 var _rmb_elapsed := 0.0
+var right_moved := false
 var _press_point := Vector2.ZERO
 var _press_hit := {}
 var _dragging := false
@@ -147,9 +148,9 @@ func release_held() -> void:
 		end_drag()
 
 func release_right(open_context := true) -> void:
-	if _rmb_pending and not _rmb_consumed and open_context and not _press_hit.is_empty():
+	if _rmb_pending and not _rmb_consumed and open_context and not right_moved and not _press_hit.is_empty():
 		var item := _press_hit.get("item") as InteractableObject
-		if container.contains(item):
+		if container.contains(item) and interior.pick(camera, cursor).get("item") == item:
 			select(item)
 			context_requested.emit(item)
 	_rmb_pending = false
@@ -289,11 +290,13 @@ func _gui_input(event: InputEvent) -> void:
 			if event.pressed:
 				_dragging = false
 				_rmb_pending = true
+				right_moved = false
 				_rmb_consumed = false
 				_rmb_elapsed = 0
 				_press_point = cursor
 				_press_hit = interior.pick(camera, cursor)
 			else:
+				right_moved = right_moved or cursor.distance_to(_press_point) >= tuning.plow_motion_pixels
 				release_right()
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
@@ -313,6 +316,8 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 	elif event is InputEventMouseMotion:
 		cursor = event.position
+		if _rmb_pending and cursor.distance_to(_press_point) >= tuning.plow_motion_pixels:
+			right_moved = true
 		queue_redraw()
 		if orbiting:
 			view_yaw += event.relative.x * 0.006

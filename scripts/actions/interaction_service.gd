@@ -7,7 +7,7 @@ func permitted(actor: Node3D, camera: Camera3D, target: InteractableObject, reac
 	if target.definition == null or not actor.is_inside_tree() or not target.is_inside_tree():
 		return false
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position,
-		camera.global_position - camera.global_basis.z * reach, 5)
+		camera.global_position - camera.global_basis.z * reach, 5 | AuroraProbe.SENSOR_LAYER)
 	if actor is CollisionObject3D:
 		query.exclude = [actor.get_rid()]
 	var hit := actor.get_world_3d().direct_space_state.intersect_ray(query)

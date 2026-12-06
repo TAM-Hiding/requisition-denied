@@ -80,9 +80,9 @@ func _physics_process(delta: float) -> void:
 	locomotion.tick(delta)
 	view_camera.tick(delta)
 
-func target_hit() -> Dictionary:
+func target_hit(include_probe := true) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position,
-		camera.global_position - camera.global_basis.z * interaction_distance, 5)
+		camera.global_position - camera.global_basis.z * interaction_distance, (5 | AuroraProbe.SENSOR_LAYER) if include_probe else 5)
 	query.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty() and hit.collider is PhysicsBody3D:

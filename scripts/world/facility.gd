@@ -17,6 +17,8 @@ var scrap_supply: ScrapSupply
 var overhead_crane: BridgeCrane
 var crane_remote: CraneRemote
 var equipment_bench: WorkshopEquipmentBench
+signal activity(kind: String, point: Vector3)
+var aurora: AuroraProbe
 var enter_at_hall := false
 var resume_equipment_checkpoint := false
 var equipment_checkpoint_path := EquipmentCheckpoint.PATH
@@ -122,6 +124,11 @@ func _ready() -> void:
 	equipment_bench.register_item(bolt_tool)
 	if enter_at_hall:
 		$Otis.position = $EngineeringTestHall.position + equipment_bench.position + Vector3(0, 0.06, 2.15)
+	aurora = AuroraProbe.new()
+	aurora.name = "Aurora"
+	aurora.position = equipment_bench.global_position + Vector3(0.95, 1.66, 0.92)
+	add_child(aurora)
+	aurora.transmission.connect($InteractionUI.show_transmission)
 	if load_approved_layout or resume_equipment_checkpoint:
 		finish_initialization.call_deferred()
 

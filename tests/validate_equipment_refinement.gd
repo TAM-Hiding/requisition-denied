@@ -43,18 +43,20 @@ func run() -> void:
 	var shell := uni.get_node("Housing").get_child(0) as MeshInstance3D
 	check(shell.mesh is ArrayMesh and shell.material_override.albedo_color.r > 0.6 and shell.material_override.albedo_color.g < 0.2, "Revision uses cherry-red beveled geometry")
 	check(equipment.pick_up(belt).ok and workshop.wear(belt).is_empty(), "Wear the demonstration belt")
+	var filler := bench.registry[&"RD016-SPARE2"] as WorkshopWearable
+	check(equipment.pick_up(filler).ok and workshop.install(filler, 0, 0).is_empty(), "Former Uni-Bolt cells accept a full two-cell attachment")
 	var before := belt.mounts.duplicate()
 	var wrench_mount := bench.registry[WorkshopEquipmentBench.WRENCH_HOLSTER] as WorkshopWearable
 	var reordered := workshop.plan_rearrangement(wrench_mount, 1, 0)
 	check(reordered.issue.is_empty() and reordered.mounts[small].x == 0 and reordered.mounts[long].x == 4,
 		"Reorder only when the requested cell cannot preserve neighbor order")
 	var proposed := workshop.plan_rearrangement(long, 0, 0)
-	check(proposed.issue.is_empty() and proposed.mounts[long].x == 0 and proposed.mounts[holster].x == 2
+	check(proposed.issue.is_empty() and proposed.mounts[long].x == 0 and proposed.mounts[filler].x == 2
 		and proposed.mounts[small].x == 5 and belt.mounts == before, "Multi-cell plan previews several shifts without mutating the rail")
 	check(workshop.plan_rearrangement(long, 0, 0).mounts == proposed.mounts, "Least displacement is deterministic")
 	check(workshop.rearrange(long, 0, 0).is_empty() and belt.mounts == proposed.mounts
 		and long.storage.contains(hammer) and holster.storage.contains(uni), "Commit matches plan and preserves loaded identities")
-	check(workshop.choose(2).is_empty() and equipment.held_item() == uni and workshop.hand_origin == holster.storage, "Hotkey and return target follow the shifted holster")
+	check(workshop.choose(2).is_empty() and equipment.held_item() == uni and workshop.hand_origin == holster.storage, "Chassis hotkey and return target survive belt rearrangement")
 	var one := workshop.plan_rearrangement(small, 2, 180)
 	check(one.issue.is_empty() and workshop.rearrange(small, 2, 180).is_empty()
 		and belt.mounts[small].y == 180 and workshop.choose(2).is_empty(), "One-cell move preserves return target and honors explicit orientation")

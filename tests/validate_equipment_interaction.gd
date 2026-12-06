@@ -60,7 +60,7 @@ func run() -> void:
 	check(panel.can_rail_drop(Vector2(15, 12), belt_drag), "The visual rail accepts a held belt")
 	panel.drop_on_rail(Vector2(15, 12), belt_drag)
 	await frames(2)
-	check(workshop.belt == belt and equipment.held_item() == null and panel.cards.size() == 4, "One visual card per installed attachment")
+	check(workshop.belt == belt and equipment.held_item() == null and panel.cards.size() == 3 and panel.socket_button.visible, "One visual card per installed attachment")
 	check(hall_uni.definition.object_id != chamber_uni.definition.object_id
 		and hall_uni.definition.display_name != chamber_uni.definition.display_name, "Distinct authored names and stable IDs identify the two tools")
 	check(workshop.choose(2).is_empty() and equipment.held_item() == hall_uni, "Draw the Hall unit while the Chamber unit remains in satchel")

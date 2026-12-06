@@ -8,6 +8,8 @@ var layout_editor: LayoutEditor
 var contact_sound := MaintenanceSound.new()
 var wrench_meter := WrenchMeter.new()
 var turning: ServiceFastener
+var comms := Label.new()
+var comms_time := 0.0
 var hud: Control
 var target: InteractableObject
 var menu_target: InteractableObject
@@ -90,6 +92,16 @@ func _ready() -> void:
 	location_readout.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	location_readout.position += Vector2(24, -144)
 	hud.add_child(location_readout)
+	hud.add_child(comms)
+	comms.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	comms.offset_left = -320
+	comms.offset_right = 320
+	comms.offset_top = -115
+	comms.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	comms.add_theme_color_override("font_color", Color("#ade7e4"))
+	comms.add_theme_constant_override("outline_size", 5)
+	comms.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	comms.hide()
 	hud.add_child(wrench_meter)
 	wrench_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wrench_meter.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -190,7 +202,14 @@ func use_equipment_hotkey(digit: int) -> void:
 	if not issue.is_empty():
 		show_feedback("DENIED · " + issue)
 
+func show_transmission(line: String) -> void:
+	comms.text = "AURORA   /   " + line
+	comms_time = 6.0
+	comms.show()
+
 func _physics_process(delta: float) -> void:
+	comms_time = maxf(0, comms_time - delta)
+	comms.visible = comms_time > 0
 	update_location_readout()
 	crane_control.update(otis, crane_context_ready())
 	strap_mode.update(strap_context_ready())
@@ -308,11 +327,12 @@ func _physics_process(delta: float) -> void:
 		prompt.text = ""
 	if gameplay_input_allowed() and not placing and not otis.view_camera.orbiting:
 		var door := hit.get("collider") as LockerDoor
-		var panel := service_target(hit)
+		var service_hit := otis.target_hit(false) if target is AuroraProbe else hit
+		var panel := service_target(service_hit)
 		if door:
 			prompt.text = "[E] Locker door"
 		if panel:
-			var i := panel.hardware_at(hit.position)
+			var i := panel.hardware_at(service_hit.position)
 			if i >= 0:
 				prompt.text = panel.hint(i)
 			var held := otis.equipment.held_item()
@@ -321,6 +341,8 @@ func _physics_process(delta: float) -> void:
 				panel.update_geometry()
 				if turning.condition != ServiceFastener.Condition.SEIZED:
 					contact_sound.play_contact(MaintenanceSound.Contact.SNAP if turning.condition == ServiceFastener.Condition.BROKEN else MaintenanceSound.Contact.RELEASE)
+					if turning.condition == ServiceFastener.Condition.BROKEN:
+						get_parent().activity.emit("break", service_hit.position)
 					show_feedback("Head snapped · Stud remains" if turning.condition == ServiceFastener.Condition.BROKEN else "Bolt loosened")
 					turning = null
 			else:
@@ -341,6 +363,8 @@ func _physics_process(delta: float) -> void:
 	debug_label.text = "TARGET  %s\nDISTANCE  %s\nACTIONS  %s\nINSPECTED OBJECTS  %d" % [
 		target_id,
 		"%.2f m" % target_distance if target_id != &"none" else "—", str(actions), otis.knowledge.inspected_object_count()]
+	if debug_visible and get_parent().aurora != null:
+		debug_label.text += "\n" + get_parent().aurora.diagnostics()
 	var held := otis.equipment.held_item()
 	debug_label.text += "\nMOBILITY  %s\nSTATE  %s\nEQUIPPED  %s\nSTORED  %d\nMOVING  %s" % [
 		target.mobility_name() if target != null else "—",
@@ -385,6 +409,9 @@ func service_target(hit: Dictionary) -> ServicePanel:
 		return part.service_panel
 	return null
 
+func report_storage_opened(point: Vector3) -> void:
+	get_parent().activity.emit("locker", point)
+
 func maintenance_input(event: InputEvent) -> bool:
 	if otis.placement.is_active() or otis.view_camera.orbiting:
 		return false
@@ -392,9 +419,11 @@ func maintenance_input(event: InputEvent) -> bool:
 		turning = null
 	if not (event.is_action_pressed("tool_primary") or event.is_action_pressed("interact") or (event is InputEventKey and event.pressed and event.keycode == KEY_F8)):
 		return false
-	var hit := otis.target_hit()
+	var hit := otis.target_hit(not event.is_action_pressed("tool_primary"))
 	var target_body := hit.get("collider") as PhysicsBody3D
 	if target_body is LockerDoor and event.is_action_pressed("interact"):
+		if not target_body.opened.is_connected(report_storage_opened):
+			target_body.opened.connect(report_storage_opened)
 		target_body.toggle()
 		return true
 	var panel := service_target(hit)
@@ -414,6 +443,7 @@ func maintenance_input(event: InputEvent) -> bool:
 		presentation.strike_time = 0.32
 		if target_body != null and otis.camera.global_position.distance_to(hit.position) <= 1.8:
 			contact_sound.play_contact(MaintenanceSound.Contact.STRIKE)
+			get_parent().activity.emit("hammer", hit.position)
 		if i == 0 and panel.bend > 0:
 			panel.bend -= 1
 			panel.update_geometry()
@@ -733,7 +763,7 @@ func rebuild_actions() -> void:
 		button.text = String(action).replace("_", " ").capitalize()
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
-		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search"] and not use_terminal and not repair_component
+		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me"] and not use_terminal and not repair_component
 		if repair_component:
 			button.text += "  [E]"
 		if button.disabled:
@@ -749,6 +779,10 @@ func open_container_search(item: InteractableObject) -> void:
 		show_feedback("DENIED · " + issue)
 
 func perform_action(action: StringName) -> void:
+	if menu_target is AuroraProbe and action in [&"follow_me", &"wait_here", &"return_to_me"] and service.permitted(otis, otis.camera, menu_target, otis.interaction_distance):
+		menu_target.command(action)
+		close_menu()
+		return
 	if action == &"open_search" and service.permitted(otis, otis.camera, menu_target, otis.interaction_distance):
 		var item := menu_target
 		close_menu()

@@ -17,6 +17,7 @@ const REST_WRIST_CANT := deg_to_rad(12.0)
 const FIRST_PERSON_ITEM := 1 << 18
 const EXTERNAL_ONLY := 1 << 19
 var core: Node3D
+var thigh_visual := Node3D.new()
 var belt_visual: Node3D
 var head: Node3D
 var limbs: Array[Dictionary] = []
@@ -51,6 +52,10 @@ func _ready() -> void:
 		var hand := mount(forearm.get_node("WristConnection"), label + "Hand", MODULES[&"hand"], side)
 		hand.basis = resting_wrist(side)
 		var thigh := mount(core.get_node(label + "HipMount"), label + "Thigh", MODULES[&"thigh"], side)
+		if side > 0:
+			thigh_visual.name = "RightThighSocket"
+			thigh.add_child(thigh_visual)
+			thigh_visual.position = Vector3(0.083, -0.21, 0.05)
 		var shin := mount(thigh.get_node("KneeConnection"), label + "Shin", MODULES[&"shin"], side)
 		var foot := mount(shin.get_node("AnkleConnection"), label + "Foot", MODULES[&"foot"], side)
 		limbs.append({"side": side, "label": label, "shoulder": shoulder, "forearm": forearm,
@@ -113,9 +118,10 @@ func _process(delta: float) -> void:
 		update_display_item(held if holding and held.visible else null)
 
 func refresh_belt() -> void:
+	WorkshopEquipmentVisual.build_thigh(thigh_visual, actor.equipment.workshop.thigh_socket)
 	WorkshopEquipmentVisual.build_belt(belt_visual, actor.equipment.workshop.belt)
 	if not _exterior_mesh_layers.is_empty():
-		for mesh: MeshInstance3D in belt_visual.find_children("*", "MeshInstance3D", true, false):
+		for mesh: MeshInstance3D in belt_visual.find_children("*", "MeshInstance3D", true, false) + thigh_visual.find_children("*", "MeshInstance3D", true, false):
 			_exterior_mesh_layers[mesh] = mesh.layers
 			mesh.layers = EXTERNAL_ONLY
 
@@ -143,6 +149,10 @@ static func resting_wrist(side: float) -> Basis:
 	# Turn the palm toward the thigh, then tip the fingers inward in the
 	# forearm frame. The grip frame stays the reference for equipment.
 	return Basis(Vector3.BACK, -side * REST_WRIST_CANT) * Basis(Vector3.UP, side * PI / 2.0)
+
+static func standing_wrist(side: float) -> Basis:
+	# Counter the relaxed elbow flex and wider arm spacing so fingers hang down.
+	return Basis(Vector3.RIGHT, -0.21) * Basis(Vector3.BACK, -side * 0.08) * resting_wrist(side)
 
 func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	time_alive += delta
@@ -211,6 +221,10 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var crawl_pull := wave * crawl_stride * (1.0 if forward >= 0.0 else -1.0)
 		var hip_goal := leg_swing * stride * 0.31
 		var knee_goal := -maxf(0.0, leg_swing) * stride * 0.43
+		var resting := not (crouched or prone or climbing)
+		if resting:
+			hip_goal += 0.06
+			knee_goal -= 0.13
 		if crouched:
 			hip_goal += 1.15
 			knee_goal -= 2.3
@@ -224,7 +238,7 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			hip_goal += ledge_brace * 0.36
 			knee_goal -= ledge_brace * 0.47
 		thigh.rotation.x = lerpf(thigh.rotation.x, hip_goal, blend)
-		thigh.rotation.z = lerpf(thigh.rotation.z, -wave * stride * lateral * 0.24, blend)
+		thigh.rotation.z = lerpf(thigh.rotation.z, -wave * stride * lateral * 0.24 + (0.065 * float(limb.side) if resting else 0.0), blend)
 		var hip_spread: float = limb.side * (0.06 + maxf(0.0, -crawl_pull) * 0.10) if prone else turning * 0.06 * limb.side
 		thigh.rotation.y = lerpf(thigh.rotation.y, hip_spread, blend)
 		shin.rotation.x = lerpf(shin.rotation.x, knee_goal, blend)
@@ -238,8 +252,10 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var reaching: bool = tool_hand or manipulating
 		var reach := 0.3 if manipulating else (0.59 if actor.tool_aiming else 0.38)
 		var arm_goal := reach if reaching else -leg_swing * stride * 0.21
-		var arm_roll: float = limb.side * (0.09 if reaching else 0.04)
+		var arm_roll: float = limb.side * (0.09 if reaching else 0.12)
 		var elbow_goal := (1.10 if actor.tool_aiming else 0.83) if tool_hand else (0.64 if manipulating else 0.10)
+		if resting and not reaching:
+			elbow_goal = 0.31
 		var forearm_pitch := 1.54 + crawl_pull * 0.10
 		if prone:
 			arm_goal = 0.72 + crawl_pull * (0.19 if holding else 0.15)
@@ -272,7 +288,7 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		else:
 			shoulder.rotation.z = lerpf(shoulder.rotation.z, arm_roll, blend)
 			forearm.rotation.x = lerpf(forearm.rotation.x, elbow_goal, blend)
-		var wrist_goal := resting_wrist(limb.side)
+		var wrist_goal := standing_wrist(limb.side) if resting else resting_wrist(limb.side)
 		if prone:
 			wrist_goal = Basis(Vector3.RIGHT, -0.08) * Basis(Vector3.UP, PI)
 			if tool_hand:
