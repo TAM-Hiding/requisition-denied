@@ -54,6 +54,18 @@ func _exit_tree() -> void:
 
 func attach(hook: RigidBody3D, hook_world: Vector3, load_target: RigidBody3D, load_world: Vector3,
 		load_mass: float, load_center: Variant = null) -> String:
+	return _connect(hook, hook_world, load_target, load_world, load_mass, load_center, -1.0)
+
+## Recreate an already closed strap before the first solver tick. A swinging
+## supported load may have gone outside the above-load pickup cone.
+func restore_connection(hook: RigidBody3D, hook_world: Vector3, load_target: RigidBody3D,
+		load_world: Vector3, load_mass: float, load_center: Vector3, paid_length: float) -> String:
+	if not is_finite(paid_length) or paid_length < minimum_length_m or paid_length > MAX_LENGTH_M:
+		return "Invalid saved strap length."
+	return _connect(hook, hook_world, load_target, load_world, load_mass, load_center, paid_length)
+
+func _connect(hook: RigidBody3D, hook_world: Vector3, load_target: RigidBody3D, load_world: Vector3,
+		load_mass: float, load_center: Variant, paid_length: float) -> String:
 	if is_attached():
 		return "OC-01 already has a strap attached."
 	if not _available(hook) or not _available(load_target) or hook == load_target:
@@ -68,13 +80,15 @@ func attach(hook: RigidBody3D, hook_world: Vector3, load_target: RigidBody3D, lo
 		return "The attachment point or load center is invalid."
 	var separation := hook_world.distance_to(load_world)
 	var maximum_length := clampf(connect_distance_m, 0.0, MAX_LENGTH_M)
-	if maximum_length <= 0.0 or separation > maximum_length or load_world.y > hook_world.y + 0.06:
+	if paid_length >= 0.0 and separation > paid_length + 0.30:
+		return "Saved load has separated from the strap."
+	if paid_length < 0.0 and (maximum_length <= 0.0 or separation > maximum_length or load_world.y > hook_world.y + 0.06):
 		return "Position the hook within %.2f m above the selected attachment point." % maximum_length
 
 	_hook = hook
 	_hook.tree_exiting.connect(detach)
 	_hook_local = hook.to_local(hook_world)
-	length_m = minf(maximum_length, maxf(minimum_length_m, separation + initial_slack_m))
+	length_m = paid_length if paid_length >= 0.0 else minf(maximum_length, maxf(minimum_length_m, separation + initial_slack_m))
 	slack_m = length_m - separation
 	_bind_load(load_target, load_world, load_mass, load_center)
 	_update_visual(hook_world, load_world)

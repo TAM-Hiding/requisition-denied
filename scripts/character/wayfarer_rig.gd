@@ -303,8 +303,9 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			arm_goal += free_arm_lift
 			arm_roll += float(limb.side) * free_arm_lift * 0.42
 		if tool_hand and not prone:
-			var swing := sin(PI * actor.equipment.presentation.strike_time / 0.32)
-			elbow_goal += 0.55 * swing
+			var swing := actor.equipment.presentation.hammer_stroke()
+			arm_goal += 0.40 * swing
+			elbow_goal -= 0.74 * swing
 		if crouched and not reaching:
 			arm_goal += 0.48
 			elbow_goal += 0.72
@@ -350,7 +351,7 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			if climbing and not tool_hand:
 				wrist_goal = wrist_goal.slerp(Basis(Vector3.RIGHT, -0.32), smoothstep(0.45, 1.0, arm_goal))
 			if reaching:
-				wrist_goal = occupied_wrist() if tool_hand else Basis.IDENTITY
+				wrist_goal = Basis(Vector3.RIGHT, -0.18 * actor.equipment.presentation.hammer_stroke()) * occupied_wrist() if tool_hand else Basis.IDENTITY
 		hand.quaternion = hand.quaternion.slerp(wrist_goal.get_rotation_quaternion(), blend)
 		var item := actor.equipment.held_item()
 		EquipmentGrip.pose_hand(hand, item.definition.grip if tool_hand and item != null else null)

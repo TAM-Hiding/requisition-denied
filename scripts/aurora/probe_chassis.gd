@@ -108,9 +108,13 @@ func _ready() -> void:
 	mark.rotation.y = 2.25
 	add_child(mark)
 
-func express(time: float, observing: bool, speed: float, delta: float) -> void:
+func express(time: float, observing: bool, speed: float, delta: float, shake_time := -1.0) -> void:
 	var scan := sin(time * 0.77)
-	optic.rotation.y = lerpf(optic.rotation.y, scan * (0.27 if observing else 0.08), minf(1, delta * 3))
+	var yaw := scan * (0.27 if observing else 0.08)
+	var shaking := shake_time >= 0.0 and shake_time < 0.9
+	if shaking:
+		yaw = sin(shake_time / 0.9 * TAU * 1.5) * sin(shake_time / 0.9 * PI) * 0.24
+	optic.rotation.y = lerpf(optic.rotation.y, yaw, minf(1, delta * (12.0 if shaking else 3.0)))
 	optic.rotation.x = lerpf(optic.rotation.x, -0.18 if observing else 0.0, minf(1, delta * 2))
 	var aperture := 0.010 if observing else 0.014
 	pupil.scale.x = lerpf(pupil.scale.x, aperture, minf(1, delta * 2))

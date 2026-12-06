@@ -5,6 +5,7 @@ const CENTERS := [Vector3(-0.32, 0.32, 0.046), Vector3(0.32, -0.32, 0.046)]
 const CONFIGURATIONS := ["Ordinary service", "Seized fastener", "Bent corner", "Combined", "Workshop wear"]
 var configuration := 3
 var bend := 0
+var initial_bend := 0
 var random := RandomNumberGenerator.new()
 var bolts: Array[ServiceFastener] = []
 var heads: Array[MeshInstance3D] = []
@@ -15,7 +16,8 @@ const CREASE_AXIS := Vector3(0.70710678, 0.70710678, 0)
 const HALF_CREASE := 0.07
 const ROLL_WIDTH := 0.031
 const SHEET_THICKNESS := 0.006
-const BEND_ANGLES := [4.0, 103.0, 132.0, 156.0]
+const MIN_STRIKES := 4
+const MAX_STRIKES := 7
 var roll := MeshInstance3D.new()
 var roll_shape := CollisionShape3D.new()
 var flange := MeshInstance3D.new()
@@ -54,7 +56,7 @@ func build(facility: Node3D) -> void:
 		washer.rotation.x = PI / 2
 		add_child(washer)
 	build_sheet(facility)
-	configure(3)
+	configure(3, random.randi_range(MIN_STRIKES, MAX_STRIKES))
 
 ## The fastened cover and its moving corner meet along one edge. Both collision
 ## hulls use the same vertices as the corresponding thin sheet-metal surfaces.
@@ -120,7 +122,7 @@ func add_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> v
 		surface.set_normal(normal)
 		surface.add_vertex(vertex)
 
-func configure(index: int) -> void:
+func configure(index: int, fixed_strikes := 0) -> void:
 	configuration = index
 	bolts.clear()
 	for i in heads.size():
@@ -130,7 +132,12 @@ func configure(index: int) -> void:
 		elif i == 1 and index in [1, 3]:
 			bolt.condition = ServiceFastener.Condition.SEIZED
 		bolts.append(bolt)
-	bend = 3 if index in [2, 3] else 0
+	initial_bend = 0
+	if index in [2, 3]:
+		initial_bend = clampi(fixed_strikes, MIN_STRIKES, MAX_STRIKES) if fixed_strikes > 0 else (4 if index == 2 else 6)
+	elif index == 4 and random.randf() < 0.5:
+		initial_bend = random.randi_range(MIN_STRIKES, MAX_STRIKES)
+	bend = initial_bend
 	update_geometry()
 
 func update_geometry() -> void:
@@ -138,7 +145,12 @@ func update_geometry() -> void:
 		heads[i].visible = bolts[i].retains()
 		studs[i].visible = bolts[i].condition == ServiceFastener.Condition.BROKEN
 		heads[i].basis = Basis(Vector3.BACK, bolts[i].effort * 0.6) * Basis(Vector3.RIGHT, PI / 2)
-	var angle: float = BEND_ANGLES[bend] if configuration in [2, 3] else 0.0
+	var angle := 0.0
+	if initial_bend > 0:
+		# The final return past the head releases the hardware. Earlier blows
+		# progressively open the bend while the lip still covers the bolt.
+		var starting_angle := lerpf(140, 160, inverse_lerp(MIN_STRIKES, MAX_STRIKES, initial_bend))
+		angle = lerpf(102, starting_angle, float(bend - 1) / (initial_bend - 1)) if bend > 0 else 4.0
 	var orientation := Basis(CREASE_AXIS, deg_to_rad(angle))
 	if not flange.basis.is_equal_approx(orientation) or roll.position != CREASE:
 		roll.transform = Transform3D(Basis(CREASE_AXIS, deg_to_rad(angle * 0.5)), CREASE)
@@ -190,7 +202,7 @@ func hint(i: int) -> String:
 	if i == 0 and bend > 0:
 		return "Bent flange covers bolt · Strike corner with hammer"
 	match bolts[i].condition:
-		ServiceFastener.Condition.SEIZED: return "Seized bolt · Hold left mouse with wrench · Correct with arrow keys"
+		ServiceFastener.Condition.SEIZED: return "Seized bolt · Hold left mouse with wrench · Move mouse sideways or use arrows"
 		ServiceFastener.Condition.BROKEN: return "Sheared bolt · Exposed stud"
 		ServiceFastener.Condition.REMOVED: return "Empty bolt hole"
 	return "Retaining bolt · Left-click to remove"

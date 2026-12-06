@@ -78,6 +78,11 @@ func aim_ray(camera: Camera3D, actor: PhysicsBody3D) -> Dictionary:
 				or not system.cast(pose * HANDLE_CENTER, origin, [actor.get_rid(), get_rid()], true, actor.collision_mask).is_empty():
 			return {"issue": "TOOL OBSTRUCTED"}
 		return {"issue": "", "origin": origin, "direction": -pose.basis.z, "prone": true}
+	if actor is OtisController and actor.view_camera.third_person and actor.view_camera.is_current() and not actor.view_camera.orbiting:
+		var selected: Dictionary = actor.target_hit(false, RANGE)
+		if selected.is_empty():
+			return {"issue": "NO REACHABLE TARGET SURFACE"}
+		return {"issue": "", "origin": actor.camera.global_position, "direction": actor.camera.global_position.direction_to(selected.position)}
 	return {"issue": "", "origin": camera.global_position, "direction": -camera.global_basis.z}
 
 func aim_feedback(camera: Camera3D, actor: PhysicsBody3D) -> Dictionary:

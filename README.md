@@ -1,5 +1,7 @@
 # Requisition Denied
 
+[Save and restore the Facility, import an equipment checkpoint, or test recovery](docs/rd-019-world-persistence.md).
+
 RD-015A adds the OC-01 bridge crane and handheld remote to the Engineering Test Hall. See the [crane controls and maintenance playtest](docs/crane/README.md).
 
 Linux-first, low-poly immersive systems game built with **Godot 4.7.2 / GDScript**.

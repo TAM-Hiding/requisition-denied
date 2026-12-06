@@ -10,6 +10,8 @@ var workspace: LayoutWorkspace
 var active := false
 var snap_enabled := true
 var snap_step := 0.25
+var grid_toggle: CheckButton
+var grid_increment: SpinBox
 var pending: Dictionary = {}
 var preview: LayoutPlaceholder
 var nudge := Vector3.ZERO
@@ -131,13 +133,13 @@ func build_panel() -> void:
 	button(edit_controls, "Apply dimensions and name", apply_properties)
 	var snapping := HBoxContainer.new()
 	column.add_child(snapping)
-	var check_snap := CheckButton.new()
-	check_snap.text = "Grid"
-	check_snap.button_pressed = snap_enabled
-	check_snap.toggled.connect(func(enabled: bool) -> void: snap_enabled = enabled)
-	snapping.add_child(check_snap)
-	var increment := spinner(snapping, 0.01, 2.0, 0.01, snap_step, "m")
-	increment.value_changed.connect(func(value: float) -> void: snap_step = value)
+	grid_toggle = CheckButton.new()
+	grid_toggle.text = "Grid"
+	grid_toggle.button_pressed = snap_enabled
+	grid_toggle.toggled.connect(func(enabled: bool) -> void: snap_enabled = enabled)
+	snapping.add_child(grid_toggle)
+	grid_increment = spinner(snapping, 0.01, 2.0, 0.01, snap_step, "m")
+	grid_increment.value_changed.connect(func(value: float) -> void: snap_step = value)
 	var files := HBoxContainer.new()
 	column.add_child(files)
 	button(files, "Save layout", save_layout)

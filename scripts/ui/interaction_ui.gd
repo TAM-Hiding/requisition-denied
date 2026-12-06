@@ -269,6 +269,8 @@ func _physics_process(delta: float) -> void:
 		help.text = "WASD Move / Shift+W Sprint / Space Jump-Climb / Alt Crouch-Hold Crawl  •  E Context  •  Hold E Stow  •  T Inventory  •  1 Stow  •  G Drop / hold to place or grab  •  Esc Cursor  •  F3 Debug  •  Terminal Settings"
 	if not crane_active and not strap_mode.active and not placing and not otis.view_camera.orbiting:
 		help.text += "  •  C Camera  •  K Orbit"
+		if otis.view_camera.third_person:
+			help.text += "  •  MMB Look  •  Shift+C Shoulder"
 		if layout_editor.can_enter():
 			help.text += "  •  L Layout"
 		if strap_mode.can_enter():
@@ -366,6 +368,8 @@ func _physics_process(delta: float) -> void:
 		"%.2f m" % target_distance if target_id != &"none" else "—", str(actions), otis.knowledge.inspected_object_count()]
 	if debug_visible and get_parent().aurora != null:
 		debug_label.text += "\n" + get_parent().aurora.diagnostics()
+		if OS.is_debug_build():
+			debug_label.text += "\nF6  Save Facility state"
 	var held := otis.equipment.held_item()
 	debug_label.text += "\nMOBILITY  %s\nSTATE  %s\nEQUIPPED  %s\nSTORED  %d\nMOVING  %s" % [
 		target.mobility_name() if target != null else "—",
@@ -414,6 +418,10 @@ func report_storage_opened(point: Vector3) -> void:
 	get_parent().activity.emit("locker", point)
 
 func maintenance_input(event: InputEvent) -> bool:
+	if turning != null and event is InputEventMouseMotion and Input.is_action_pressed("tool_primary"):
+		# Mouse travel is a displacement, independent of event and physics rates.
+		turning.balance = clampf(turning.balance + event.relative.x * 0.005, -1, 1)
+		return true
 	if otis.placement.is_active() or otis.view_camera.orbiting:
 		return false
 	if event.is_action_released("tool_primary"):
@@ -461,6 +469,10 @@ func maintenance_input(event: InputEvent) -> bool:
 	return true
 
 func _input(event: InputEvent) -> void:
+	if application_focused and debug_visible and OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F6:
+		show_feedback(get_parent().save_world())
+		get_viewport().set_input_as_handled()
+		return
 	if not application_focused:
 		get_viewport().set_input_as_handled()
 		return
@@ -509,7 +521,7 @@ func _input(event: InputEvent) -> void:
 	if handle_crane_input(event) or handle_strap_input(event):
 		get_viewport().set_input_as_handled()
 		return
-	if not menu_open and otis.view_camera.route(event):
+	if not menu_open and otis.view_camera.route(event, turning != null or crane_control.active() or strap_mode.active):
 		cancel_hold()
 		get_viewport().set_input_as_handled()
 		return
@@ -772,7 +784,7 @@ func rebuild_actions() -> void:
 		button.text = String(action).replace("_", " ").capitalize()
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
-		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me"] and not use_terminal and not repair_component
+		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and not use_terminal and not repair_component
 		if repair_component:
 			button.text += "  [E]"
 		if button.disabled:
@@ -788,7 +800,7 @@ func open_container_search(item: InteractableObject) -> void:
 		show_feedback("DENIED · " + issue)
 
 func perform_action(action: StringName) -> void:
-	if menu_target is AuroraProbe and action in [&"follow_me", &"wait_here", &"return_to_me"] and service.permitted(otis, otis.camera, menu_target, otis.interaction_distance):
+	if menu_target is AuroraProbe and action in [&"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and service.permitted(otis, otis.camera, menu_target, otis.interaction_distance):
 		menu_target.command(action)
 		close_menu()
 		return

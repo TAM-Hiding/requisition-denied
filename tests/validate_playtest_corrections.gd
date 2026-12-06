@@ -230,5 +230,85 @@ func facility_checks() -> void:
 	ui._input(key(KEY_E, false))
 	check(not ui.e_pending and not ui.menu_open and actor.view_camera.orbiting,
 		"Facility input consumes orbit E before the context and stow paths")
+	await work_camera_checks(wrench)
 	world.queue_free()
 	await process_frame
+
+
+func mouse(pressed: bool) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_MIDDLE
+	event.pressed = pressed
+	return event
+
+func work_camera_checks(target: InteractableObject) -> void:
+	var view := actor.view_camera
+	view.set_orbiting(false)
+	actor.global_position = Vector3(0, 0.02, 8.9)
+	actor.rotation.y = 0.0
+	actor.camera.rotation.x = 0.0
+	await frames(10)
+	var eye := actor.camera.global_position
+	target.freeze = true
+	target.global_position = eye + Vector3(0.65, -0.55, -1.65)
+	var shoulder := eye + Vector3(1.2, 0.85, 1.45)
+	view.third_person = true
+	view.restore_view()
+	await frames(2)
+	# Independently aim the observer so Otis's forward ray misses the small wrench.
+	view.global_position = shoulder
+	view.look_at(target.global_position)
+	var service := InteractionService.new()
+	check(actor.target_hit().get("collider") == target and service.permitted(actor, actor.camera, target, 3.0),
+		"The camera selects the off-axis wrench and physical action validation agrees")
+	var fastening_tool := world.get("bolt_tool") as FasteningTool
+	var aim := fastening_tool.aim_ray(actor.camera, actor)
+	var hit := actor.target_hit(false)
+	check(aim.issue.is_empty() and Vector3(aim.origin).is_equal_approx(eye)
+		and Vector3(aim.direction).is_equal_approx(eye.direction_to(hit.position)),
+		"Third-person fastening uses the reachable point selected by the reticle")
+	check(not service.permitted(actor, actor.camera, target, 1.0),
+		"Changing the external camera distance cannot extend Otis's reach")
+	var wall := StaticBody3D.new()
+	var hull := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.20, 0.85, 0.14)
+	hull.shape = shape
+	wall.add_child(hull)
+	wall.position = eye.lerp(target.global_position, 0.50)
+	world.add_child(wall)
+	await physics_frame
+	view.global_position = shoulder
+	view.look_at(target.global_position)
+	check(actor.target_hit().is_empty() and not service.permitted(actor, actor.camera, target, 3.0),
+		"The shoulder can see past a narrow wall but Otis cannot reach through it")
+	check(not fastening_tool.aim_ray(actor.camera, actor).issue.is_empty(),
+		"Third-person fastening rejects the obstructed wrench")
+	wall.queue_free()
+	await physics_frame
+	view.third_person = false
+	view.restore_view()
+	actor.camera.look_at(target.global_position)
+	check(actor.target_hit().get("collider") == target, "Eye-based first-person aiming still selects the wrench")
+	view.third_person = true
+	view.restore_view()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var yaw := actor.rotation.y
+	var eye_pitch := actor.camera.rotation.x
+	var before := view.global_transform
+	var move := InputEventMouseMotion.new()
+	move.relative = Vector2(128, -58)
+	check(view.route(mouse(true)) and view.route(move), "MMB starts independent free-look")
+	view.tick(0.1)
+	check(not view.global_transform.is_equal_approx(before) and actor.rotation.y == yaw and actor.camera.rotation.x == eye_pitch,
+		"Free-look changes the external view and preserves avatar and gameplay eye direction")
+	check(view.route(mouse(false)) and not view.free_looking, "Releasing MMB releases camera ownership")
+	var release := view.global_transform
+	view.tick(0.016)
+	check(release.origin.distance_to(view.global_position) < 0.35, "Return from free-look is smooth")
+	check(view.route(mouse(true), true) and not view.free_looking, "An active mechanical station keeps MMB")
+	var switch := InputEventKey.new()
+	switch.physical_keycode = KEY_C
+	switch.pressed = true
+	switch.shift_pressed = true
+	check(view.route(switch) and view.shoulder_side == 0 and view.third_person, "Shift+C chooses centered gameplay")

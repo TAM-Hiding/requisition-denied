@@ -23,14 +23,15 @@ var selected: InteractableObject
 var _highlight: StandardMaterial3D
 var _contact_shape: SphereShape3D
 
+## The interior simulator and restored poses use the same allowance for resting contacts.
+static func packing_tolerance(world: World3D) -> float:
+	if world.direct_space_state.get_class() == "JoltPhysicsDirectSpaceState3D":
+		return 0.004 + clampf(ProjectSettings.get_setting("physics/jolt_physics_3d/simulation/penetration_slop", 0.0), 0.0, 0.02)
+	return 0.004
+
 func _ready() -> void:
 	extent = container.definition.packing_dimensions()
-	# This is an escape guard, not a second contact solver. Jolt may retain
-	# shallow resting penetration within its configured slop. Resetting such
-	# contacts here erases newly submitted drag/plow impulses every frame.
-	if get_world_3d().direct_space_state.get_class() == "JoltPhysicsDirectSpaceState3D":
-		containment_tolerance += clampf(ProjectSettings.get_setting(
-			"physics/jolt_physics_3d/simulation/penetration_slop", 0.0), 0.0, 0.02)
+	containment_tolerance = packing_tolerance(get_world_3d())
 	_contact_shape = SphereShape3D.new()
 	_contact_shape.radius = 0.028
 	_highlight = StandardMaterial3D.new()

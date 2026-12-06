@@ -37,7 +37,12 @@ func open() -> String:
 		return ""
 	if not is_instance_valid(container) or not container.accessible or container.definition == null:
 		return "Container inaccessible."
-	if not container.initialize_packing():
+	# Preserve the arrangement left by physical searching or world restoration.
+	var tolerance := ContainerInterior.packing_tolerance(get_viewport().find_world_3d())
+	var needs_packing := container.records().any(func(record: InventoryItem) -> bool:
+		return not record.packed or not ContainerPacking.inside(ContainerPacking.bounds(record, record.internal_pose),
+			container.definition.packing_dimensions(), tolerance))
+	if needs_packing and not container.initialize_packing():
 		return "Existing contents have no safe arrangement. Grid access remains available."
 	simulation = SubViewport.new()
 	simulation.size = Vector2i(900, 650)
