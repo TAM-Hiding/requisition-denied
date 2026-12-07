@@ -173,6 +173,10 @@ func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> Intera
 	# compound section in Jolt. No contact monitor or event callbacks are needed.
 	if entry.category in ["Round tubing", "Square tubing", "Angle iron"] or entry.recipe == DeliverySkid.ID:
 		part.max_contacts_reported = 1
+	# A plate is one box when loose. Its thin upper face needs separate
+	# contacts when combined with other shapes on a fabricated chassis.
+	if entry.category == "Flat plate":
+		part.set_meta(FasteningSystem.SUPPORT_FACE,true)
 	part.set_meta(PROVENANCE, true)
 	part.set_meta(&"stock_recipe", entry.recipe)
 	next_id = maxi(next_id, serial + 1)

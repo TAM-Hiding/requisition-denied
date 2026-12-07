@@ -106,6 +106,9 @@ func status_text() -> String:
 		text += "\n%s CONNECTED  •  Aim at load or hook, RMB to release" % ("2 LEGS" if _crane.rigging.second_length_m > 0 else "LOAD")
 		if _crane.rigging.second_length_m > 0:
 			text += "\n" + _crane.bridle_readout()
+		var obstruction := _crane.load_obstruction.message()
+		if not obstruction.is_empty():
+			text += "\n" + obstruction
 	elif _aiming_at_hook():
 		text += "\n[E] Connect selected strap" if is_instance_valid(selected_body) else "\nSelect a load surface with LMB"
 	elif is_instance_valid(second_body):

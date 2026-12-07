@@ -35,6 +35,7 @@ var bridge: CraneTravelAxis
 var trolley: CraneTravelAxis
 var suspension: CraneSuspension
 var hook: CraneHook
+var load_obstruction := CraneLoadObstruction.new()
 var rigging: CraneRigging
 var fastening_system: FasteningSystem
 var mass_properties := LiftMassProperties.new()
@@ -128,7 +129,14 @@ func rig_candidate(body: RigidBody3D, world_point: Vector3) -> String:
 		return anchor_issue
 	var properties := mass_properties.resolve(body)
 	if not properties.is_liftable():
-		return "Load is fixed or its mass is unknown."
+		var root_body := properties.root as InteractableObject
+		if root_body and (root_body.state == InteractableObject.State.MOVING or (root_body.state == InteractableObject.State.CARRIED and is_instance_valid(root_body.support_carrier))):
+			return "Assembly under manipulation. Release the workpiece before rigging."
+		if root_body and root_body.freeze:
+			return "Invalid load state: the physical root is frozen."
+		if properties.solver_member_count != properties.members.size():
+			return "Invalid load state: assembly and physical member counts differ."
+		return "Load is fixed, unavailable or has no verified physical mass."
 	if properties.mass_kg > NOMINAL_CAPACITY_KG:
 		return "Load exceeds OC-01 rated capacity."
 	return ""
@@ -141,6 +149,26 @@ static func leg_capacity(body: RigidBody3D) -> float:
 	if body is VehicleModule and eye_marker(body):
 		return clampf(body.rated_capacity_kg * 9.80665, 0.0, CraneRigging.FULL_LEG_N)
 	return CraneRigging.FULL_LEG_N
+
+func lift_diagnostic(target: PhysicsBody3D) -> String:
+	if not is_instance_valid(target):
+		return "No physical load selected."
+	var anchor := structural_lift_issue(target)
+	if not anchor.is_empty():
+		return anchor
+	var body := target as RigidBody3D
+	if body == null:
+		return "Fixed Facility surface."
+	var issue := rig_candidate(body, body.global_position)
+	if not issue.is_empty():
+		return issue
+	var info := mass_properties.resolve(body)
+	if info.root != rigged_body():
+		return "Ready to rig (sleeping)." if info.root.sleeping else "Ready to rig."
+	var snag := load_obstruction.message()
+	if not snag.is_empty():
+		return snag
+	return "Connected · %.2f kN resultant" % (rigging.tension_newtons / 1000.0)
 
 func attach_load(body: RigidBody3D, world_point: Vector3, other: RigidBody3D = null,
 		other_world := Vector3.ZERO, extra_slack := 0.0) -> String:
@@ -193,6 +221,7 @@ func detach_load() -> String:
 	if not rigging.is_attached():
 		return "No strap is connected."
 	rigging.detach()
+	load_obstruction.reset()
 	_rig_target = null
 	_second_target = null
 	return ""
@@ -231,6 +260,9 @@ func status_text() -> String:
 		text += "\n" + bridle_readout()
 	elif rigging.is_attached():
 		text += "\nSTRAP  %s" % ("TAUT" if rigging.slack_m < 0.03 else "SLACK")
+	var obstruction := load_obstruction.message()
+	if rigging.is_attached() and not obstruction.is_empty():
+		text += "\n" + obstruction
 	var warning := maintenance.status_text()
 	return text if warning.is_empty() else text + "\n" + warning
 
@@ -269,6 +301,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _step_motor(delta: float, distance: float) -> void:
+	if load_obstruction.stop_raising(self, delta):
+		suspension.velocity = 0.0
+		suspension.request_height(suspension.height)
+		return
 	var direction := signf(suspension.target - suspension.height)
 	var can_raise := maintenance.motion_allowed(&"hoist", 1.0)
 	var can_lower := maintenance.motion_allowed(&"hoist", -1.0)

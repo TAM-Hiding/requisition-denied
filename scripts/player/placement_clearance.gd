@@ -85,15 +85,22 @@ func world_clear(pose: Transform3D) -> bool:
 	return clear(pose, 1, -RELEASE_MARGIN) or overlap_depth(pose) <= WORLD_CONTACT_EPSILON
 
 func overlap_depth(pose: Transform3D) -> float:
-	var deepest := 0.0
+	return penetration(pose).x
+
+## Peak depth and sum of manifold depths. A corner can improve along one
+## face while another face remains tangent to the requested direction.
+func penetration(pose: Transform3D) -> Vector2:
+	var depths := Vector2.ZERO
 	for part in shapes:
 		var params := query(pose, 1, -RELEASE_MARGIN, part)
 		var contacts := space.collide_shape(params, 32)
 		if contacts.size() >= 64 or (contacts.is_empty() and not space.intersect_shape(params, 1).is_empty()):
-			return INF
+			return Vector2(INF, INF)
 		for i in range(0, contacts.size(), 2):
-			deepest = maxf(deepest, contacts[i].distance_to(contacts[i + 1]))
-	return deepest
+			var depth := contacts[i].distance_to(contacts[i + 1])
+			depths.x = maxf(depths.x, depth)
+			depths.y += depth
+	return depths
 
 func blocked_reason(pose: Transform3D) -> String:
 	if not clear(pose, 2):
@@ -101,7 +108,7 @@ func blocked_reason(pose: Transform3D) -> String:
 	for part in shapes:
 		var hits := space.intersect_shape(query(pose, 1, -RELEASE_MARGIN, part), 1)
 		if not hits.is_empty():
-			var body: Node = hits[0].collider
+			var body := FasteningSystem.logical_body(hits[0].collider, hits[0].shape)
 			var label := String(body.name).capitalize()
 			if body is InteractableObject and body.definition != null:
 				label = body.definition.display_name
@@ -276,6 +283,9 @@ func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform
 func withdraw_overlap(pose: Transform3D, displacement: Vector3) -> Transform3D:
 	var direction := displacement.normalized()
 	var travel := minf(displacement.length(), PICKUP_LIMIT)
+	var before := penetration(pose)
+	if before.x > PICKUP_LIMIT:
+		return pose
 	for part in shapes:
 		var contacts := space.collide_shape(query(pose, 3, -RELEASE_MARGIN, part), 32)
 		if contacts.size() >= 64:
@@ -298,14 +308,27 @@ func withdraw_overlap(pose: Transform3D, displacement: Vector3) -> Transform3D:
 			if depth <= MOTION_EPSILON:
 				continue
 			var projection := direction.dot(separation / depth)
-			if projection <= MOTION_EPSILON:
+			if projection < -MOTION_EPSILON:
 				return pose
-			travel = maxf(travel, (depth + RELEASE_MARGIN) / projection)
-	if travel > PICKUP_LIMIT:
-		return pose
 	var motion := direction * travel
 	var end := pose.translated(motion)
-	return end if sweep_fractions(pose, motion, 0.0).x >= 1.0 and release_clear(end) else pose
+	if sweep_fractions(pose, motion, 0.0).x < 1.0 or not clear(end, 2):
+		return pose
+	if release_clear(end):
+		return end
+	# A small operator step may improve penetration without clearing it in
+	# one go. Keep every new shape owner out, including on the same compound.
+	var after := penetration(end)
+	if after.x > before.x + MOTION_EPSILON or after.y >= before.y - MOTION_EPSILON:
+		return pose
+	for part in shapes:
+		var existing := {}
+		for hit: Dictionary in space.intersect_shape(query(pose, 1, -RELEASE_MARGIN, part), 32):
+			existing[[hit.rid, hit.shape]] = true
+		for hit: Dictionary in space.intersect_shape(query(end, 1, -RELEASE_MARGIN, part), 32):
+			if not existing.has([hit.rid, hit.shape]):
+				return pose
+	return end
 
 func clear_fraction(pose: Transform3D, motion: Vector3, upper: float, mask: int) -> float:
 	var lower := 0.0
@@ -469,3 +492,51 @@ func turn_path_clear(from: Transform3D, to: Transform3D) -> bool:
 
 func translation_path_clear(from: Transform3D, to: Transform3D) -> bool:
 	return clear(from) and sweep_translation(from, to.origin - from.origin).origin.is_equal_approx(to.origin)
+
+## The preview carries no solver mass. Check a short look-ahead shell so a
+## falling assembly can dislodge an overloaded grip before physical contact.
+func incoming_overload(pose: Transform3D, spare_newtons: float) -> bool:
+	for part in shapes:
+		var q := query(pose, 1, 0.035, part)
+		for i in 4:
+			var hit := space.get_rest_info(q)
+			if hit.is_empty():
+				break
+			var excluded := q.exclude
+			excluded.append(hit.rid)
+			q.exclude = excluded
+			var body := instance_from_id(hit.collider_id) as RigidBody3D
+			if body == null or body.freeze or body.sleeping:
+				continue
+			var speed := ContactPush.point_velocity(body, hit.point).dot(hit.normal)
+			if speed > 0.14 and ContactPush.effective_mass(body, hit.point, hit.normal) * speed > spare_newtons * 0.045:
+				return true
+	return false
+
+## One contact gets one bounded budget per physics step, irrespective of
+## compound shape count. Apply at the surface so real leverage is preserved.
+func push_contact(pose: Transform3D, blocked: Vector3, lift_n: float, floor_n: float, delta: float) -> Dictionary:
+	for part in shapes:
+		var hit := space.get_rest_info(query(pose, 1, SWEEP_MARGIN + 0.003, part))
+		if hit.is_empty():
+			continue
+		var body := instance_from_id(hit.collider_id) as RigidBody3D
+		if body == null or body.freeze or body is AuroraProbe:
+			continue
+		var direction: Vector3 = -hit.normal
+		var into := blocked.dot(direction)
+		if into <= MOTION_EPSILON:
+			continue
+		var speed := ContactPush.point_velocity(body, hit.point).dot(direction)
+		# Fine positioning spends a fraction of the deliberate floor-push
+		# budget and does not accelerate surrounding stock to walking speed.
+		var desired := minf(0.18, into / maxf(delta,0.001))
+		var budget := lerpf(floor_n * 0.2, lift_n, absf(direction.y))
+		# The vertical component may never exceed the available lift budget.
+		if absf(direction.y) > 0.001:
+			budget = minf(budget, lift_n / absf(direction.y))
+		var amount := minf(budget * delta, ContactPush.effective_mass(body,hit.point,direction) * maxf(0,desired-speed))
+		if amount > 0:
+			body.apply_impulse(direction * amount, hit.point - body.global_position)
+		return {"impulse":amount, "body":String(body.name)}
+	return {}

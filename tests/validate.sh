@@ -94,6 +94,13 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_spe
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_drive.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_operation.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_obstacles.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_compound_surfaces.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_wedged_workpiece.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_placement_alignment.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_fastener_seating.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_crane_recovery.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_assembly_inspector.gd
+python3 tests/validate_custom_restart.py
 python3 tests/validate_rd019_world_compatibility.py
 python3 tests/validate_adversarial_world.py
 python3 tests/validate_vehicle_restart.py

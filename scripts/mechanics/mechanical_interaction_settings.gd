@@ -23,6 +23,7 @@ const LIMITS := {
 }
 const DEFAULTS := {
 	"schema_version": VERSION,
+	"alignment": {"enabled":true,"capture_degrees":4.0,"strength":1.0},
 	"lighting": "shift",
 	"audio": FacilitySound.DEFAULT_LEVELS,
 	"recovery": {"autosave_enabled": false, "autosave_minutes": 5},
@@ -86,6 +87,10 @@ func apply(candidate: Variant) -> String:
 	if not numeric_in_range(minutes, 1, 60) or minutes != int(minutes):
 		return "Development autosave interval must be a whole number from 1 to 60 minutes."
 	validated.recovery = {"autosave_enabled": recovery.autosave_enabled, "autosave_minutes": int(minutes)}
+	var alignment: Variant = candidate.get("alignment",DEFAULTS.alignment)
+	if not alignment is Dictionary or not alignment.get("enabled") is bool or not numeric_in_range(alignment.get("capture_degrees"),1,8) or not numeric_in_range(alignment.get("strength"),0.1,2.0):
+		return "Placement alignment requires a 1–8° capture range and strength between 0.1 and 2."
+	validated.alignment = {"enabled":alignment.enabled,"capture_degrees":float(alignment.capture_degrees),"strength":float(alignment.strength)}
 	var lighting: Variant = candidate.get("lighting", DEFAULTS.lighting)
 	if lighting not in FacilityLighting.MODES:
 		return "Unknown Facility lighting preset."

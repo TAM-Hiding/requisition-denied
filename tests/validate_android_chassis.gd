@@ -80,7 +80,8 @@ func run() -> void:
 	grab(actor, crate)
 	check(placement.is_grabbing() and crate.freeze and crate.get_instance_id() == identity
 		and crate.get_node("CollisionShape3D").shape == shape and crate.mass == 35.0
-		and crate.collision_layer == 1 and crate.get_parent() == facility, "Hold G acquires the original collidable world body")
+		and crate.collision_layer == PrecisionPlacement.WORKPIECE_LAYER and crate.collision_mask == 0
+		and crate.get_parent() == facility, "Hold G keeps the original ray-selectable workpiece without making a fixed support")
 	check(not placement.begin_world(crate) and not facility.terminal_session.enter(),
 		"Grab owns the interaction")
 	var origin_y := crate.position.y

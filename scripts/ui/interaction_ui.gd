@@ -1,5 +1,8 @@
 extends CanvasLayer
 var service := InteractionService.new()
+var assembly_view := preload("res://scripts/ui/fabrication_inspector.gd").new()
+var inspector_interval := 0.0
+var inspector_text := ""
 var crane_control := CraneRemoteControls.new()
 var strap_mode := StrapMode.new()
 var inventory: InventoryScreen
@@ -41,6 +44,7 @@ var application_focused := true
 var _mouse_mode_before_focus_loss := Input.MOUSE_MODE_VISIBLE
 
 func _ready() -> void:
+	add_child(assembly_view)
 	otis.equipment.presentation.hammer_contact.connect(apply_hammer_contact)
 	otis.locomotion.feedback.connect(show_feedback)
 	inventory = InventoryScreen.new()
@@ -279,6 +283,8 @@ func _physics_process(delta: float) -> void:
 		close_operator_menu()
 	if otis.vehicle_seated:
 		target = null
+		if debug_visible:
+			debug_label.text = inspect_assembly(operation.seat, delta)
 		crosshair.hide()
 		wrench_meter.hide()
 		prompt.text = ""
@@ -338,6 +344,8 @@ func _physics_process(delta: float) -> void:
 			help.text += "  •  1 Stow  •  X Drop Tool" if tool != null else "  •  Tool belt hotkey"
 		if not otis.placement.is_supported_grab():
 			help.text += "  •  Hold Middle Mouse Rotate"
+			if otis.placement.mechanical_settings.values.alignment.enabled:
+				help.text += "  •  B Square  •  J Mate face  •  Hold Ctrl Free"
 	elif otis.view_camera.orbiting:
 		help.text = "Q/E or wheel tilt Orbit  •  K Return to gameplay camera"
 	elif tool != null:
@@ -403,6 +411,7 @@ func _physics_process(delta: float) -> void:
 		var placement := otis.placement
 		prompt.text = "%s  |  %s" % [
 			"ROTATING" if placement.rotating else "PLACEMENT", "CLEAR" if placement.valid else "BLOCKED"]
+		if not placement.alignment.feedback.is_empty(): prompt.text += "  ·  " + placement.alignment.feedback
 	elif target != null and not otis.view_camera.orbiting:
 		prompt.text = "[E] Equip service belt  •  [Shift+E] Options" if otis.equipment.workshop.can_wear_from_world(target) else "[E]  " + target.definition.display_name
 	else:
@@ -449,6 +458,9 @@ func _physics_process(delta: float) -> void:
 	if target != null:
 		actions = target.query_actions()
 	var target_id: StringName = target.definition.object_id if target != null else &"none"
+	if target == null and debug_visible and hit.get("collider") is StaticBody3D:
+		target_id = StringName(assembly_view.identity(hit.collider))
+		target_distance = otis.camera.global_position.distance_to(hit.position)
 	if hit.get("collider") is PoweredBarrier:
 		target_id = hit.collider.barrier_id
 		target_distance = otis.camera.global_position.distance_to(hit.position)
@@ -477,6 +489,14 @@ func _physics_process(delta: float) -> void:
 
 	if debug_visible:
 		var fastening: FasteningSystem = get_parent().fastening
+		var part := target as PhysicsBody3D
+		if part == null and otis.placement.is_grabbing():
+			part = otis.placement._grab
+		if part == null:
+			part = hit.get("collider") as PhysicsBody3D
+		var inspection := inspect_assembly(part, delta)
+		if not inspection.is_empty():
+			debug_label.text = inspection + "\n" + debug_label.text
 		if target != null:
 			var assembly_root := target.assembly_root()
 			var assembly := "INDEPENDENT"
@@ -487,6 +507,8 @@ func _physics_process(delta: float) -> void:
 				else:
 					assembly = "INVALID · NO LIVE ROOT"
 			debug_label.text += "\nASSEMBLY  " + assembly
+		if otis.placement.is_grabbing() and otis.placement.contact_body != "":
+			debug_label.text += "\nGRIP CONTACT  %s · %.2f N·s" % [otis.placement.contact_body, otis.placement.contact_impulse_ns]
 		if not otis.placement.last_grab_feedback.is_empty():
 			debug_label.text += "\nMOVE  " + otis.placement.last_grab_feedback
 		debug_label.text += get_parent().environmental_diagnostics()
@@ -496,6 +518,45 @@ func _physics_process(delta: float) -> void:
 				debug_label.text += otis.placement.alignment_diagnostics(socket, mount_issue)
 			elif placing:
 				debug_label.text += "\nMOUNT  " + ("SEATING" if otis.placement.is_seating() else "NO CANDIDATE")
+
+func inspect_assembly(part: PhysicsBody3D, delta: float) -> String:
+	var facility := get_parent()
+	var system: FasteningSystem = facility.fastening
+	var changed: bool = part != assembly_view.selected or system.connection_revision != assembly_view.revision
+	assembly_view.inspect(part, system)
+	if not is_instance_valid(assembly_view.solver):
+		return assembly_view.summary
+	inspector_interval -= delta
+	if changed or inspector_interval <= 0.0:
+		inspector_interval = 0.2
+		var placement := otis.placement
+		var handling := "Anchored" if assembly_view.anchor_count > 0 else "Free"
+		if placement.is_grabbing() and system.physics_root(placement._grab) == assembly_view.solver:
+			handling = "Supported drag" if placement.is_supported_grab() else "Hand-held"
+			if not placement.contact_body.is_empty():
+				handling += " · Contact %s (%.1f N·s)" % [placement.contact_body, placement.contact_impulse_ns]
+			elif not placement.valid:
+				handling += " · Release obstructed"
+		elif placement.actor.equipment.placing and placement.actor.equipment.held_item() == part:
+			handling = "Placing"
+		var crane: BridgeCrane = facility.overhead_crane
+		var rigging := "No sling"
+		if crane.rigged_body() == assembly_view.solver:
+			rigging = "Leg 1 %.0f N" % crane.rigging.first_tension_n
+			if crane.rigging.second_length_m > 0:
+				rigging += "  ·  Leg 2 %.0f N" % crane.rigging.second_tension_n
+		inspector_text = assembly_view.summary + "\n" + handling + "  ·  " + rigging
+		inspector_text += "\n" + crane.lift_diagnostic(part)
+		inspector_text += "\nBolt endpoints   cyan · parts     amber · fixed"
+	return inspector_text
+
+func toggle_development_overlay() -> void:
+	debug_visible = not debug_visible
+	get_parent().fastening.load_debug = debug_visible
+	apply_mechanical_settings()
+	debug_label.visible = debug_visible
+	if not debug_visible:
+		assembly_view.clear_selection()
 
 func service_target(hit: Dictionary) -> ServicePanel:
 	var part := hit.get("collider") as MechanicalComponent
@@ -597,8 +658,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if otis.vehicle_seated and event.is_action_pressed("debug_overlay"):
-		debug_visible = not debug_visible
-		debug_label.visible = debug_visible
+		toggle_development_overlay()
 		get_viewport().set_input_as_handled()
 		return
 	if otis.vehicle_seated and operation.route(event):
@@ -669,10 +729,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("debug_overlay"):
-		debug_visible = not debug_visible
-		get_parent().fastening.load_debug = debug_visible
-		apply_mechanical_settings()
-		debug_label.visible = debug_visible
+		toggle_development_overlay()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel"):
 		cancel_hold()
@@ -796,6 +853,7 @@ func handle_strap_input(event: InputEvent) -> bool:
 
 
 func handle_placement_controls(event: InputEvent) -> bool:
+	if otis.placement.alignment_input(event): return true
 	if event.is_action("interact") or event.is_action("equip_first"):
 		if event.is_action_pressed("interact") and otis.placement.installation_candidate() != null:
 			otis.placement.install_grab()

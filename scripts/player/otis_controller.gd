@@ -113,7 +113,9 @@ func target_hit(include_probe := true, reach := -1.0) -> Dictionary:
 	var shoulder := view_camera != null and view_camera.is_current() and view_camera.third_person and not view_camera.orbiting
 	var view: Camera3D = view_camera if shoulder else camera
 	var origin := view.global_position
-	var mask := 5 | AuroraProbe.SENSOR_LAYER if include_probe else 5
+	var mask := 5 | PrecisionPlacement.WORKPIECE_LAYER
+	if include_probe:
+		mask |= AuroraProbe.SENSOR_LAYER
 	if shoulder:
 		mask |= collision_mask
 	var exclusions: Array[RID] = [get_rid()]

@@ -139,6 +139,8 @@ func use(camera: Camera3D, actor: PhysicsBody3D) -> String:
 		return issue
 	rounds.pop_back()
 	var message := "INSTALLED %s #%d" % [bolt.grade.title, bolt.id]
+	if system.last_seating_mm > 0.0 or system.last_seating_degrees > 0.0:
+		message += " · SEATED"
 	var anchored := system.structural_anchor(bolt.a) != null
 	FacilitySound.play(self,&"uni_anchor" if anchored else &"uni_install",1.0,bolt.head())
 	return message + " · STRUCTURALLY ANCHORED" if anchored else message
