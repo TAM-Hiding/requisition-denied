@@ -1,5 +1,7 @@
 # Requisition Denied
 
+[Install Aurora’s optional offline dialogue and voice, or run the Engineering Test Hall playtest](docs/rd023/README.md).
+
 [Park or tow a vehicle, drive at the revised speed, and align angle iron](docs/rd022c/README.md).
 
 [Square a frame, seat a Uni-Bolt, inspect connections, and recover an overturned vehicle](docs/rd022b/README.md).

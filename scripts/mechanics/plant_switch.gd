@@ -2,6 +2,7 @@ class_name PlantSwitch
 extends StaticBody3D
 ## The maintained disconnect commands the motor. Speed belongs to the impeller,
 ## independently of the lever, so reversing a command preserves its momentum.
+signal operating_changed(running: bool)
 enum Phase { OFF, STARTING, RUNNING, STOPPING }
 const TITLES := {&"extractor": "Air extractor", &"coolant": "Coolant pump", &"generator": "Auxiliary generator"}
 const EQUIPMENT_IDS := {&"extractor": "EX-2", &"coolant": "P-2", &"generator": "AUX-01"}
@@ -115,6 +116,7 @@ func change_command(value: bool) -> void:
 		return
 	commanded = value
 	phase = Phase.STARTING if commanded else Phase.STOPPING
+	operating_changed.emit(commanded)
 	show_command()
 	FacilitySound.play(moving_part, (&"generator_start" if assembly else &"motor_start") if commanded else &"motor_stop")
 	set_process(true)

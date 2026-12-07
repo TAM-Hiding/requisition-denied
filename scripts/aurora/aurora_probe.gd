@@ -23,6 +23,7 @@ const LINES := {
 	"return": ["There you are. I was beginning to enjoy the silence.", "I'm here. What requires a second opinion?"]}
 signal transmission(line: String)
 var presentation := AuroraPresentation.new()
+var cognition := AuroraCognition.new()
 var chassis := ProbeChassis.new()
 var actor: OtisController
 var behavior := "Investigate"
@@ -109,6 +110,8 @@ func _ready() -> void:
 	desired_position = attention + Vector3(0.75, 0.57, 1.12)
 	dwell_until = 9.0
 	get_parent().activity.connect(notice)
+	add_child(cognition)
+	cognition.setup(self)
 
 func query_actions() -> Array[StringName]:
 	var actions: Array[StringName] = [&"inspect"]
@@ -125,6 +128,7 @@ func command(action: StringName) -> void:
 		following = false
 		resume_follow = false
 		ordinary_activity()
+		cognition.command(action)
 		return
 	waiting = action == &"wait_here"
 	following = not waiting
@@ -136,8 +140,9 @@ func command(action: StringName) -> void:
 	else:
 		follow_side = -follow_side
 		follow()
-		if action == &"return_to_me":
+		if action == &"return_to_me" and not (cognition.options().enhanced or cognition.options().voice):
 			speak("return")
+	cognition.command(action)
 
 func room(point: Vector3) -> String:
 	return "hall" if point.z > 6.2 else "chamber"
@@ -197,17 +202,19 @@ func notice(kind: String, point: Vector3) -> void:
 	recent_event = kind
 	var title: String = {"break": "sheared fastener", "hammer": "hammer impact", "locker": "open storage", "crane": "moving crane"}.get(kind, kind)
 	investigate(title, point, priority)
-	if LINES.has(kind) and (kind == "break" or rng.randf() < 0.60):
+	if not cognition.options().enhanced and LINES.has(kind) and (kind == "break" or rng.randf() < 0.60):
 		speak(kind)
 
 func speak(kind: String) -> void:
+	if cognition.options().enhanced and kind in ["idle", "contact"]:
+		return # Perception owns these opportunities while enhanced dialogue is active.
 	if age < speech_at or global_position.distance_to(actor.global_position) > 10.0:
 		return
 	var choices: Array = LINES[kind].duplicate()
 	choices.erase(last_line)
 	last_line = choices[rng.randi_range(0, choices.size() - 1)]
 	speech_at = age + rng.randf_range(43, 72)
-	presentation.present(self, kind, last_line)
+	cognition.authored(kind, last_line)
 
 func ordinary_activity() -> void:
 	var facility := get_parent()
@@ -358,7 +365,7 @@ func _physics_process(delta: float) -> void:
 			follow_side = -follow_side
 			set_goal("Recover", "clearance", global_position, attention)
 			dwell_until = age + 2.5
-	chassis.express(age, behavior in ["Investigate", "Observe"], linear_velocity.length(), delta, age - optic_shake_at)
+	chassis.express(age, behavior in ["Investigate", "Observe"], linear_velocity.length(), delta, age - optic_shake_at, cognition.player.playing)
 
 	presentation.tick(self,delta)
 
@@ -429,4 +436,4 @@ func _integrate_forces(body: PhysicsDirectBodyState3D) -> void:
 
 func diagnostics() -> String:
 	return "AURORA  %s · %s · %s\nGOAL %s · EVENT %s · BLOCKED %.1fs · %.1f N / %.2f Nm" % [behavior, target_name,
-		"assigned" if waiting or resume_follow else "independent", desired_position.snapped(Vector3.ONE * 0.1), recent_event, obstruction_time, thrust.length(), stabilization_torque.length()]
+		"assigned" if waiting or resume_follow else "independent", desired_position.snapped(Vector3.ONE * 0.1), recent_event, obstruction_time, thrust.length(), stabilization_torque.length()] + "\n" + cognition.diagnostics()

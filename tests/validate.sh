@@ -38,6 +38,10 @@ run_check --headless --path . --script tests/validate_equipment_interaction.gd
 run_check --headless --path . --script tests/validate_equipment_refinement.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_maintenance.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_aurora.gd
+run_check --headless --path . --script tests/validate_aurora_settings.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_aurora_dialogue.gd
+python3 tests/validate_aurora_memory_restart.py
+python3 tools/aurora_ai/voice_checks.py
 run_check --headless --path . --script tests/validate_main_menu.gd
 bash tests/validate_linux_launcher.sh
 run_check --headless --path . --script tests/validate_satchel.gd

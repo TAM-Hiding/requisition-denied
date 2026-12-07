@@ -1,6 +1,8 @@
 class_name ScrapSupply
 extends Node3D
 
+signal delivered(part: InteractableObject)
+
 const INDUSTRIAL_PAD := Vector3(0, 0, 9.5)
 const INDUSTRIAL_PAD_WIDTH := 9.60
 const INDUSTRIAL_PAD_DEPTH := 1.40
@@ -105,6 +107,8 @@ func request_delivery(index: int, quantity := 1, mode := "single", vehicle := fa
 			pallet = body
 		else:
 			parts.append(body)
+	for part in parts:
+		delivered.emit(part)
 	return {"ok":true,"error":"","parts":parts,"pallet":pallet,"probes":finder.probes}
 
 func plan_pallet(finder: DeliverySearch, entry: Dictionary, quantity: int) -> Array[Dictionary]:

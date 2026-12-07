@@ -3,7 +3,7 @@ extends VBoxContainer
 
 signal browse_requested
 ## CRT controls over the existing live configuration and JSON storage.
-const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT", "AUDIO"]
+const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT", "AUDIO", "AURORA"]
 const INSTALLATION_LABELS := {
 	"acquisition_distance_m": "Acquisition distance (m)",
 	"snap_distance_m": "Snap distance (m)",
@@ -23,6 +23,8 @@ var settings: MechanicalInteractionSettings
 var scrap_supply: ScrapSupply
 var show_scrap_cleanup := true
 var lighting_choice := OptionButton.new()
+var aurora_profile := OptionButton.new()
+var aurora_voice := OptionButton.new()
 var removal_choice := OptionButton.new()
 var cleanup_pending := false
 var pages: Array[ScrollContainer] = []
@@ -107,6 +109,7 @@ func _ready() -> void:
 		add_number(audio_page,"audio",category,category + " volume (%)",Vector2(0,100),1.0)
 	add_button(audio_page, "SAVE AUDIO SETTINGS", save)
 
+	build_aurora_page(page(5))
 	var development := page(3)
 	add_toggle(development, "recovery", "autosave_enabled", "Enable development recovery autosaves")
 	add_number(development, "recovery", "autosave_minutes", "Recovery interval (minutes)", Vector2(1, 60), 1)
@@ -140,6 +143,51 @@ func _ready() -> void:
 	settings.changed.connect(refresh)
 	refresh()
 	show_settings(0)
+
+func build_aurora_page(parent: Container) -> void:
+	add_toggle(parent, "aurora", "enhanced", "Generate contextual remarks with a local language model")
+	add_toggle(parent, "aurora", "voice", "Speak Aurora’s remarks")
+	add_toggle(parent, "aurora", "subtitles", "Show Aurora subtitles")
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var label := Label.new()
+	label.text = "Local model profile"
+	label.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(label)
+	aurora_profile.add_item("Small · 0.6B")
+	aurora_profile.add_item("Medium · 1.7B")
+	row.add_child(aurora_profile)
+	aurora_profile.item_selected.connect(func(index: int) -> void:
+		update_field("aurora", "profile", MechanicalInteractionSettings.AURORA_PROFILES[index]))
+	var voice_row := HBoxContainer.new()
+	parent.add_child(voice_row)
+	var voice_label := Label.new()
+	voice_label.text = "Speaking voice"
+	voice_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	voice_row.add_child(voice_label)
+	aurora_voice.add_item("LJSpeech · neural")
+	aurora_voice.add_item("SLT · compact")
+	voice_row.add_child(aurora_voice)
+	aurora_voice.item_selected.connect(func(index: int) -> void:
+		update_field("aurora", "voice_profile", MechanicalInteractionSettings.AURORA_VOICES[index]))
+	var labels := {
+		"minimum_interval": "Minimum time between remarks (s)",
+		"opportunity_percent": "Chance to consider an observation (%)",
+		"topic_cooldown": "Time before revisiting a topic (s)",
+		"max_consecutive": "Remarks before a quiet interval",
+	}
+	for key: String in labels:
+		add_number(parent, "aurora", key, labels[key], MechanicalInteractionSettings.AURORA_LIMITS[key], 1)
+	add_text(parent, "Install optional language assets using the RD-023 setup guide. Voice also works with authored lines.")
+	add_button(parent, "SAVE AURORA SETTINGS", save)
+	if show_scrap_cleanup:
+		add_button(parent, "CLEAR GENERATED VOICE CACHE", func() -> void:
+			var probe: AuroraProbe = get_tree().current_scene.get("aurora")
+			if is_instance_valid(probe) and is_instance_valid(probe.get("cognition")):
+				if probe.get("cognition").clear_voice_cache():
+					message.text = "Requested voice cache cleanup."
+				else:
+					message.text = "Voice worker busy or unavailable. Try again after the current line.")
 
 func page(index: int) -> VBoxContainer:
 	var column := VBoxContainer.new()
@@ -192,6 +240,8 @@ func add_button(parent: Container, caption: String, callback: Callable) -> void:
 	button.pressed.connect(callback)
 
 func refresh() -> void:
+	aurora_voice.select(MechanicalInteractionSettings.AURORA_VOICES.find(settings.values.aurora.voice_profile))
+	aurora_profile.select(MechanicalInteractionSettings.AURORA_PROFILES.find(settings.values.aurora.profile))
 	lighting_choice.select(FacilityLighting.MODES.find(settings.values.lighting))
 	removal_choice.select(MechanicalInteractionSettings.REMOVAL_OPTIONS.find(settings.values.controls.removal_behavior))
 	for key: String in fields:

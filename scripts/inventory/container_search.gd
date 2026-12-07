@@ -1,6 +1,7 @@
 class_name ContainerSearch
 extends PanelContainer
 ## World inspection reuses the satchel's isolated physics and extraction gate.
+signal opened_container(target: InteractableObject)
 var actor: OtisController
 var body: InteractableObject
 var bag: BagView
@@ -119,6 +120,7 @@ func enter(target: InteractableObject, hud: Control) -> String:
 	show()
 	feedback.text = "LMB drag · wheel to lift · RMB plow · MMB orbit"
 	refresh_header()
+	opened_container.emit(body)
 	return ""
 
 func refresh_header() -> void:

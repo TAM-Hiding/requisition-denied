@@ -691,7 +691,9 @@ func terminal_preferences() -> void:
 	var screen := station.screen_ui
 	screen.show_section("Settings")
 	var panel := screen.settings_panel
-	check(panel.visible and panel.tabs.get_child_count() == 5 and (panel.tabs.get_child(4) as Button).text == "AUDIO", "CRT Settings exposes all five pages including Audio")
+	check(panel.visible and panel.tabs.get_child_count() == 6
+		and (panel.tabs.get_child(4) as Button).text == "AUDIO"
+		and (panel.tabs.get_child(5) as Button).text == "AURORA", "CRT Settings exposes the Audio and Aurora pages")
 	panel.show_settings(1)
 	check(panel.pages[1].visible and panel.fields.has("snap_distance_m") and panel.fields.has("snap_duration_seconds"),
 		"Mechanical fields remain accessible")

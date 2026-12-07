@@ -1,6 +1,7 @@
 class_name FasteningSystem
 extends Node3D
 
+signal bolt_installed(bolt: InstalledFastener)
 signal bolt_failed(bolt: InstalledFastener)
 ## The logical graph owns fastener records. Each connected island has one
 ## simulated collider and no internal physics joints.
@@ -252,6 +253,7 @@ func install(bolt: InstalledFastener, origin: Vector3, direction: Vector3, reach
 	if new_connection:
 		connections.append(group)
 		rebuild()
+	bolt_installed.emit(bolt)
 	return ""
 
 func attach_visual(bolt: InstalledFastener, visual: Node3D) -> void:

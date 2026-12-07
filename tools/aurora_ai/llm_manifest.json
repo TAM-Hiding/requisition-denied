@@ -1,0 +1,25 @@
+{
+  "runtime": {
+    "version": "b6780",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b6780/llama-b6780-bin-ubuntu-x64.zip",
+    "sha256": "6d910a79269da4989f0831b78b0ad747489ec5735c1895be912e4962a0eb59f3"
+  },
+  "small": {
+    "repository": "bartowski/Qwen_Qwen3-0.6B-GGUF",
+    "revision": "60b85c0e3d8fe0f6474f406922a26d12aca4550d",
+    "filename": "Qwen_Qwen3-0.6B-Q4_K_M.gguf",
+    "size": 484220320,
+    "sha256": "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14",
+    "license_url": "https://huggingface.co/Qwen/Qwen3-0.6B/resolve/c1899de289a04d12100db370d81485cdf75e47ca/LICENSE",
+    "license_sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+  },
+  "medium": {
+    "repository": "bartowski/Qwen_Qwen3-1.7B-GGUF",
+    "revision": "dcb19155b962dbb6389f4691a982043a8e651022",
+    "filename": "Qwen_Qwen3-1.7B-Q4_K_M.gguf",
+    "size": 1282439584,
+    "sha256": "72c5c3cb38fa32d5256e2fe30d03e7a64c6c79e668ad84057e3bd66e250b24fb",
+    "license_url": "https://huggingface.co/Qwen/Qwen3-1.7B/resolve/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e/LICENSE",
+    "license_sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+  }
+}
