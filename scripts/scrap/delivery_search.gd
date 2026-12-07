@@ -24,7 +24,6 @@ func _init(world: World3D, at: Transform3D, extent: Vector2) -> void:
 	pad = extent
 	_query.collision_mask = MASK
 	_query.margin = MARGIN
-
 	scan_enclosures()
 
 func scan_enclosures() -> void:
@@ -49,7 +48,8 @@ func scan_enclosures() -> void:
 				only_shape = body.get_child(0) as CollisionShape3D
 			if only_shape != null and only_shape.shape is BoxShape3D and not only_shape.disabled:
 				var relative := datum.affine_inverse()*only_shape.global_transform
-				var aligned := absf(relative.basis.y.y)>0.99999 and (absf(relative.basis.x.x)>0.99999 or absf(relative.basis.x.z)>0.99999)
+				var axes := relative.basis.orthonormalized()
+				var aligned := absf(axes.y.y)>0.99999 and (absf(axes.x.x)>0.99999 or absf(axes.x.z)>0.99999)
 				if aligned:
 					var size: Vector3 = only_shape.shape.size
 					solid_boxes.append(relative*AABB(-size/2.0,size))
@@ -127,10 +127,10 @@ func overlaps_reserved(rect: Rect2) -> bool:
 func fits(pose: Transform3D, bounds: AABB, components: Array) -> bool:
 	var occupied := pose*bounds
 	var ceiling := occupied.end.y
-	occupied.position.y = 0.0
-	occupied.size.y = ceiling
+	occupied.position.y = FLOOR_CLEARANCE
+	occupied.size.y = maxf(ceiling-FLOOR_CLEARANCE,0.001)
 	for solid in solid_boxes:
-		if solid.position.y <= FLOOR_CLEARANCE and solid.end.y >= ceiling and solid.position.x<=occupied.position.x and solid.end.x>=occupied.end.x and solid.position.z<=occupied.position.z and solid.end.z>=occupied.end.z:
+		if solid.encloses(occupied):
 			return false
 	for enclosure in enclosures:
 		if enclosure.intersects(occupied):
