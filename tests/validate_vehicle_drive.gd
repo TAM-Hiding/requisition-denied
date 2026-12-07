@@ -1,4 +1,8 @@
 extends SceneTree
+# The Stage II battery flange needs 2.75 mm beyond the middle seat's
+# footprint. Place it 10 mm aft of the rear plate center for 7.25 mm clearance.
+const REAR_PACK_OFFSET := Vector3(0,0.023,0.010)
+
 ## Production bolt graph, tire contacts, moving support, cargo, power and fault tests.
 var facility: Node3D
 var drive: VehicleDrive
@@ -256,7 +260,7 @@ func bolt_at(part: InteractableObject, local: Vector3, expected: PhysicsBody3D, 
 func modules_and_cargo() -> void:
 	await reset()
 	var rear: InteractableObject = reference.plates[2]
-	var fresh:=new_module("veh_battery_2",rear,Vector3(0,0.023,0))
+	var fresh:=new_module("veh_battery_2",rear,REAR_PACK_OFFSET)
 	await frames(70)
 	var cfg := drive.configuration(cluster)
 	check(cfg.batteries.size()==1 and fresh.storage_owner==null and not fresh.fastened,

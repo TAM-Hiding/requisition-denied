@@ -21,6 +21,8 @@ The installer checks the workpiece's individual colliders along the translation 
 | Previously assembled plate islands | Joined without repositioning either established island |
 | Historic disk checkpoint | A genuine RD-022A Grade 8 joint retained 6.00553 mm and 2.00000° after loading in RD-022B |
 
+The Stage II dual-battery speed trial also exposed an existing intersection outside the bore. The centered battery flange entered the seat base by 2.75 mm before the bolt was fired. The regression now verifies that this placement is rejected without moving the battery or consuming the round. Placing the pack 10 mm farther aft clears the seat while keeping the flange on the same deck.
+
 The fixed-step seating regression checks both movable-primary and movable-backing cases, protected anchors, original shank and material restrictions, and no unintended post-install acceleration. The tool interaction suite exercises the held, query-only preview through normal equip, aim, fire and ownership transfer. One iteration starts with a 6 mm gap and checks the new seated pose. The other fifteen retain their original 8 mm spacing. The paired screenshots below use a close inspection camera in the hall and the production flat-plate recipes.
 
 | Before installation | After the Grade 8 bolt |
@@ -33,3 +35,5 @@ Run the normal regressions with `tests/validate_fastener_seating.gd` and `tests/
 godot --headless --fixed-fps 60 --path /path/to/rd022a --script /path/to/current/tests/fixtures/rd022b/seating_checkpoint.gd -- write /tmp/historic-joint.json
 godot --headless --fixed-fps 60 --path /path/to/current --script /path/to/current/tests/fixtures/rd022b/seating_checkpoint.gd -- read /tmp/historic-joint.json
 ```
+
+On the reference chassis, fit a second Stage II battery **10 mm aft of the rear plate center**. A centered pack gives the Uni-Bolt a clear bore through the deck, but its mounting flange overlaps the OS-1 seat base. Jolt measured 2.751 mm of penetration into that other compound member before the first seating step. Moving the same pack aft leaves 7.25 mm between flanges, with the battery base still wholly on the rear plate. The speed regression checks rejection of the centered pack, then installs it in the clear location and drives using both batteries.

@@ -67,7 +67,7 @@ func trials() -> void:
 	await reset(TRACK_OFFSET)
 	await approach_then_stop("seated_matched_stop")
 	var rear: InteractableObject = reference.plates[2]
-	var cargo := new_module("veh_battery_2",rear,Vector3(0,0.023,0))
+	var cargo := new_module("veh_battery_2",rear,REAR_PACK_OFFSET)
 	await frames(65)
 	var relative := rear.to_local(cargo.global_position)
 	await approach_then_stop("cargo_matched_stop")
@@ -123,7 +123,20 @@ func stage_two(rider_mass: float) -> void:
 	await reset(offset)
 	var rear: InteractableObject = second.plates[2]
 	var extra := new_module("veh_battery_2",rear,Vector3(0,0.023,0))
-	if bolt_at(extra,Vector3(0.17,0.025,0.085),extra,rear)==null:
+	var bore := Vector3(0.17,0.025,0.085)
+	if not baseline:
+		# The bore is over clear deck, but the front rim already intersects
+		# the OS-1 seat on a different member of this same chassis.
+		var system: FasteningSystem = facility.fastening
+		var pose := extra.global_transform
+		var round := system.create_round(FasteningTool.GRADES[1])
+		var blocked := system.install(round,extra.to_global(bore),-extra.global_basis.y,0.15)
+		check(blocked.begins_with("SEATING BLOCKED") and not extra.fastened
+			and round.state==InstalledFastener.State.RECOVERED and extra.global_transform.is_equal_approx(pose),
+			"Stage II battery seating rejects an intersecting seat flange without moving the pack")
+	extra.global_transform = rear.global_transform.translated_local(REAR_PACK_OFFSET)
+	facility.fastening.sync_body_transform(extra)
+	if bolt_at(extra,bore,extra,rear)==null:
 		return
 	await frames(50)
 	var strong := await sample_run("stage_ii_wheels_dual_cells",Vector2.DOWN,0,540)
