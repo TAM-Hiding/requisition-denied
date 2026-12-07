@@ -6,6 +6,7 @@ const HOLD_THRESHOLD_USEC := 200000
 # Selected by the eye and fastener rays. A frozen precision preview must
 # never become an infinite-mass support for a dynamic vehicle or crane load.
 const WORKPIECE_LAYER := 1 << 10
+const FACE_CONTACT_FRACTION := 0.025
 const MIN_RESPONSE := 0.30
 @export var minimum_distance := 0.45
 @export var maximum_distance := 3.0
@@ -474,6 +475,7 @@ func update_preview(delta: float) -> void:
 		_recovering_stock = not valid
 		return
 	_resume_offset *= exp(-5.0 * delta)
+	var was_mating := alignment.mode == PlacementAlignment.Mode.FACE and not alignment.bypass
 	var goal := alignment.motion_goal(self,item,pose,target_position())
 	var displacement := (goal - pose.origin) * (1.0 - exp(-follow_speed * response * delta))
 	# Let a preview that Otis has walked into escape along a clear world route.
@@ -483,8 +485,15 @@ func update_preview(delta: float) -> void:
 	var start := pose.origin
 	pose = _clearance.slide(pose, displacement, mask)
 	var blocked := requested - (pose.origin - start)
-	if is_grabbing() and physics_frame != _contact_spent_frame and blocked.length_squared() > 0.000001:
-		var hit := _clearance.push_contact(pose, blocked, spare_newtons, actor.chassis.floor_force(carried_gear_kg()), delta)
+	if was_mating and not blocked.is_zero_approx():
+		# The swept solver clips the entire request. Only the operator's
+		# tangential input can do contact work against a flange or rail.
+		var direction := blocked.normalized()
+		blocked = direction * clampf(alignment.face_input_travel.dot(direction), 0.0, blocked.length())
+	if is_grabbing() and not actor.tool_aiming and physics_frame != _contact_spent_frame and blocked.length_squared() > 0.000001:
+		var fraction := FACE_CONTACT_FRACTION if was_mating else 1.0
+		var floor_newtons := actor.chassis.floor_force(carried_gear_kg())
+		var hit := _clearance.push_contact(pose, blocked, spare_newtons * fraction, floor_newtons * fraction, delta)
 		contact_impulse_ns = hit.get("impulse", 0.0)
 		if contact_impulse_ns > 0.0:
 			_contact_spent_frame = physics_frame

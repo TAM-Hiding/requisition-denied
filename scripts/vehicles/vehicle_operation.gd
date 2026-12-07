@@ -1,10 +1,14 @@
 class_name VehicleOperation
 extends Node
 ## Seat ownership, operator input and local floor navigation all use the drive's command port.
+const SENSING_RANGE_M := 12.0
+const NOSE_MARGIN_M := 0.85
+const REACTION_SECONDS := 0.20
+const DETOUR_MPS := 1.2
 const MAX_SEAT_LINEAR_MPS := 0.55
 const MAX_SEAT_ANGULAR_RADPS := 0.45
 const MIN_SEAT_UP_DOT := 0.72
-const ACTIONS: Array[StringName] = [&"mount_seat", &"vehicle_diagnostics", &"follow_otis", &"go_there", &"stop_vehicle", &"resume_vehicle", &"recharge_battery"]
+const ACTIONS: Array[StringName] = [&"mount_seat", &"vehicle_diagnostics", &"follow_otis", &"go_there", &"stop_vehicle", &"resume_vehicle", &"park_vehicle", &"select_neutral", &"recharge_battery"]
 const KEYS := {KEY_W: "forward", KEY_S: "back", KEY_A: "left", KEY_D: "right", KEY_Q: "yaw_left", KEY_E: "yaw_right", KEY_SPACE: "brake", KEY_SHIFT: "precision"}
 var facility: Node
 var actor: OtisController
@@ -15,6 +19,9 @@ var designating: VehicleModule
 var exterior := true
 var look := Vector2(0, -0.18)
 var keys := {}
+var _manual_active := false
+var seated_neutral := false
+var _input_suspended := false
 var last_status := ""
 var _prior_eye := Transform3D.IDENTITY
 var _mask := 0
@@ -35,7 +42,7 @@ func actions(part: InteractableObject) -> Array[StringName]:
 		result.append(&"vehicle_diagnostics")
 		match part.module_kind:
 			"seat": result.push_front(&"mount_seat")
-			"cluster": result.append_array([&"follow_otis", &"go_there", &"stop_vehicle", &"resume_vehicle"])
+			"cluster": result.append_array([&"follow_otis", &"go_there", &"stop_vehicle", &"resume_vehicle", &"park_vehicle", &"select_neutral"])
 			"battery":
 				if OS.is_debug_build() or String(ProjectSettings.get_setting("application/config/version","")).ends_with("-dev"):
 					result.append(&"recharge_battery")
@@ -54,15 +61,27 @@ func act(part: VehicleModule, action: StringName) -> String:
 		&"go_there":
 			designating = part
 			return "Aim at hall floor and left-click to designate. Esc cancels."
+		&"park_vehicle", &"select_neutral":
+			return select_parking(part, action == &"park_vehicle")
 		&"stop_vehicle":
-			if assignments.has(part): assignments[part].paused = true
-			facility.vehicle_drive.command(part, Vector2.ZERO, 0, true, "stop")
-			return "Vehicle stopped."
+			return select_parking(part,true)
 		&"resume_vehicle":
 			if not assignments.has(part): return "No saved follow or destination assignment."
 			assignments[part].paused = false
 			return "Vehicle assignment resumed."
 	return ""
+
+func select_parking(cluster: VehicleModule, park: bool) -> String:
+	if not is_instance_valid(cluster) or not facility.vehicle_drive.set_parking_brake(cluster,park):
+		return "No connected vehicle controller."
+	if assignments.has(cluster): assignments[cluster].paused = true
+	if cluster == controller:
+		keys.clear()
+		_manual_active = false
+		_input_suspended = false
+		seated_neutral = not park
+	if not park: return "Neutral selected."
+	return "Parking brake engaged." if cluster.parking_brake else "Braking to park."
 
 func assign(cluster: VehicleModule, mode: String, target := Vector3.ZERO) -> String:
 	if cluster == null or cluster.module_kind != "cluster" or mode not in ["follow", "go"]:
@@ -81,10 +100,10 @@ func diagnostics(part: VehicleModule) -> String:
 	var translation: Vector2 = config.get("translation",Vector2.ZERO)
 	var body := config.get("root") as RigidBody3D
 	var ground_speed := Vector2(body.linear_velocity.x,body.linear_velocity.z).length() if body != null else 0.0
-	var mode := String(config.get("mode","idle")).capitalize()
+	var mode := String(config.get("operating_state","Neutral"))
 	if actor.vehicle_seated and cluster == controller and keys.has("precision"):
 		mode += " · PRECISION"
-	var request := "Brake" if config.get("brake",false) else "Neutral"
+	var request := "No drive input"
 	if not translation.is_zero_approx() or absf(float(config.get("yaw",0))) > 0.01:
 		request = "Right %+.1f   Forward %+.1f   Yaw %+.1f" % [translation.x,translation.y,float(config.yaw)]
 	return "%s  ·  %s  ·  %.2f m/s\n%s\n%d/%d wheels grounded  ·  %.1f kg  ·  %.0f N traction\n%d pack(s)  ·  %.1f Wh  ·  %.0f / %.0f W%s" % [
@@ -122,7 +141,10 @@ func mount(part: VehicleModule, restoring := false) -> String:
 	look = Vector2(0,-0.18)
 	if assignments.has(cluster): assignments[cluster].paused = true
 	facility.vehicle_drive.set_operator(seat, actor.supporting_load_kg())
-	facility.vehicle_drive.command(cluster, Vector2.ZERO, 0, true, "manual")
+	_manual_active = false
+	seated_neutral = false
+	_input_suspended = false
+	facility.vehicle_drive.clear_command(cluster)
 	attach_pose()
 	return ""
 
@@ -145,7 +167,14 @@ func _physics_process(_delta: float) -> void:
 			if keys.has("precision"):
 				translation *= VehicleDrive.PRECISION_FACTOR
 				yaw *= VehicleDrive.PRECISION_FACTOR
-			facility.vehicle_drive.command(controller, translation, yaw, keys.has("brake") or (translation.is_zero_approx() and yaw == 0), "manual")
+			var moving := not translation.is_zero_approx() or yaw != 0.0
+			if moving or keys.has("brake"):
+				_manual_active = true
+				seated_neutral = false
+			elif _manual_active and not _input_suspended:
+				facility.vehicle_drive.set_parking_brake(controller,true)
+				_manual_active = false
+			facility.vehicle_drive.command(controller, translation, yaw, keys.has("brake") or _input_suspended, "manual")
 	for cluster in assignments.keys():
 		if not is_instance_valid(cluster) or cluster.is_queued_for_deletion():
 			assignments.erase(cluster)
@@ -200,7 +229,10 @@ func dismount(forced := false) -> String:
 			# The seat no longer drives. Retry a physical egress each tick as debris settles.
 			if is_instance_valid(seat): attach_pose()
 		return "No clear standing exit. Move the obstruction."
-	if is_instance_valid(controller): facility.vehicle_drive.clear_command(controller)
+	if is_instance_valid(controller):
+		facility.vehicle_drive.clear_command(controller)
+		if not forced and not seated_neutral:
+			facility.vehicle_drive.set_parking_brake(controller,true)
 	if is_instance_valid(seat): facility.vehicle_drive.set_operator(seat, 0.0)
 	actor.vehicle_seated = false
 	actor.collision_mask = _mask
@@ -249,10 +281,17 @@ func safe_exit(allow_fall := false) -> Dictionary:
 	return {}
 
 func suspend_input() -> void:
+	_input_suspended = not seated_neutral
 	keys.clear()
 	designating = null
 	if is_instance_valid(controller):
-		facility.vehicle_drive.command(controller,Vector2.ZERO,0.0,true,"manual")
+		facility.vehicle_drive.command(controller,Vector2.ZERO,0.0,_input_suspended,"manual")
+
+func resume_input() -> void:
+	if _input_suspended and is_instance_valid(controller):
+		facility.vehicle_drive.set_parking_brake(controller,true)
+	_manual_active = false
+	_input_suspended = false
 
 func route(event: InputEvent) -> bool:
 	if actor.vehicle_seated:
@@ -262,8 +301,12 @@ func route(event: InputEvent) -> bool:
 		elif event is InputEventKey and not event.echo:
 			var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 			if KEYS.has(key):
-				if event.pressed: keys[KEYS[key]] = true
+				if event.pressed:
+					_input_suspended = false
+					keys[KEYS[key]] = true
 				else: keys.erase(KEYS[key])
+			elif key in [KEY_N,KEY_P] and event.pressed:
+				last_status = select_parking(controller,key == KEY_P)
 			elif key == KEY_C and event.pressed: exterior = not exterior
 			elif key == KEY_F and event.pressed: last_status = dismount()
 			elif key == KEY_ESCAPE and event.pressed:
@@ -295,6 +338,9 @@ func hall_floor(hit: Dictionary) -> bool:
 	return absf(room.to_local(hit.position).y) < 0.16
 
 func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
+	if entry.paused:
+		entry.status = "Stopped"
+		return
 	var frame := Engine.get_physics_frames()
 	# Re-sample live geometry at 20 Hz; drive commands remain valid for 250 ms.
 	if not entry.paused and frame < int(entry.get("next_scan",0)):
@@ -322,19 +368,23 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 			var root := config.root as RigidBody3D
 			var velocity := Vector3(root.linear_velocity.x,0,root.linear_velocity.z)
 			var speed := velocity.length()
-			var force := minf(config.traction_n,config.available_w / maxf(speed,0.85))
-			var deceleration := clampf(0.75 * force / maxf(config.mass_kg,1.0),0.18,3.0)
-			var stopping := 0.20 * speed + speed * speed / (2.0 * deceleration)
-			var lookahead := clampf(0.85 + stopping, 0.85, 7.5)
+			var motor_force := 0.0
+			for wheel: VehicleModule in config.wheels:
+				if config.wheel_loads.get(String(wheel.definition.object_id),0.0) > 1.0:
+					motor_force += wheel.motor_force_n * 0.7071
+			var force := minf(motor_force,minf(config.traction_n,config.available_w / maxf(speed,0.85)))
+			var deceleration := clampf(0.75 * force / maxf(config.mass_kg,1.0),0.05,3.0)
+			var stopping := REACTION_SECONDS * speed + speed * speed / (2.0 * deceleration)
+			var lookahead := minf(NOSE_MARGIN_M + stopping,SENSING_RANGE_M)
 			var path := navigation_path(cluster,entry,direction,velocity,lookahead)
 			if not path.is_zero_approx():
 				var follow_speed := maxf(0.0,actor.velocity.dot(direction)) if entry.mode == "follow" else 0.0
-				var goal_speed := minf(sqrt(2.0 * deceleration * (distance-stop)),follow_speed + (distance-stop)*1.50 + 0.15)
-				var sensor_speed := sqrt(2.0 * deceleration * 6.0)
+				var goal_speed := minf(approach_speed(deceleration,distance-stop),follow_speed + (distance-stop)*1.50 + 0.15)
+				var sensor_speed := approach_speed(deceleration,SENSING_RANGE_M-NOSE_MARGIN_M)
 				var demand := minf(0.86,minf(goal_speed,sensor_speed) / VehicleDrive.MAX_SPEED)
 				state = "Following" if entry.mode == "follow" else "Driving to destination"
 				if entry.has("detour_side"):
-					demand = minf(demand,0.32)
+					demand = minf(demand,DETOUR_MPS / VehicleDrive.MAX_SPEED)
 					state = "Avoiding obstruction"
 				var local := cluster.global_basis.inverse() * path
 				command = Vector2(local.x,-local.z).normalized() * demand
@@ -342,7 +392,15 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 	elif not entry.paused:
 		state = String(config.get("status","Drive unavailable"))
 	entry.status = state
+	if state in ["Holding follow distance","Destination reached"]:
+		facility.vehicle_drive.set_parking_brake(cluster,true)
+		return
 	facility.vehicle_drive.command(cluster, command, 0.0, command.is_zero_approx(), "autonomous")
+
+# Inverse of reaction distance plus constant-deceleration stopping distance.
+func approach_speed(deceleration: float, distance: float) -> float:
+	var reaction := deceleration * REACTION_SECONDS
+	return sqrt(reaction * reaction + 2.0 * deceleration * maxf(distance,0.0)) - reaction
 
 func navigation_path(cluster: VehicleModule, entry: Dictionary, direct: Vector3, velocity: Vector3, lookahead: float) -> Vector3:
 	var root := facility.fastening.physics_root(cluster) as RigidBody3D
@@ -454,7 +512,7 @@ func capture() -> Dictionary:
 		var entry: Dictionary = assignments[cluster]
 		var target: Vector3 = entry.target
 		entries.append({"cluster":WorldEntities.id_for(cluster),"mode":entry.mode,"paused":entry.paused,"target":[target.x,target.y,target.z]})
-	return {"seat":WorldEntities.id_for(seat) if is_instance_valid(seat) else "", "camera":"exterior" if exterior else "first", "assignments":entries}
+	return {"seat":WorldEntities.id_for(seat) if is_instance_valid(seat) else "", "camera":"exterior" if exterior else "first", "seated_neutral":is_instance_valid(seat) and seated_neutral, "assignments":entries}
 
 func restore(data: Dictionary) -> String:
 	keys.clear()
@@ -466,5 +524,7 @@ func restore(data: Dictionary) -> String:
 		var target: Array = entry.target
 		assignments[cluster] = {"mode":entry.mode, "paused":entry.paused, "target":Vector3(target[0],target[1],target[2]), "status":"Restored"}
 	if not String(data.get("seat","")).is_empty():
-		return mount(WorldEntities.resolve(facility,data.seat) as VehicleModule, true)
+		var issue := mount(WorldEntities.resolve(facility,data.seat) as VehicleModule, true)
+		if issue.is_empty(): seated_neutral = data.get("seated_neutral",false)
+		return issue
 	return ""

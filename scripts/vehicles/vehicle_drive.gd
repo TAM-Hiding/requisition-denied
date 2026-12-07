@@ -4,11 +4,15 @@ extends Node
 ## including reactions on loose cargo/supports, are applied at their patches.
 
 const STANDBY_W := 4.0
-const MAX_SPEED := 3.8
+const MAX_SPEED := 5.7
+const ROLLING_DAMP_PER_SECOND := 0.07
 const PRECISION_FACTOR := 0.25
 const MAX_YAW := 1.05
 const TIRE_GRIP := 0.78
 const COMMAND_AGE := 0.25
+const PARK_LINEAR_LIMIT := 0.16
+const PARK_ANGULAR_LIMIT := 0.18
+const PARK_FLEX_M := 0.009
 const UP_ALIGNMENT := 0.70
 var _facility: Node
 var _fastening: FasteningSystem
@@ -16,6 +20,7 @@ var _revision := -1
 var _dirty := true
 var _islands := {}
 var _commands := {}
+var _park_after_stop := {}
 var _clock := 0.0
 var _seated: VehicleModule
 var _occupant_kg := 0.0
@@ -91,8 +96,14 @@ func _sync() -> void:
 				if not old.has(root) or not old[root].batteries.has(cell):
 					FacilitySound.play(cell,&"switch",0.34)
 		_islands[root] = data
+		if data.cluster and data.installed and not data.wheels.is_empty() and data.cluster.park_on_commission:
+			data.cluster.park_on_commission = false
+			if data.cluster.parking_brake and not _slow_for_park(data):
+				data.cluster.parking_brake = false
+				_park_after_stop[data.cluster] = true
 		_supply(data,1.0/60.0)
 		_status(data)
+		_select_state(data,_commands.get(data.cluster,{}))
 	_restore_rotation(rolling_roots)
 	for data: Dictionary in old.values():
 		for wheel in data.wheels:
@@ -101,6 +112,9 @@ func _sync() -> void:
 	for cluster in _commands.keys():
 		if not is_instance_valid(cluster) or configuration_cached(cluster).cluster != cluster:
 			_commands.erase(cluster)
+	for cluster in _park_after_stop.keys():
+		if not is_instance_valid(cluster) or configuration_cached(cluster).cluster != cluster:
+			_park_after_stop.erase(cluster)
 	if _occupant_kg > 0.0 and not is_instance_valid(_seated):
 		set_operator(null,0.0)
 	if is_instance_valid(_seated):
@@ -109,6 +123,10 @@ func _sync() -> void:
 			_add_ballast(seat_config)
 		else:
 			set_operator(_seated,0)
+
+func can_roll_under_push(body: RigidBody3D) -> bool:
+	var data: Dictionary = _islands.get(body,{})
+	return int(data.get("grounded",0)) >= 2 and not body.has_meta(CraneRigging.ATTACHED_META)
 
 func saved_rotation_locked(body: RigidBody3D) -> bool:
 	return _unlocked_roots.has(body) or body.lock_rotation
@@ -126,7 +144,9 @@ func _restore_rotation(rolling_roots: Dictionary) -> void:
 func _restore_damping(body) -> void:
 	if _rolling_damping.has(body):
 		if is_instance_valid(body):
-			body.linear_damp = _rolling_damping[body]
+			var authored: Dictionary = _rolling_damping[body]
+			body.linear_damp = authored.amount
+			body.linear_damp_mode = authored.mode
 		_rolling_damping.erase(body)
 
 func _rank(data: Dictionary) -> int:
@@ -150,7 +170,8 @@ func _empty(root: PhysicsBody3D) -> Dictionary:
 		"installed":false,"authority_rank":0,"powered":false,"status":"CONTROL CLUSTER OFFLINE","mass_kg":0.0,"occupant_kg":0.0,
 		"charge_wh":0.0,"capacity_wh":0.0,"power_w":0.0,"available_w":0.0,"traction_n":0.0,
 		"applied_n":0.0,"grounded":0,"slip":0.0,"power_limited":false,"mode":"idle","translation":Vector2.ZERO,
-		"yaw":0.0,"brake":false,"fault":"","audio_due":0.0,"running":false,"low_power":false,"roller_at":0.0,"wheel_loads":{}}
+		"parking_brake":false,"operating_state":"Neutral","parking_force_n":0.0,"parking_capacity_n":0.0,
+		"parking_slip":0.0,"tire_flex":{},"yaw":0.0,"brake":false,"fault":"","audio_due":0.0,"running":false,"low_power":false,"roller_at":0.0,"wheel_loads":{}}
 
 func configuration_cached(part: VehicleModule) -> Dictionary:
 	var root := _fastening.physics_root(part)
@@ -168,8 +189,64 @@ func command(cluster: VehicleModule, translation: Vector2, yaw: float, brake := 
 	var data := configuration(cluster)
 	if not is_instance_valid(cluster) or data.cluster != cluster or not translation.is_finite() or not is_finite(yaw):
 		return
+	if not brake and (not translation.is_zero_approx() or not is_zero_approx(yaw)):
+		if cluster.parking_brake or _park_after_stop.has(cluster):
+			set_parking_brake(cluster,false)
 	_commands[cluster] = {"translation":translation.limit_length(1.0),"yaw":clampf(yaw,-1,1),
 		"brake":brake,"mode":mode,"at":_clock}
+
+func parking_requested(cluster: VehicleModule) -> bool:
+	if not _park_after_stop.has(cluster): return false
+	var data := configuration(cluster)
+	return _park_after_stop.has(cluster) and data.cluster == cluster and data.installed and not data.wheels.is_empty()
+
+func set_parking_brake(cluster: VehicleModule, engaged: bool) -> bool:
+	var data := configuration(cluster)
+	if not is_instance_valid(cluster) or data.cluster != cluster or not data.installed or data.wheels.is_empty():
+		return false
+	_commands.erase(cluster)
+	if engaged and not cluster.parking_brake and not _slow_for_park(data):
+		_park_after_stop[cluster] = true
+	else:
+		_park_after_stop.erase(cluster)
+		cluster.parking_brake = engaged
+		if not engaged:
+			data.tire_flex.clear()
+	_select_state(data,{})
+	return true
+
+func _slow_for_park(data: Dictionary) -> bool:
+	var body := data.root as RigidBody3D
+	return body == null or (body.linear_velocity.length() <= PARK_LINEAR_LIMIT and body.angular_velocity.length() <= PARK_ANGULAR_LIMIT)
+
+func _select_state(data: Dictionary, cmd: Dictionary) -> void:
+	var cluster := data.cluster as VehicleModule
+	data.translation = cmd.get("translation",Vector2.ZERO)
+	data.yaw = cmd.get("yaw",0.0)
+	data.brake = cmd.get("brake",false)
+	data.mode = cmd.get("mode","idle")
+	if cluster and _park_after_stop.has(cluster):
+		if not data.installed or data.wheels.is_empty():
+			# The braking job belonged to the former drive assembly.
+			_park_after_stop.erase(cluster)
+		elif _slow_for_park(data):
+			cluster.parking_brake = true
+			_park_after_stop.erase(cluster)
+		else:
+			data.brake = true
+	data.parking_brake = cluster != null and cluster.parking_brake and data.installed and not data.wheels.is_empty()
+	if data.parking_brake or data.brake:
+		data.translation = Vector2.ZERO
+		data.yaw = 0.0
+	if data.parking_brake:
+		data.brake = false
+		data.operating_state = "Parked"
+	elif data.brake:
+		data.operating_state = "Braking"
+	elif data.powered and (not data.translation.is_zero_approx() or not is_zero_approx(data.yaw)):
+		data.operating_state = "Drive"
+	else:
+		data.operating_state = "Neutral"
 
 func clear_command(cluster: VehicleModule) -> void:
 	_commands.erase(cluster)
@@ -270,12 +347,14 @@ func _step(data: Dictionary, delta: float) -> void:
 	_status(data)
 	var cmd: Dictionary = _commands.get(cluster,{})
 	if not cmd.is_empty() and _clock-float(cmd.at) > COMMAND_AGE:
+		if cmd.mode in ["manual","autonomous","stop"] and not cluster.parking_brake and (cmd.brake or not cmd.translation.is_zero_approx() or not is_zero_approx(cmd.yaw)):
+			_park_after_stop[cluster] = true
 		_commands.erase(cluster)
 		cmd = {}
-	data.translation = cmd.get("translation",Vector2.ZERO)
-	data.yaw = cmd.get("yaw",0.0)
-	data.brake = cmd.get("brake",false)
-	data.mode = cmd.get("mode","idle")
+	_select_state(data,cmd)
+	data.parking_force_n = 0.0
+	data.parking_capacity_n = 0.0
+	data.parking_slip = 0.0
 	data.traction_n = 0.0
 	data.applied_n = 0.0
 	data.grounded = 0
@@ -308,8 +387,11 @@ func _step(data: Dictionary, delta: float) -> void:
 		# Loose shop stock uses heavy linear damping. Tire-supported rolling
 		# has its own resistance; retain the authored setting for release.
 		if not _rolling_damping.has(root):
-			_rolling_damping[root] = root.linear_damp
-			root.linear_damp = minf(root.linear_damp,0.08)
+			_rolling_damping[root] = {"amount":root.linear_damp,"mode":root.linear_damp_mode}
+			# Tire losses are applied at each patch. Use the measured rolling
+			# coefficient in place of the default airborne/world damping.
+			root.linear_damp = minf(state.total_linear_damp,ROLLING_DAMP_PER_SECOND)
+			root.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	else:
 		_restore_damping(root)
 	_status(data)
@@ -362,7 +444,11 @@ func _step(data: Dictionary, delta: float) -> void:
 		var wheel := patch.wheel as VehicleModule
 		var applied: float = patch.force*scale
 		var resistance := clampf(-float(patch.speed)*2.0,-patch.normal_n*0.018,patch.normal_n*0.018)
-		_pair(root,patch,patch.axis*(applied+resistance))
+		if data.parking_brake:
+			_park_contact(root,patch,data,delta)
+			patch.rolling_speed = 0.0
+		else:
+			_pair(root,patch,patch.axis*(applied+resistance))
 		data.applied_n += absf(applied)
 		wheel.animate_wheel(-patch.rolling_speed/maxf(wheel.wheel_radius*0.7071,0.01),delta)
 	if data.power_w > 0.0:
@@ -439,6 +525,9 @@ func _contact(root: RigidBody3D, state: PhysicsDirectBodyState3D, wheel: Vehicle
 	# The finite deflection band ends at a solid collision tread for severe overloads.
 	load_n = minf(load_n,stiffness*0.032)
 	patch.normal_n = load_n
+	patch.surface = hit.collider
+	patch.normal = normal
+	patch.velocity = velocity
 	patch.other = other
 	patch.point = point
 	patch.axis = (forward+wheel.handedness*axle).slide(normal).normalized()
@@ -448,6 +537,43 @@ func _contact(root: RigidBody3D, state: PhysicsDirectBodyState3D, wheel: Vehicle
 		patch.grip *= clampf(surface.physics_material_override.friction,0.0,1.0)
 	_pair(root,patch,normal*load_n)
 	return patch
+
+## An engaged wheel can flex at its contact patch before its traction limit.
+## Measure patch movement relative to the struck body, including displacement
+## from external contact impulses. Losing contact clears elastic deformation.
+func _park_contact(root: RigidBody3D, patch: Dictionary, data: Dictionary, delta: float) -> void:
+	var wheel := patch.wheel as VehicleModule
+	var limit := minf(patch.normal_n*patch.grip,3.7*wheel.motor_force_n)
+	if limit <= 0.01:
+		data.tire_flex.erase(wheel)
+		return
+	var forward := (-wheel.global_basis.z).slide(patch.normal).normalized()
+	var side := forward.cross(patch.normal).normalized()
+	var velocity := Vector2(patch.velocity.dot(forward),patch.velocity.dot(side))
+	var memory: Dictionary = data.tire_flex.get(wheel,{})
+	var support := patch.surface as PhysicsBody3D
+	var travel := velocity*delta
+	if memory.get("surface") == support.get_rid():
+		var shift: Vector3 = patch.point-support.to_global(memory.point)
+		travel = memory.travel+Vector2(shift.dot(forward),shift.dot(side))
+	travel = travel.limit_length(PARK_FLEX_M)
+	var stiffness := limit/PARK_FLEX_M
+	var mass_share := root.mass/maxi(data.wheels.size()+data.casters.size(),1)
+	var damping := minf(1.3*sqrt(stiffness*mass_share),0.55*mass_share/delta)
+	var force := -stiffness*travel-damping*velocity
+	# The locked shaft resists the driven diagonal. Its independent roller
+	# still yields along the other diagonal and during lateral scrub.
+	var driven := Vector2(1.0,wheel.handedness).normalized()
+	var roller := driven.orthogonal()
+	var use := Vector2(force.dot(driven)/limit,force.dot(roller)/(0.64*limit)).length()
+	use = maxf(use,absf(force.y)/(0.52*limit))
+	if use > 1.0:
+		force /= use
+		data.parking_slip = maxf(data.parking_slip,1.0-1.0/use)
+	data.parking_force_n += force.length()
+	data.parking_capacity_n += limit
+	data.tire_flex[wheel] = {"surface":support.get_rid(),"point":support.to_local(patch.point),"travel":travel}
+	_pair(root,patch,forward*force.x+side*force.y)
 
 func _pair(root: RigidBody3D, patch: Dictionary, force: Vector3) -> void:
 	if force.is_zero_approx():

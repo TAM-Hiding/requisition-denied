@@ -13,6 +13,11 @@ var target: PhysicsBody3D
 var target_normal := Vector3.UP
 var target_point := Vector3.ZERO
 var target_heading := Vector3.RIGHT
+# Deliberate tangential travel is sampled separately from the pose solver.
+# Closing a geometric gap or tracking a moving deck is not a push command.
+var face_input_travel := Vector3.ZERO
+var _last_view := Transform3D.IDENTITY
+var _last_face_point := Vector3.ZERO
 var mate_point := Vector3.ZERO
 var mate_normal := Vector3.DOWN
 var mate_heading := Vector3.RIGHT
@@ -22,6 +27,7 @@ var _goal := Vector3.ZERO
 var _capture_key := ""
 var _square_body: PhysicsBody3D
 var _square_normal := Vector3.ZERO
+var _angle := StructuralAngleAlignment.new()
 var _correct := false
 
 func reset() -> void:
@@ -86,6 +92,9 @@ func select_face(p: PrecisionPlacement, item: InteractableObject) -> String:
 	target = hit.body
 	target_normal = (target.global_basis.transposed()*Vector3(hit.normal)).normalized()
 	target_point = target.to_local(hit.position)
+	_last_face_point = target_point
+	var view := p.actor.get_viewport().get_camera_3d()
+	_last_view = view.global_transform if view != null else p.actor.camera.global_transform
 	mate_point = face.point
 	mate_normal = face.normal
 	mate_heading = face.heading
@@ -138,6 +147,7 @@ func square_orientation(current: Basis, reference: Basis, normal: Vector3, degre
 
 func motion_goal(p: PrecisionPlacement,item: InteractableObject,pose: Transform3D,free_goal: Vector3) -> Vector3:
 	_correct = false
+	face_input_travel = Vector3.ZERO
 	if mode == Mode.FREE or bypass or p.actor.tool_aiming or not p.mechanical_settings.values.alignment.enabled:
 		feedback = "FREE" if bypass and mode != Mode.FREE else ""
 		return free_goal
@@ -152,7 +162,8 @@ func motion_goal(p: PrecisionPlacement,item: InteractableObject,pose: Transform3
 			_capture_key = ""
 		_square_body = body
 		_square_normal = normal
-		var choice := square_orientation(current,reference,normal,p.mechanical_settings.values.alignment.capture_degrees,local)
+		var band := float(p.mechanical_settings.values.alignment.capture_degrees)
+		var choice := _angle.candidate(current,hit,band,_capture_key) if local and _angle.recognize(item) else square_orientation(current,reference,normal,band,local)
 		if choice.is_empty():
 			_capture_key = ""
 			feedback = "SQUARING · FREE"
@@ -172,6 +183,13 @@ func motion_goal(p: PrecisionPlacement,item: InteractableObject,pose: Transform3
 		reset()
 		p.report_grab("Face released · target face changed.")
 		return free_goal
+	var view := p.actor.get_viewport().get_camera_3d()
+	var point_local := target.to_local(surface_point)
+	if view != null:
+		if not view.global_transform.is_equal_approx(_last_view):
+			face_input_travel = (target.global_basis * (point_local - _last_face_point)).slide(normal)
+		_last_view = view.global_transform
+	_last_face_point = point_local
 	var turned := face_basis(current,-normal)
 	var wanted_heading := (target.global_basis * target_heading).slide(normal).normalized().rotated(normal,twist)
 	var heading := (turned * mate_heading).slide(normal).normalized()

@@ -1,0 +1,116 @@
+{
+  "graphical": {
+    "braking": {
+      "checks": 15,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 477,
+      "snapshot": {
+        "latch_mps": 0.0853190720081329,
+        "latch_radps": 0.133853599429131,
+        "latch_tick": 19,
+        "resume_mps": 0.704840004444122
+      },
+      "stage": "braking"
+    },
+    "moving": {
+      "checks": 22,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 362,
+      "snapshot": {
+        "braking_save_mps": 0.769843697547913,
+        "speed_mps": 0.834896445274353
+      },
+      "stage": "moving"
+    },
+    "neutral": {
+      "checks": 20,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 247,
+      "snapshot": {
+        "speed_mps": 0.842493534088135
+      },
+      "stage": "neutral"
+    },
+    "park": {
+      "checks": 20,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 132,
+      "snapshot": {},
+      "stage": "park"
+    },
+    "legacy": {
+      "checks": 19,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 17,
+      "snapshot": {},
+      "stage": "legacy"
+    }
+  },
+  "headless": {
+    "braking": {
+      "checks": 14,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 274,
+      "snapshot": {
+        "latch_mps": 0.0853190720081329,
+        "latch_radps": 0.133853599429131,
+        "latch_tick": 19,
+        "resume_mps": 0.704840004444122
+      },
+      "stage": "braking"
+    },
+    "moving": {
+      "checks": 21,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 207,
+      "snapshot": {
+        "braking_save_mps": 0.769843697547913,
+        "speed_mps": 0.834896445274353
+      },
+      "stage": "moving"
+    },
+    "neutral": {
+      "checks": 19,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 140,
+      "snapshot": {
+        "speed_mps": 0.842493534088135
+      },
+      "stage": "neutral"
+    },
+    "park": {
+      "checks": 18,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 73,
+      "snapshot": {},
+      "stage": "park"
+    },
+    "legacy": {
+      "checks": 17,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 6,
+      "snapshot": {},
+      "stage": "legacy"
+    }
+  }
+}

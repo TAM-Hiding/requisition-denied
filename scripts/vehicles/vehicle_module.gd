@@ -5,6 +5,9 @@ var module_kind: StringName
 var stage := 1
 var handedness := 0
 var charge_wh := 0.0
+## Mechanical selector on a control cluster. Propulsion requests never persist.
+var parking_brake := false
+var park_on_commission := true
 var capacity_wh := 0.0
 var power_w := 0.0
 var wheel_radius := 0.0
@@ -26,6 +29,7 @@ func _ready() -> void:
 
 func configure(entry: Dictionary) -> void:
 	module_kind = entry.kind
+	parking_brake = module_kind == &"cluster"
 	stage = entry.stage
 	handedness = entry.handedness
 	capacity_wh = entry.capacity_wh

@@ -41,7 +41,11 @@ static func apply(actor: OtisController, approach: Vector3, delta: float, platfo
 	var share := budget / maxf(1.0, float(contacts.size()))
 	for body: RigidBody3D in contacts:
 		var contact: Dictionary = contacts[body]
-		if body.mass <= actor.body_mass_kg * MASS_RATIO_LIMIT:
+		# A supported wheel assembly can roll under the same finite stance
+		# impulse even when its combined mass exceeds the loose-stock limit.
+		var facility := actor.get_parent()
+		var drive: VehicleDrive = facility.get("vehicle_drive") if "vehicle_drive" in facility else null
+		if body.mass <= actor.body_mass_kg * MASS_RATIO_LIMIT or (drive and drive.can_roll_under_push(body)):
 			var impulse := minf(share, effective_mass(body, contact.point, contact.direction) * contact.speed)
 			if body is AuroraProbe:
 				body.contact_with_otis(contact.direction * impulse, contact.point, delta)

@@ -100,6 +100,10 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_placement_a
 run_check --headless --fixed-fps 60 --path . --script tests/validate_fastener_seating.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_crane_recovery.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_assembly_inspector.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_parking.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_angle_alignment.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_mating_contact.gd
+python3 tests/validate_control_restart.py
 python3 tests/validate_custom_restart.py
 python3 tests/validate_rd019_world_compatibility.py
 python3 tests/validate_adversarial_world.py

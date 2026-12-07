@@ -240,6 +240,12 @@ func open_operator_menu() -> void:
 		operator_menu_message = InventoryScreen.label("",14)
 		operator_menu_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(operator_menu_message)
+		for parked: bool in [true,false]:
+			var selector := Button.new()
+			selector.text = "Park" if parked else "Neutral"
+			selector.pressed.connect(func() -> void:
+				operator_menu_message.text = vehicle_operation().select_parking(vehicle_operation().controller,parked))
+			column.add_child(selector)
 		var resume := Button.new()
 		resume.text = "Resume driving"
 		resume.pressed.connect(close_operator_menu)
@@ -248,11 +254,18 @@ func open_operator_menu() -> void:
 		save_quit.text = "Save and Quit"
 		save_quit.pressed.connect(save_operator_and_quit)
 		column.add_child(save_quit)
-	operator_menu_message.text = "Brake applied."
+	var operation := vehicle_operation()
+	if operation.controller.parking_brake:
+		operator_menu_message.text = "Parking brake engaged."
+	elif operation.seated_neutral:
+		operator_menu_message.text = "Neutral selected."
+	else:
+		operator_menu_message.text = "Service brake applied."
 	operator_menu.show()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func close_operator_menu() -> void:
+	vehicle_operation().resume_input()
 	operator_menu.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -288,7 +301,7 @@ func _physics_process(delta: float) -> void:
 		crosshair.hide()
 		wrench_meter.hide()
 		prompt.text = ""
-		help.text = "W/S Drive   A/D Strafe   Q/E Turn   Shift Precision   Space Brake   ·   Mouse Look   C Camera   F Dismount   Esc Controls"
+		help.text = "W/S Drive   A/D Strafe   Q/E Turn   Shift Precision   Space Brake   P Park   N Neutral   ·   Mouse Look   C Camera   F Dismount   Esc Controls"
 		tool_readout.text = operation.diagnostics(operation.seat) if is_instance_valid(operation.seat) else "Seat detached"
 		feedback_time = maxf(0, feedback_time - delta)
 		status.visible = feedback_time > 0
@@ -1069,6 +1082,8 @@ func _notification(what: int) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and not application_focused:
 		application_focused = true
+		if is_instance_valid(otis) and vehicle_operation() != null and not (operator_menu != null and operator_menu.visible):
+			vehicle_operation().resume_input()
 		cancel_hold()
 		if is_instance_valid(otis) and is_instance_valid(otis.placement):
 			otis.placement.set_input_suspended(active_station() != null or inventory.active or container_search.visible or layout_editor.active)

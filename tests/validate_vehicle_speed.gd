@@ -37,12 +37,13 @@ func run() -> void:
 			file.store_string(JSON.stringify(metrics,"  ")+"\n")
 	facility.queue_free()
 	await frames(3)
-	print("RD-022A speed: %d checks, %d failures" % [checks,failures])
+	print("RD-022C speed: %d checks, %d failures" % [checks,failures])
 	quit(int(failures > 0))
 
 func trials() -> void:
 	await reset(TRACK_OFFSET)
 	var dry := await sample_run("unoccupied",Vector2.DOWN,0,660)
+	await sample_stop("unoccupied_top_stop")
 	var rider_mass: float = facility.get_node("Otis").supporting_load_kg()
 	drive.set_operator(reference.seat,rider_mass)
 	await reset(TRACK_OFFSET)
@@ -66,6 +67,7 @@ func trials() -> void:
 	check(up.end_mps>fine.end_mps+0.35 and down.end_mps<up.end_mps-0.30 and maxf(up.peak_delta_mps,down.peak_delta_mps)<0.09,"Both command transitions accelerate through patch forces")
 	await reset(TRACK_OFFSET)
 	await approach_then_stop("seated_matched_stop")
+	await approach_then_stop("seated_1p8_stop",1.8)
 	var rear: InteractableObject = reference.plates[2]
 	var cargo := new_module("veh_battery_2",rear,REAR_PACK_OFFSET)
 	await frames(65)
@@ -74,6 +76,12 @@ func trials() -> void:
 	metrics.cargo_matched_stop.cargo_kg = cargo.mass
 	metrics.cargo_matched_stop.cargo_drift_m = relative.distance_to(rear.to_local(cargo.global_position))
 	check(not cargo.fastened and metrics.cargo_matched_stop.cargo_drift_m<0.2,"Loose Stage II cargo remains on the physical rear deck")
+	await approach_then_stop("cargo_1p8_stop",1.8)
+	var loaded := await sample_run("cargo_cruise",Vector2.DOWN,0,900)
+	await sample_stop("cargo_top_stop")
+	metrics.cargo_top_stop.cargo_drift_m = relative.distance_to(rear.to_local(cargo.global_position))
+	check(loaded.mean_last_second_mps < normal.mean_last_second_mps and metrics.cargo_top_stop.cargo_drift_m<0.20,
+		"Loose cargo stays aboard during a full-power run and service stop")
 	var anchor := bolt_at(cargo,Vector3(0.17,0.025,0.085),cargo,rear)
 	if anchor != null:
 		cargo.charge_wh = 0.0
@@ -86,9 +94,10 @@ func trials() -> void:
 		check(secured.distance_m/pow(secured.entry_mps,2) > 1.035*dry_stop.distance_m/pow(dry_stop.entry_mps,2),
 			"Bolted inert cargo increases matched-speed braking distance")
 	await stage_two(rider_mass)
+	await independent_chassis(rider_mass)
 	if not baseline:
-		check(normal.mean_last_second_mps>=1.95 and dry.mean_last_second_mps>=2.45,"Actual Stage I normal speed on clear level ground")
-		check(fine.mean_last_second_mps>=0.8 and fine.mean_last_second_mps<=1.0,"Quarter command permits sub-metre-per-second placement")
+		check(normal.mean_last_second_mps>=3.05 and normal.mean_last_second_mps<=3.38 and dry.mean_last_second_mps>=3.4,"Actual Stage I normal speed on clear level ground")
+		check(fine.mean_last_second_mps>=1.28 and fine.mean_last_second_mps<=VehicleDrive.MAX_SPEED*0.25,"Precision approaches quarter-speed through contact forces")
 		check(absf(metrics.cargo_matched_stop.entry_mps-metrics.seated_matched_stop.entry_mps)<0.025,
 			"Loose cargo and unladen braking runs share the approach speed")
 		check(metrics.cargo_matched_stop.launch_seconds>metrics.seated_matched_stop.launch_seconds,"Physical cargo increases launch time")
@@ -140,17 +149,39 @@ func stage_two(rider_mass: float) -> void:
 		return
 	await frames(50)
 	var strong := await sample_run("stage_ii_wheels_dual_cells",Vector2.DOWN,0,540)
+	await sample_stop("stage_ii_dual_top_stop")
+	check(strong.mean_last_second_mps > VehicleDrive.MAX_SPEED*0.93,"Better-powered build approaches the 5.70 m/s setpoint")
 	check(strong.first_second_accel_mps2>first.first_second_accel_mps2*1.15 and strong.peak_w>first.peak_w*1.25,
 		"Higher-rated dual-pack physical assembly accelerates faster than the same wheels on the small pack")
 
-func approach_then_stop(label: String) -> void:
+func independent_chassis(rider_mass: float) -> void:
+	drive.set_operator(null,0)
+	var hall: Node3D = facility.get_node("EngineeringTestHall")
+	var custom: Dictionary = await preload("res://tests/fixtures/rd022b/custom_vehicle.gd").new().build(
+		facility,hall.to_global(Vector3(2,0.015,6)))
+	check(custom.ok,"Individually dispensed and bolted custom vehicle "+str(custom.error))
+	if not custom.ok: return
+	cluster = custom.cluster
+	chassis = drive.configuration(cluster).root
+	await frames(60)
+	home = chassis.global_transform
+	drive.set_operator(custom.seat,rider_mass)
+	await reset(TRACK_OFFSET+Vector3.RIGHT*17)
+	var row := await sample_run("custom_occupied",Vector2.DOWN,0,900)
+	await sample_stop("custom_stop")
+	if not baseline:
+		check(row.mean_last_second_mps>4.9 and row.peak_w<=1200.01,"Custom Stage II cart reaches speed within its pack rating")
+
+func approach_then_stop(label: String, entry_mps := 0.80) -> void:
 	var ticks := 0
-	while chassis.linear_velocity.slide(Vector3.UP).length()<0.80 and ticks<600:
+	while chassis.linear_velocity.slide(Vector3.UP).length()<entry_mps and ticks<600:
 		drive.command(cluster,Vector2.DOWN,0)
 		await physics_frame
 		ticks+=1
-	check(ticks<600,"Reached matched entry speed "+label)
+	if not baseline:
+		check(ticks<600,"Reached matched entry speed "+label)
 	await sample_stop(label)
+	metrics[label].reached_requested_speed = ticks<600
 	metrics[label].launch_seconds=ticks/HZ
 
 func sample_stop(label: String) -> void:

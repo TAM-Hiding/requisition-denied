@@ -79,6 +79,10 @@ static func validate(data: Dictionary) -> String:
 		var row: Dictionary = records[id]
 		if not row.get("kind") is String or not row.get("definition") is String or not row.get("source") is String:
 			return "Invalid entity definition: " + id
+		if row.has("park_after_stop") and (row.definition != "veh_cluster" or not row.park_after_stop is bool or not row.has("parking_brake") or (row.park_after_stop and row.parking_brake)):
+			return "Invalid pending Park request on " + id
+		if row.has("parking_brake") and (row.definition != "veh_cluster" or not row.parking_brake is bool):
+			return "Invalid parking brake on " + id
 		if authored.has(id):
 			if row.get("source") != "authored" or row.get("definition") != id or row.get("kind") != authored[id]:
 				return "Unsupported authored definition: " + id

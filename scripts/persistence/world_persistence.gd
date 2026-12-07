@@ -124,7 +124,7 @@ static func restore(facility: Node, data: Dictionary) -> String:
 	if issue.is_empty():
 		issue = WorldEnvironmentState.restore(facility, data.environment, data.get("vehicles", WorldVehicles.EMPTY).seat != "")
 	if issue.is_empty():
-		issue = WorldVehicles.restore(facility, data.get("vehicles", WorldVehicles.EMPTY))
+		issue = WorldVehicles.restore(facility, data.get("vehicles", WorldVehicles.EMPTY), data.entities.records)
 	if issue.is_empty():
 		WorldAdministration.restore(facility, data.administration)
 	return issue

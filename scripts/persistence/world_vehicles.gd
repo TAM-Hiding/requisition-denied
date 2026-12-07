@@ -34,6 +34,11 @@ static func validate(world: Dictionary) -> String:
 	var data: Variant = world.vehicles
 	if not data is Dictionary or not data.get("seat") is String or not data.get("occupied_cluster") is String or data.get("camera") not in ["exterior", "first"]:
 		return "Invalid vehicle operator seat or camera mode."
+	if not data.get("seated_neutral",false) is bool:
+		return "Invalid seated Neutral selection."
+	var seat_controller: Dictionary = rows.get(data.occupied_cluster,{})
+	if data.get("seated_neutral",false) and (data.seat.is_empty() or seat_controller.get("parking_brake",false) or seat_controller.get("park_after_stop",false)):
+		return "Seated Neutral requires an occupied, unparked controller."
 	var tasks: Variant = data.get("assignments")
 	if not tasks is Array or tasks.size() > rows.size():
 		return "Invalid autonomous assignment list."
@@ -47,6 +52,28 @@ static func validate(world: Dictionary) -> String:
 		if task.get("mode") not in ["follow", "go"] or not task.get("paused") is bool or not WorldEntitySchema.valid_vec(task.get("target")):
 			return "Invalid vehicle assignment mode, destination or pause state: " + id
 		assigned[id] = true
+	# WorldConnections already verified that every member reaches its declared
+	# solver root through retained fasteners. Broken fasteners are only history.
+	var roots := {}
+	for bolt: Dictionary in world.connections.bolts:
+		if not bolt.broken:
+			roots[bolt.a] = bolt.root
+			roots[bolt.b] = bolt.root
+	var controller_counts := {}
+	var wheeled := {}
+	for id: String in roots:
+		var component: Dictionary = rows.get(id,{})
+		if component.get("kind") != "vehicle_module": continue
+		var root: String = roots[id]
+		if component.definition == "veh_cluster":
+			controller_counts[root] = int(controller_counts.get(root,0))+1
+		elif String(component.definition).begins_with("veh_wheel_"):
+			wheeled[root] = true
+	for id in rows:
+		if not rows[id].get("park_after_stop",false): continue
+		var root: String = roots.get(id,"")
+		if controller_counts.get(root,0)!=1 or not wheeled.has(root):
+			return "Pending Park requires one connected controller and a powered wheel: " + id
 	if data.seat.is_empty():
 		return "" if data.occupied_cluster.is_empty() else "Vehicle controller recorded without an occupied seat."
 	var seat: String = data.seat
@@ -55,13 +82,6 @@ static func validate(world: Dictionary) -> String:
 		return "Occupied vehicle seat is missing or has another owner: " + seat
 	if not _recipe(rows, cluster, "veh_cluster") or rows[cluster].where != "world":
 		return "Occupied vehicle has no valid control cluster: " + cluster
-	# WorldConnections already verified that every member reaches its declared
-	# solver root through retained fasteners. Broken fasteners are only history.
-	var roots := {}
-	for bolt: Dictionary in world.connections.bolts:
-		if not bolt.broken:
-			roots[bolt.a] = bolt.root
-			roots[bolt.b] = bolt.root
 	if not roots.has(seat) or roots[seat] != roots.get(cluster):
 		return "Occupied seat and controller are no longer in the same bolted assembly."
 	var body: Dictionary = rows.get(roots[seat], {})
@@ -81,6 +101,29 @@ static func _recipe(rows: Dictionary, id: String, recipe: String) -> bool:
 	var row: Dictionary = rows.get(id, {})
 	return row.get("kind") == "vehicle_module" and row.get("definition") == recipe
 
-static func restore(facility: Node, data: Dictionary) -> String:
+static func restore(facility: Node, data: Dictionary, records: Dictionary) -> String:
 	facility.vehicle_drive.refresh()
+	# Earlier formats had no brake selector. Only engage a stationary old
+	# assembly after confirming a tire is on a surface at the saved pose.
+	for id in records:
+		var row: Dictionary = records[id]
+		if row.definition != "veh_cluster": continue
+		var cluster := WorldEntities.resolve(facility,id) as VehicleModule
+		if row.get("park_after_stop",false):
+			if not facility.vehicle_drive.set_parking_brake(cluster,true):
+				return "Pending Park requires a connected wheel and controller: " + id
+			continue
+		if row.has("parking_brake"): continue
+		var cfg: Dictionary = facility.vehicle_drive.configuration(cluster)
+		var root := cfg.root as RigidBody3D
+		if root == null or root.freeze or root.has_meta(CraneRigging.ATTACHED_META): continue
+		if root.linear_velocity.length()>VehicleDrive.PARK_LINEAR_LIMIT or root.angular_velocity.length()>VehicleDrive.PARK_ANGULAR_LIMIT: continue
+		for wheel: VehicleModule in cfg.wheels:
+			var up := wheel.global_basis.y.normalized()
+			var ray := PhysicsRayQueryParameters3D.create(wheel.global_position+up*0.005,
+				wheel.global_position-up*(wheel.wheel_radius+0.01),1,[root.get_rid()])
+			var hit := root.get_world_3d().direct_space_state.intersect_ray(ray)
+			if not hit.is_empty() and up.dot(hit.normal)>0.55:
+				facility.vehicle_drive.set_parking_brake(cluster,true)
+				break
 	return facility.vehicle_operation.restore(data)

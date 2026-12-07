@@ -63,18 +63,18 @@ func screenshot(label: String) -> void:
 	frame.save_webp(output.path_join(label+".webp"), false,0.88)
 	RenderingServer.render_loop_enabled = false
 
-func test_route(bolted: bool) -> void:
+func test_route(bolted: bool, fast := false) -> void:
 	await new_cart()
 	if not rig.ok: return
 	var start := cluster.global_position
-	var obstacle_at := Vector3(start.x,0,start.z+3.65)
-	var goal := Vector3(start.x,0,start.z+7.40)
+	var obstacle_at := Vector3(start.x,0,start.z+(8.0 if fast else 3.65))
+	var goal := Vector3(start.x,0,start.z+(12.1 if fast else 7.40))
 	op.assign(cluster,"go",goal)
 	# Introduce the stock after a physical run-up. Refreshing geometry only
 	# at command time would drive straight into this obstacle.
-	await frames(55)
+	await frames(160 if fast else 55)
 	var approach := chassis.linear_velocity.length()
-	check(approach > 0.40,"The route is underway before the stock is introduced.")
+	check(approach > (2.0 if fast else 0.40),"The route is underway before the stock is introduced.")
 	var obstacle: InteractableObject
 	if bolted:
 		obstacle = article("industrial_casting_5t",obstacle_at+Vector3.UP*0.4)
@@ -96,7 +96,7 @@ func test_route(bolted: bool) -> void:
 	var lateral := 0.0
 	var peak := 0.0
 	var stopped := false
-	var label := "assembly" if bolted else "bar"
+	var label := "fast-assembly" if fast else ("assembly" if bolted else "bar")
 	if not output.is_empty():
 		observer = Camera3D.new()
 		facility.add_child(observer)
@@ -123,6 +123,25 @@ func test_route(bolted: bool) -> void:
 	check(detour and lateral > 0.60 and not impact and moved < 0.055, label+" is detected and bypassed without striking or pushing it.")
 	check(range_m < 0.62 and chassis.linear_velocity.length() < 0.16,label+" route ends within stopping distance at rest.")
 	await screenshot(label+"-finish")
+	await finish_cart()
+
+func follow_standoff() -> void:
+	await new_cart()
+	if not rig.ok: return
+	var start := cluster.global_position
+	actor.global_position = Vector3(start.x,0.04,start.z+11.0)
+	op.assign(cluster,"follow",Vector3.ZERO)
+	var peak := 0.0
+	var nearest := INF
+	for tick in 1200:
+		await physics_frame
+		peak = maxf(peak,chassis.linear_velocity.slide(Vector3.UP).length())
+		nearest = minf(nearest,actor.global_position.slide(Vector3.UP).distance_to(cluster.global_position.slide(Vector3.UP)))
+		if op.assignments[cluster].status == "Holding follow distance" and tick > 300 and chassis.linear_velocity.length()<0.05:
+			break
+	print("Follow: %.2f m/s peak; %.3f m closest cluster-to-Otis; final %.3f m/s, %s" % [peak,nearest,chassis.linear_velocity.length(),op.assignments[cluster].status])
+	check(peak>2.0 and nearest>1.30 and nearest<2.2 and chassis.linear_velocity.length()<0.08 and op.assignments[cluster].status=="Holding follow distance",
+		"Fast follow settles short of the standing operator")
 	await finish_cart()
 
 func key(code: Key, pressed: bool) -> void:
@@ -161,5 +180,7 @@ func run() -> void:
 		await driving_frames()
 	await test_route(false)
 	await test_route(true)
-	print("RD-022A dynamic route clearance: %d checks, %d failures" % [checks,failures])
+	await test_route(true,true)
+	await follow_standoff()
+	print("RD-022C dynamic route clearance: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)

@@ -194,6 +194,10 @@ static func capture(facility: Node) -> Dictionary:
 			row.reversible = item.reversible
 		if item is PhysicalContainer:
 			row.opened = item.opened
+		if item is VehicleModule and item.module_kind == "cluster":
+			if facility.vehicle_drive.parking_requested(item):
+				row.park_after_stop = true
+			row.parking_brake = item.parking_brake
 		if item is VehicleModule and item.capacity_wh > 0:
 			row.charge_wh = item.charge_wh
 		if item is FasteningTool:
@@ -331,6 +335,9 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			body.definition.condition = row.condition
 		body.freeze = true
 		body.lock_rotation = row.rotation_locked
+		if body is VehicleModule and body.module_kind == "cluster":
+			body.parking_brake = row.get("parking_brake",false)
+			body.park_on_commission = false
 		if body is VehicleModule and body.capacity_wh > 0:
 			body.charge_wh = float(row.charge_wh)
 		if body is PhysicalContainer:
