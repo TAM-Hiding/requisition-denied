@@ -1,0 +1,51 @@
+build_or_mode,phase,rendered_intervals,wall_frame_median_ms,wall_frame_p95_ms,engine_physics_median_ms,engine_physics_p95_ms
+RD-022C,Bench inspection,50,68.46,96.24,4.84,12.62
+RD-022C,Frame and workpiece,84,105.9,144.8,8.02,93.4
+RD-022C,OC-01 bridge and hoist,63,143.96,288.92,11.42,23.14
+RD-022C,Occupied drive,72,101.86,145.14,4.38,14.3
+RD-022C,Repeated joint load,61,126.13,270.02,21.19,37.93
+RD-022C,Restored station,51,136.99,199.23,8.08,335.62
+RD-022C,Unoccupied vehicle assignment,75,96.91,202.63,9.18,16.01
+RD-022C,Wait and observe,183,112.61,174.83,7.01,17.39
+RD-022C,Wheel delivery,37,82.41,108.31,4.71,19.66
+RD-022C,aggregate,676,108.37,202.91,7.52,26.95
+off,Bench inspection,50,122.62,162.24,6.84,19.64
+off,Frame and workpiece,84,102.97,178.72,9.6,102.61
+off,OC-01 bridge and hoist,63,120.06,186.23,5.04,15.25
+off,Occupied drive,72,115.28,161.05,7.45,25.5
+off,Repeated joint load,61,141.59,197.33,15.35,59.15
+off,Restored station,51,118.47,295.24,18.01,321.25
+off,Unoccupied vehicle assignment,75,105.02,186.32,6.98,15.71
+off,Wait and observe,183,101.89,172.03,6.35,31.18
+off,Wheel delivery,37,96.59,144.34,8.43,22.12
+off,aggregate,676,110.72,184.0,7.13,35.5
+language,Bench inspection,50,109.78,146.81,5.61,10.11
+language,Frame and workpiece,84,128.37,183.55,8.35,86.76
+language,OC-01 bridge and hoist,63,110.45,155.34,7.17,8.04
+language,Occupied drive,72,139.44,231.69,11.4,25.96
+language,Repeated joint load,61,116.87,150.04,9.4,60.34
+language,Restored station,51,139.62,225.93,8.0,227.68
+language,Unoccupied vehicle assignment,75,92.39,172.11,9.49,21.73
+language,Wait and observe,183,118.94,203.28,10.98,28.99
+language,Wheel delivery,37,103.82,144.68,27.6,28.87
+language,aggregate,676,117.73,188.92,8.86,39.88
+voice,Bench inspection,50,97.36,141.96,5.0,50.68
+voice,Frame and workpiece,84,117.81,182.13,12.55,64.08
+voice,OC-01 bridge and hoist,63,96.37,124.29,4.24,10.31
+voice,Occupied drive,72,131.93,219.72,11.65,30.85
+voice,Repeated joint load,61,113.02,173.56,16.14,45.78
+voice,Restored station,51,250.42,517.41,15.63,26.02
+voice,Unoccupied vehicle assignment,75,87.19,123.45,6.02,11.44
+voice,Wait and observe,183,130.06,313.89,9.85,24.1
+voice,Wheel delivery,37,138.56,245.94,9.47,45.82
+voice,aggregate,676,117.43,285.12,8.77,41.78
+both,Bench inspection,50,120.7,150.07,5.43,7.06
+both,Frame and workpiece,84,122.02,186.53,8.01,79.11
+both,OC-01 bridge and hoist,63,105.78,162.9,7.48,33.18
+both,Occupied drive,72,127.18,273.46,6.26,16.61
+both,Repeated joint load,61,119.81,160.26,22.9,63.59
+both,Restored station,51,137.15,227.03,12.34,252.33
+both,Unoccupied vehicle assignment,75,88.53,127.3,8.55,14.81
+both,Wait and observe,183,125.04,220.87,10.83,24.89
+both,Wheel delivery,37,106.06,154.39,6.06,44.82
+both,aggregate,676,116.89,202.22,8.01,41.22

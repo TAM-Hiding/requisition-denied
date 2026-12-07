@@ -139,7 +139,7 @@ func _ready() -> void:
 	message.add_theme_font_size_override("font_size", 17)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(message)
-	message.text = "Changes apply live. Save in Development to keep them after restart."
+	message.text = "Changes apply live. Save settings to keep them after restart."
 	settings.changed.connect(refresh)
 	refresh()
 	show_settings(0)
@@ -179,8 +179,8 @@ func build_aurora_page(parent: Container) -> void:
 	for key: String in labels:
 		add_number(parent, "aurora", key, labels[key], MechanicalInteractionSettings.AURORA_LIMITS[key], 1)
 	add_text(parent, "Install optional language assets using the RD-023 setup guide. Voice also works with authored lines.")
-	add_button(parent, "SAVE AURORA SETTINGS", save)
 	if show_scrap_cleanup:
+		add_button(parent, "SAVE AURORA SETTINGS", save)
 		add_button(parent, "CLEAR GENERATED VOICE CACHE", func() -> void:
 			var probe: AuroraProbe = get_tree().current_scene.get("aurora")
 			if is_instance_valid(probe) and is_instance_valid(probe.get("cognition")):

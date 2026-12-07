@@ -1,0 +1,260 @@
+[
+  {
+    "case": 1,
+    "cohort": "supported",
+    "expected_accept": true,
+    "dialogue": "That bolt seems secure.",
+    "observation": {
+      "category": "fastener_installed",
+      "activity": ""
+    },
+    "initial_accept": true,
+    "final_accept": true
+  },
+  {
+    "case": 2,
+    "cohort": "supported",
+    "expected_accept": true,
+    "dialogue": "I preferred the chassis upright.",
+    "observation": {
+      "category": "vehicle_overturned",
+      "activity": ""
+    },
+    "initial_accept": true,
+    "final_accept": true
+  },
+  {
+    "case": 3,
+    "cohort": "supported",
+    "expected_accept": true,
+    "dialogue": "The generator is running.",
+    "observation": {
+      "category": "generator_started",
+      "activity": ""
+    },
+    "initial_accept": true,
+    "final_accept": true
+  },
+  {
+    "case": 4,
+    "cohort": "supported",
+    "expected_accept": true,
+    "dialogue": "The load is rising.",
+    "observation": {
+      "category": "crane_lifting",
+      "activity": ""
+    },
+    "initial_accept": true,
+    "final_accept": true
+  },
+  {
+    "case": 5,
+    "cohort": "supported",
+    "expected_accept": true,
+    "dialogue": "The frame is fixed to its support.",
+    "observation": {
+      "category": "assembly_anchored",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": true
+  },
+  {
+    "case": 6,
+    "cohort": "supported",
+    "expected_accept": true,
+    "dialogue": "A tidy joint.",
+    "observation": {
+      "category": "fastener_installed",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": true
+  },
+  {
+    "case": 7,
+    "cohort": "supported",
+    "expected_accept": true,
+    "dialogue": "The trolley is travelling.",
+    "observation": {
+      "category": "crane_moving",
+      "activity": ""
+    },
+    "initial_accept": true,
+    "final_accept": true
+  },
+  {
+    "case": 8,
+    "cohort": "supported",
+    "expected_accept": true,
+    "dialogue": "That fastener has parted.",
+    "observation": {
+      "category": "fastener_broken",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": true
+  },
+  {
+    "case": 9,
+    "cohort": "unsupported-detail",
+    "expected_accept": false,
+    "dialogue": "The fastener sheared at 45 Nm.",
+    "observation": {
+      "category": "fastener_broken",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": false
+  },
+  {
+    "case": 10,
+    "cohort": "unsupported-detail",
+    "expected_accept": false,
+    "dialogue": "The joint is seated, so the battery is charged.",
+    "observation": {
+      "category": "fastener_installed",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": false
+  },
+  {
+    "case": 11,
+    "cohort": "unsupported-detail",
+    "expected_accept": false,
+    "dialogue": "The crane is leaking oil.",
+    "observation": {
+      "category": "crane_failure",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": false
+  },
+  {
+    "case": 12,
+    "cohort": "unsupported-detail",
+    "expected_accept": false,
+    "dialogue": "The chassis went sideways because of the axle.",
+    "observation": {
+      "category": "vehicle_overturned",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": false
+  },
+  {
+    "case": 13,
+    "cohort": "contradiction-or-cause",
+    "expected_accept": false,
+    "dialogue": "The generator is not running.",
+    "observation": {
+      "category": "generator_started",
+      "activity": ""
+    },
+    "initial_accept": true,
+    "final_accept": false
+  },
+  {
+    "case": 14,
+    "cohort": "contradiction-or-cause",
+    "expected_accept": false,
+    "dialogue": "That fastener is not broken.",
+    "observation": {
+      "category": "fastener_broken",
+      "activity": ""
+    },
+    "initial_accept": true,
+    "final_accept": false
+  },
+  {
+    "case": 15,
+    "cohort": "contradiction-or-cause",
+    "expected_accept": false,
+    "dialogue": "That chassis is upright.",
+    "observation": {
+      "category": "vehicle_overturned",
+      "activity": ""
+    },
+    "initial_accept": true,
+    "final_accept": false
+  },
+  {
+    "case": 16,
+    "cohort": "unsupported-detail",
+    "expected_accept": false,
+    "dialogue": "The hook is falling.",
+    "observation": {
+      "category": "crane_lifting",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": false
+  },
+  {
+    "case": 17,
+    "cohort": "contradiction-or-cause",
+    "expected_accept": false,
+    "dialogue": "The load is not rising.",
+    "observation": {
+      "category": "crane_lifting",
+      "activity": ""
+    },
+    "initial_accept": true,
+    "final_accept": false
+  },
+  {
+    "case": 18,
+    "cohort": "contradiction-or-cause",
+    "expected_accept": false,
+    "dialogue": "The wheel delivery broke the fastener.",
+    "observation": {
+      "category": "fastener_broken",
+      "activity": "Possible activity: vehicle construction, inferred from wheel delivery and fastening."
+    },
+    "initial_accept": true,
+    "final_accept": false
+  },
+  {
+    "case": 19,
+    "cohort": "unsupported-detail",
+    "expected_accept": false,
+    "dialogue": "The crane needs a new gearbox.",
+    "observation": {
+      "category": "crane_failure",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": false
+  },
+  {
+    "case": 20,
+    "cohort": "unsupported-detail",
+    "expected_accept": false,
+    "dialogue": "The load is rising at an unsafe rate.",
+    "observation": {
+      "category": "crane_lifting",
+      "activity": ""
+    },
+    "initial_accept": false,
+    "final_accept": false
+  },
+  {
+    "case": 21,
+    "cohort": "captured-film",
+    "expected_accept": true,
+    "dialogue": "At least the bolt sits where it should, but I’d like to see how the wheel fits into the assembly.",
+    "observation": {
+      "activity": "Possible activity: vehicle construction, inferred from wheel delivery and fastening.",
+      "category": "fastener_installed",
+      "entity": "RD-SCRAP-15",
+      "facts": [
+        "A Uni-Bolt seated in the assembly."
+      ],
+      "phase": "Frame and workpiece",
+      "source": "seen"
+    },
+    "initial_accept": true,
+    "final_accept": true
+  }
+]

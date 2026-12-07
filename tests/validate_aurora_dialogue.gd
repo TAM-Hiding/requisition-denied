@@ -35,6 +35,15 @@ func run() -> void:
 	for line in ["The orbital facility is stable.", "The bearing overheated.", "The fastener is repaired.", "That weighed 400 kilograms."]:
 		check(not AuroraDialogue.grounded(line, {"category":"vehicle_moving"}), "Unsupported claim rejected: " + line)
 	check(AuroraDialogue.grounded("That fastener snapped.", {"category":"fastener_broken"}), "Observed shearing remains expressible")
+	for claim in ["Its wheels are turning.", "The wheels are misaligned.", "The generator indicator flickers.", "The gears look worn."]:
+		check(not AuroraDialogue.grounded(claim, {"category":"vehicle_overturned"}), "Unmeasured condition rejected")
+	check(AuroraDialogue.grounded("I preferred it upright.", {"category":"vehicle_overturned"}), "Subjective reaction to observed tilt remains eligible")
+	check(not AuroraDialogue.grounded("The geartrain rattled.", {"category":"crane_failure"}), "A visible crane impact provides no evidence about a geartrain")
+	check(AuroraDialogue.grounded("At least the bolt sits where it should, but I’d like to see how the wheel fits into the assembly.",
+		{"category":"fastener_installed", "activity":"Possible vehicle construction, inferred from wheel delivery and fastening."}), "An original aside can use the witnessed wheel and assembly together")
+	check(not AuroraDialogue.grounded("The generator isn't running.", {"category":"generator_started"}), "A negative assertion cannot reverse an observed state")
+	check(not AuroraDialogue.grounded("The wheel delivery broke the fastener.", {"category":"fastener_broken", "activity":"wheel delivery"}),
+		"Activity context cannot supply a cause for a sheared fastener")
 	var facility := preload("res://scenes/facility.tscn").instantiate()
 	root.add_child(facility)
 	current_scene = facility

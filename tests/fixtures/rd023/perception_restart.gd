@@ -134,6 +134,17 @@ func machinery_stage() -> void:
 	await physics_frame
 	sense._sample_vehicles()
 	check(not events("vehicle_seen").is_empty(), "Scene observer identifies the parked assembly")
+	var module_poses := {}
+	for part: VehicleModule in cart.wheels:
+		module_poses[part] = part.global_basis
+		part.global_basis = Basis(Vector3.FORWARD, PI) * part.global_basis
+	check(sense._vehicle_state(cart.wheels, chassis) == "vehicle_overturned", "Agreement among wheel mounts identifies a tipped chassis")
+	for part: VehicleModule in cart.wheels:
+		part.global_basis = module_poses[part]
+	var selector_basis := cluster.global_basis
+	cluster.global_basis = Basis(Vector3.RIGHT, PI / 2) * selector_basis
+	check(sense._vehicle_state(cart.wheels, chassis) == "vehicle_seen", "A sideways control cluster on upright wheels cannot identify a rollover")
+	cluster.global_basis = selector_basis
 	chassis.linear_velocity = Vector3.RIGHT * 0.8
 	sense._sample_vehicles()
 	var moving := events("vehicle_moving")

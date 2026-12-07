@@ -11,6 +11,11 @@ var report := {"phases": {}, "lines": [], "checks": {}, "decisions": []}
 var mode := OS.get_environment("RD023_MODE")
 var metrics_path := OS.get_environment("RD023_METRICS")
 var is_recording := OS.get_cmdline_user_args().has("--film")
+var focus_joint := OS.get_cmdline_user_args().has("--fresh-joint")
+var drive_workers := OS.get_cmdline_user_args().has("--driving-workers")
+var chassis_body: RigidBody3D
+var inference_drive_samples := 0
+var synth_drive_samples := 0
 var last_frame := 0
 var first_tick := 0
 var measured := false
@@ -49,6 +54,9 @@ func on_render() -> void:
 		observer.global_position = shot.global_position + shot_offset
 		observer.look_at(shot.global_position + shot_look)
 	if is_instance_valid(cognition):
+		if is_instance_valid(chassis_body) and chassis_body.linear_velocity.slide(Vector3.UP).length()>.08:
+			if cognition.generation.active(): inference_drive_samples += 1
+			if cognition.synthesis.active(): synth_drive_samples += 1
 		if not cognition.get("pending_observation").is_empty():
 			pending_frames += 1
 			if not pending_save_attempted:
@@ -90,7 +98,7 @@ func bind_world() -> void:
 	var configuration: Dictionary = actor.placement.mechanical_settings.values
 	if configuration.has("aurora"):
 		var cfg: Dictionary = configuration.aurora
-		cfg.enhanced = mode in ["language","both"]
+		cfg.enhanced = mode in ["language","both"] and not (focus_joint or drive_workers)
 		cfg.voice = mode in ["voice","both"]
 		cfg.subtitles = true
 		cfg.profile = OS.get_environment("RD023_PROFILE") if OS.has_environment("RD023_PROFILE") else "small"
@@ -174,11 +182,29 @@ func run() -> void:
 			break
 	force.sync_body_transform(reinforcement)
 	var bolt := force.create_round(FasteningTool.GRADES[1])
+	if (focus_joint or drive_workers) and is_instance_valid(cognition):
+		# This additional take gives the verified seating event its own window.
+		# All earlier fabrication and sights are real and stay in memory.
+		cognition.options().enhanced = true
+		probe.speech_at = 0
 	var issue := force.install(bolt,reinforcement.global_position+normal*.055,-normal,.20)
 	result("Install a reinforcement bolt on the seat frame",issue.is_empty() and force.between(reinforcement,seat)!=null)
-	await ticks(92)
+	if focus_joint and is_instance_valid(cognition):
+		var until := Time.get_ticks_msec()+42000
+		while (not cognition.pending_observation.is_empty() or cognition.synthesis.active()) and Time.get_ticks_msec()<until:
+			await physics_frame
+		for i in 60*30:
+			if not cognition.player.playing: break
+			await physics_frame
+		await ticks(12)
+		report["last_generation_ms"] = cognition.last_generation_ms
+		report["last_synthesis_ms"] = cognition.last_synthesis_ms
+		finish()
+		return
+	await ticks(1 if drive_workers else 92)
 	var operation: VehicleOperation = facility.get("vehicle_operation")
 	var body := force.physics_root(cluster) as RigidBody3D
+	chassis_body = body
 	var start_cart := body.global_position
 	phase("Occupied drive",seat,Vector3(-1.7,1.1,2.4),Vector3(0,.3,0))
 	actor.global_position = seat.global_position+Vector3(1.0,0,.1)
@@ -202,6 +228,8 @@ func run() -> void:
 	phase("Unoccupied vehicle assignment",seat,Vector3(-1.75,1.15,2.65))
 	start_cart = body.global_position
 	operation.assign(cluster,"go",start_cart+Vector3(1.4,0,.5))
+	if drive_workers:
+		probe.command(&"return_to_me")
 	await ticks(110)
 	operation.select_parking(cluster,true)
 	await ticks(80)
@@ -319,6 +347,10 @@ func finish() -> void:
 		report.phases[key] = {"frame_ms":distribution(frame_intervals[key]),"physics_ms":distribution(physics_costs[key])}
 	report["frame_ms"] = distribution(all_frames)
 	report["physics_ms"] = distribution(all_physics)
+	if drive_workers:
+		report["inference_during_wheel_travel"] = inference_drive_samples
+		report["synthesis_during_wheel_travel"] = synth_drive_samples
+		result("Wheel travel continues during both kinds of worker",inference_drive_samples>0 and synth_drive_samples>0)
 	report["pending_render_frames"] = pending_frames
 	report["speaking_render_frames"] = played_frames
 	report["mode"] = mode

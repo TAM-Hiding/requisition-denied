@@ -93,7 +93,7 @@ def grammar(key, category):
     return (f"root ::= {beginning} (quiet | spoken) {end}\n"
             f"quiet ::= {quiet}\nspoken ::= opening chars [.!] {spoken} mood\n"
             f"opening ::= {leads}\n"
-            """chars ::= [A-Za-z0-9 ,':–—’-]{0,84}\n"""
+            """chars ::= [A-Za-z0-9 ,':–—’-]*\n"""
             f"mood ::= {moods}\n")
 
 
@@ -107,8 +107,12 @@ def validate(output, key):
         or not isinstance(line, str) or len(line) > 155 or len(line.split()) > 25
         or line != clean(line, 155) or bool(line) != output["speak"]):
         raise ValueError("invalid response fields")
-    if output["speak"] and ("silence" in line.lower() or "not a problem" in line.lower() or "no harm" in line.lower()):
-        raise ValueError("metacommentary or unsupported assurance")
+    if output["speak"]:
+        lower = line.lower()
+        if re.search(r"([a-z])\1{3,}", lower):
+            raise ValueError("degenerate repeated letters")
+        if any(phrase in lower for phrase in ("silence", "not a problem", "no harm", "end of a potential", "end of the construction")):
+            raise ValueError("metacommentary or unsupported outcome")
     return output
 
 
@@ -179,6 +183,15 @@ def main():
         child_guard(args.parent_pid)
     if args.probe:
         ready = available(args.profile)
+        if ready:
+            binary, _ = assets(args.profile)
+            try:
+                version = subprocess.run([str(binary), "--version"], cwd=binary.parent,
+                                         env={"LD_LIBRARY_PATH": str(binary.parent), "PATH": os.defpath},
+                                         capture_output=True, timeout=3, text=True)
+                ready = version.returncode == 0 and "version: 6780 " in version.stderr + version.stdout
+            except (OSError, subprocess.SubprocessError):
+                ready = False
         print(json.dumps({"profile": args.profile, "available": ready}))
         return 0 if ready else 1
     if not args.request or not args.response:

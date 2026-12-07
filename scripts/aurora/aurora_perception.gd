@@ -199,7 +199,7 @@ func _sample_vehicles() -> void:
 		if not is_instance_valid(chassis) or data.wheels.is_empty():
 			continue
 		var entity := WorldEntities.id_for(cluster)
-		var kind := _vehicle_state(cluster, chassis)
+		var kind := _vehicle_state(data.wheels, chassis)
 		if _vehicle_states.get(entity) == kind:
 			continue
 		var wheel := _nearest_wheel(data.wheels)
@@ -217,8 +217,16 @@ func _nearest_wheel(wheels: Array) -> VehicleModule:
 			nearest = candidate
 	return nearest
 
-func _vehicle_state(cluster: VehicleModule, body: RigidBody3D) -> String:
-	if cluster.global_basis.y.dot(Vector3.UP) < 0.42:
+func _vehicle_state(wheels: Array, body: RigidBody3D) -> String:
+	# Custom builders can mount a control cluster sideways. Require agreement
+	# among the sampled wheel mounts before reporting an overturned chassis.
+	var sample_size := mini(4, wheels.size())
+	var tipped := 0
+	for i in sample_size:
+		var wheel: VehicleModule = wheels[i]
+		if wheel.global_basis.y.dot(Vector3.UP) < 0.42:
+			tipped += 1
+	if sample_size >= 2 and tipped == sample_size:
 		return "vehicle_overturned"
 	return "vehicle_moving" if body.linear_velocity.slide(Vector3.UP).length() > 0.40 else "vehicle_seen"
 
@@ -331,7 +339,7 @@ func _still_happening(old: Dictionary) -> bool:
 			return false
 		var data: Dictionary = facility.vehicle_drive.configuration_cached(cluster)
 		var chassis := data.get("root") as RigidBody3D
-		if not is_instance_valid(chassis) or data.wheels.is_empty() or _vehicle_state(cluster, chassis) != old.category:
+		if not is_instance_valid(chassis) or data.wheels.is_empty() or _vehicle_state(data.wheels, chassis) != old.category:
 			return false
 		var wheel := _nearest_wheel(data.wheels)
 		return _visible(cluster.global_position, cluster) or _visible(wheel.global_position, wheel)
