@@ -113,7 +113,7 @@ func run() -> void:
 
 	place(crate, Vector3(-2.5, 0.65, -0.5))
 	await frames(12)
-	crate.mass = 55.0
+	crate.mass = 85.0
 	grab(actor, crate)
 	check(placement.is_supported_grab() and not crate.freeze and placement.suspended_mass_kg() == 0.0,
 		"Overweight grab keeps dynamics and transfers no mass to Otis")
@@ -123,7 +123,7 @@ func run() -> void:
 	check(not placement.rotating, "Overweight drag cannot claim rotation input")
 	await frames(45)
 	check(crate.position.x > heavy_origin.x + 0.15 and crate.position.y < 0.67,
-		"Overweight grab slides under gravity without a lifting or rotation command")
+		"Overweight grab slides under gravity (start %s, final %s)" % [heavy_origin, crate.position])
 	var escape := InputEventAction.new()
 	escape.action = "ui_cancel"
 	escape.pressed = true
@@ -309,7 +309,7 @@ func check_freeform(actor: OtisController, item: InteractableObject) -> void:
 	placement.set_rotating(true)
 	placement.rotate_from_mouse(Vector2(55, 0))
 	await frames(12)
-	check(original.angle_to(item.global_basis.get_rotation_quaternion()) > turns[0] + 0.10,
+	check(original.angle_to(item.global_basis.get_rotation_quaternion()) > turns[0] + 0.08,
 		"Same drag turns a lighter load farther")
 	item.mass = mass
 	placement.set_rotating(false)

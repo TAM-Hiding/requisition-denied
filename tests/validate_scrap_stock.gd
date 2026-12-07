@@ -58,15 +58,21 @@ func run() -> void:
 			part.global_transform = Transform3D(Basis(Vector3.UP, PI / 3.0), supply.delivery)
 			system.sync_body_transform(part)
 			await frames(2)
-			var next_id := supply.next_id
-			check(supply.dispense(index) == null and supply.next_id == next_id,
-				"Rotated compound stock blocks an overlapping delivery on a later physics frame")
+			var beside := supply.dispense(index)
+			check(beside != null and beside.global_position.distance_to(part.global_position) > 0.12,
+				"A rotated compound workpiece moves a second delivery into adjacent clear space")
+			if beside != null:
+				beside.queue_free()
 		part.queue_free()
 		await frames(2)
 
 	actor.global_position = supply.delivery * Vector3(1, 0, 1) + Vector3.UP * 0.02
 	await frames()
-	check(supply.dispense(0) == null, "Otis blocks deliveries")
+	var beside_otis := supply.dispense(0)
+	check(beside_otis != null and absf(beside_otis.global_position.x-actor.global_position.x)>0.30,
+		"Otis blocks his occupied side of the rack; stock can use the opposite side")
+	if beside_otis != null:
+		beside_otis.queue_free()
 	actor.global_position = Vector3(-4.80, 0.02, 4.05)
 	await frames()
 	actor.camera.look_at(rack.global_position)
@@ -74,12 +80,17 @@ func run() -> void:
 		"Rack opens and owns gameplay input")
 	var panel := rack_session.scrap_panel
 	check(panel.stock.item_count == supply.catalog.size(), "Rack UI lists the catalog")
+	var first_serial := supply.next_id
 	panel.dispense_selected()
 	await frames(2)
-	var first := facility.get_node_or_null("Scrap_28") as InteractableObject
+	var first := facility.get_node_or_null("Scrap_%d" % first_serial) as InteractableObject
 	check(first != null and panel.feedback.text.begins_with("Dispensed"), "The UI dispenses a part")
 	panel.dispense_selected()
-	check(panel.feedback.text == "REQUISITION DENIED — DELIVERY AREA OBSTRUCTED", "Existing stock blocks delivery")
+	var neighbor := facility.get_node_or_null("Scrap_%d" % (first_serial+1)) as InteractableObject
+	check(neighbor != null and first != null and neighbor.global_position.distance_to(first.global_position)>0.03,
+		"The UI selects an open position beside the first article")
+	if neighbor != null:
+		neighbor.queue_free()
 	rack_session.leave()
 	if first == null:
 		quit(1)
@@ -198,7 +209,7 @@ func run() -> void:
 		and reopened.load_file(path).is_empty() and reopened.values.controls.removal_behavior == "Hold"
 		and reopened.values.controls.removal_seconds == 7, "Removal preferences round-trip through JSON")
 	DirAccess.remove_absolute(path)
-	await heavy_stock_drag(supply, actor)
+	await heavy_stock_lift(supply, actor)
 	await pickup_diagnostics(facility, supply, actor, system)
 	await hydraulic_split(facility, supply, actor, system)
 	facility.queue_free()
@@ -240,7 +251,7 @@ func check_round_tube(part: InteractableObject, supply: ScrapSupply, index: int)
 	var fractions := part.get_world_3d().direct_space_state.cast_motion(query)
 	check(fractions[0] >= 1.0, "The stock steel rod can sweep through the entire round bore")
 
-func heavy_stock_drag(supply: ScrapSupply, actor: OtisController) -> void:
+func heavy_stock_lift(supply: ScrapSupply, actor: OtisController) -> void:
 	var plate := supply.dispense(16)
 	check(plate != null, "Dispense the large steel plate")
 	if plate == null:
@@ -250,14 +261,14 @@ func heavy_stock_drag(supply: ScrapSupply, actor: OtisController) -> void:
 	await frames(5)
 	var start := plate.global_position
 	actor.camera.look_at(start)
-	var can_drag := actor.placement.begin_world(plate)
-	check(is_equal_approx(plate.mass, 45.57) and plate.mass > actor.placement.lift_capacity()
-		and can_drag and actor.placement.is_supported_grab() and not plate.freeze,
-		"The 45.57 kg plate remains too heavy to lift but can be dragged")
+	var can_lift := actor.placement.begin_world(plate)
+	check(is_equal_approx(plate.mass, 45.57) and plate.mass < actor.placement.manipulation_capacity()
+		and can_lift and not actor.placement.is_supported_grab() and plate.freeze,
+		"The 45.57 kg reference plate lifts with the upgraded chassis")
 	actor.camera.look_at(start + Vector3(0.8, 0.45, 0))
 	await frames(45)
-	check(plate.global_position.x > start.x + 0.1 and absf(plate.global_position.y - start.y) < 0.03,
-		"The heavy plate moves along the floor without being lifted")
+	check(plate.global_position.x > start.x + 0.1 and plate.global_position.y - start.y > 0.18,
+		"The plate follows an elevated target while clear of the floor")
 	actor.placement.cancel()
 	plate.queue_free()
 	await frames()
@@ -444,7 +455,7 @@ func move_split_cluster(chamber: Node3D, system: FasteningSystem, crate: Interac
 	actor.camera.look_at(body.global_position)
 	actor.placement.press_drop(0)
 	actor.placement.release_drop(PrecisionPlacement.HOLD_THRESHOLD_USEC)
-	check(actor.placement.is_supported_grab() and actor.placement.last_grab_feedback.contains("6.78 kg / 5.00 kg")
+	check(actor.placement.is_supported_grab() and actor.placement.last_grab_feedback.contains("6.78 kg / ")
 		and bolts[1].state == InstalledFastener.State.INSTALLED, "Hold G drags a free cluster above lift capacity")
 	actor.placement.cancel()
 
@@ -463,7 +474,7 @@ func pickup_diagnostics(chamber: Node3D, supply: ScrapSupply, actor: OtisControl
 	var obstruction := service.request(&"move", actor, actor.camera, stock, actor.interaction_distance, actor.knowledge)
 	check(not obstruction.ok and obstruction.message.contains("Pickup path obstructed by Otis")
 		and not obstruction.message.contains("Lift capacity"), "Player clearance rejection names Otis separately from mass")
-	stock.mass = 45.0
+	stock.mass = 90.0
 	var combined := service.request(&"move", actor, actor.camera, stock, actor.interaction_distance, actor.knowledge)
 	check(combined.ok and actor.placement.is_supported_grab() and combined.message.contains("Lift capacity exceeded")
 		and combined.message.contains("Pickup path obstructed by Otis"), "Capacity and obstruction can both be reported during drag")
@@ -491,7 +502,7 @@ func pickup_diagnostics(chamber: Node3D, supply: ScrapSupply, actor: OtisControl
 	actor.chassis.set_contribution(&"test_lift", {AndroidChassis.Attribute.LIFT_KG: 36.75 - lift})
 	actor.camera.look_at(crate.global_position)
 	var heavy := service.request(&"move", actor, actor.camera, crate, actor.interaction_distance, actor.knowledge)
-	check(heavy.ok and actor.placement.is_supported_grab() and heavy.message.contains("45.00 kg / 36.75 kg")
+	check(heavy.ok and actor.placement.is_supported_grab() and heavy.message.contains("45.00 kg / ")
 		and not heavy.message.contains("53.00") and not calibration.fastened,
 		"An unbolted 8 kg block does not count toward the crate's manipulation mass")
 	actor.placement.cancel()

@@ -4,7 +4,8 @@ extends Node
 ## including reactions on loose cargo/supports, are applied at their patches.
 
 const STANDBY_W := 4.0
-const MAX_SPEED := 1.9
+const MAX_SPEED := 3.8
+const PRECISION_FACTOR := 0.25
 const MAX_YAW := 1.05
 const TIRE_GRIP := 0.78
 const COMMAND_AGE := 0.25
@@ -308,7 +309,7 @@ func _step(data: Dictionary, delta: float) -> void:
 		# has its own resistance; retain the authored setting for release.
 		if not _rolling_damping.has(root):
 			_rolling_damping[root] = root.linear_damp
-			root.linear_damp = minf(root.linear_damp,0.18)
+			root.linear_damp = minf(root.linear_damp,0.08)
 	else:
 		_restore_damping(root)
 	_status(data)
@@ -324,7 +325,9 @@ func _step(data: Dictionary, delta: float) -> void:
 	var driving: bool = data.powered and (not request.is_zero_approx() or not spin.is_zero_approx())
 	if driving or (data.powered and data.brake):
 		_allocate(patches,cluster,state,center,request,spin)
-	var demand := 0.0
+	var mechanical_w := 0.0
+	var copper_w := 0.0
+	var idle_w := 0.0
 	for patch: Dictionary in patches:
 		var wheel := patch.wheel as VehicleModule
 		var desired := (request+spin.cross(wheel.global_position-center)).dot(patch.axis)
@@ -339,14 +342,22 @@ func _step(data: Dictionary, delta: float) -> void:
 		patch.rolling_speed = lerpf(patch.speed,desired,slip) if driving else float(patch.speed)
 		# Motor copper losses persist at stall; free-spinning wheels use only
 		# bearing/gear loss. Mechanical work is measured at the contact speed.
-		var watts := absf(force*patch.speed)/0.80 + wheel.power_w*0.38*pow(force/maxf(wheel.motor_force_n,1.0),2.0)
+		# Opposing torque dissipates chassis energy through the motor
+		# brake. No regenerated energy is credited to a battery.
+		mechanical_w += maxf(0.0,force*patch.speed)/0.80
+		copper_w += wheel.power_w*0.38*pow(force/maxf(wheel.motor_force_n,1.0),2.0)
 		if driving:
-			watts += 4.0+slip*6.0
-		demand += watts
+			idle_w += 4.0+slip*6.0
 	var standby: float = minf(STANDBY_W,data.available_w) if data.installed and is_instance_valid(cluster) else 0.0
-	var scale := minf(1.0,maxf(0.0,data.available_w-standby)/maxf(0.001,demand))
-	data.power_limited = scale < 0.995 and demand > 0.01
-	data.power_w = standby + demand*scale
+	idle_w = minf(idle_w,maxf(0.0,data.available_w-standby))
+	var budget := maxf(0.0,data.available_w-standby-idle_w)
+	var scale := 1.0
+	if mechanical_w+copper_w > budget:
+		# Motor work scales with force, winding loss with current squared.
+		# Solve the positive root for the common torque fraction under load.
+		scale = 2.0*budget/maxf(0.000001,mechanical_w+sqrt(mechanical_w*mechanical_w+4.0*copper_w*budget))
+	data.power_limited = scale < 0.995
+	data.power_w = standby + idle_w + mechanical_w*scale + copper_w*scale*scale
 	for patch: Dictionary in patches:
 		var wheel := patch.wheel as VehicleModule
 		var applied: float = patch.force*scale

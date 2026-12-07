@@ -1,5 +1,7 @@
 # RD-022 · Modular transport in the Engineering Test Hall
 
+[Updated driving, strength and delivery instructions for RD-022A](../rd022a/README.md).
+
 The 203 kg reference cart has three stock plates, a flat-bar spine, four Mecanum wheels, a seat, a control cluster, a battery and two lifting eyes. The delivery jig installs twelve removable Uni-Bolts. You can take the cart apart, substitute a part or make a different chassis from the same stock. Fresh and restored workshops get vehicles only when the operator dispenses or builds them.
 
 [Inspect the reference assembly](reference-cart.png) · [See the Mecanum wheel](wheel-detail.png) · [See the occupied cart](review/build-seated-exterior.webp) · [See the two-eye lift](review/drive-lift.webp)

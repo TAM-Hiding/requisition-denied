@@ -23,9 +23,11 @@ run_check --headless --path . --script tests/validate_precision_placement.gd
 run_check --headless --path . --script tests/validate_terminal.gd
 run_check --headless --path . --script tests/validate_physics_followup.gd
 run_check --headless --path . --script tests/validate_android_chassis.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_strength_upgrade.gd
 run_check --headless --path . --script tests/validate_mechanical_assembly.gd
 run_check --headless --path . --script tests/validate_universal_fastening.gd
 run_check --headless --path . --script tests/validate_scrap_stock.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_material_delivery.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_modules.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_container_cargo.gd
 run_check --headless --path . --script tests/validate_wayfarer.gd
@@ -86,9 +88,14 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_endstop_fee
 run_check --headless --fixed-fps 60 --path . --script tests/validate_pendant_storage.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_extractor_contact.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_workshop.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_requisition_panel.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_delivery_skid.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_speed.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_drive.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_operation.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_obstacles.gd
 python3 tests/validate_rd019_world_compatibility.py
 python3 tests/validate_adversarial_world.py
 python3 tests/validate_vehicle_restart.py
+python3 tests/validate_delivery_restart.py
 run_check --headless --path . --quit-after 120

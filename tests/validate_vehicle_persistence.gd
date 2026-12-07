@@ -35,6 +35,12 @@ func run() -> void:
 	if not check(f.world_ready and f.overhead_crane.maintenance.events.size() == 1, "Restore previous operator world including the historical crane failure"):
 		quit(1)
 		return
+	var old_build: Array = old.data.environment.otis.build
+	var upgraded_lift := 75.0 * (1.0 + (float(old_build[0]) / 40.0 - 1.0) * 0.5)
+	var actor: OtisController = f.get_node("Otis")
+	check(is_equal_approx(actor.placement.lift_capacity(), upgraded_lift) and actor.body_mass_kg == old_build[4]
+		and actor.chassis.effective(AndroidChassis.Attribute.MANIPULATION_NEWTONS) == 1450.0,
+		"The archived chassis upgrades its actuator percentile and keeps its physical mass")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 22009
 	var expected := {}
@@ -63,6 +69,8 @@ func run() -> void:
 		quit(1)
 		return
 	var snap: Dictionary = loaded.data
+	check(snap.environment.otis.build_revision == 2 and is_equal_approx(snap.environment.otis.build[0],upgraded_lift)
+		and snap.environment.otis.build[4] == old_build[4], "The checksum-verified disk generation records the upgraded chassis")
 	check(snap.vehicles.assignments.size() == 1 and snap.vehicles.assignments[0].cluster == by_recipe.veh_cluster, "Disconnected controller retains its intended assignment")
 	var invalid := snap.duplicate(true)
 	invalid.erase("vehicles")

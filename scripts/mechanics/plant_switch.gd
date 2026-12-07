@@ -12,7 +12,7 @@ var speed := 0.0
 var phase := Phase.OFF
 var moving_part: Node3D
 var lever := Node3D.new()
-var grip := Node3D.new()
+const GRIP_CENTER := Vector3(0, 0.114, 0)
 var lamp := MeshInstance3D.new()
 var facility: Node
 var assembly: MechanicalAssembly
@@ -63,18 +63,14 @@ func build(kind: StringName) -> void:
 	skin.casting(Vector3.ZERO, Vector3(0.29, 0.35, 0.037), &"graphite", 0.015)
 	skin.casting(Vector3(0, -0.005, 0.026), Vector3(0.12, 0.22, 0.027), &"cast", 0.009)
 	skin.fit(self, "Backplate", "disconnect_plate")
+	lever.name = "DisconnectLever"
 	add_child(lever)
-	lever.position = Vector3(0, -0.015, 0.060)
+	lever.position = Vector3(0, -0.015, 0.052)
 	skin = MachineSkin.new()
-	skin.casting(Vector3(0, 0.048, 0.0), Vector3(0.043, 0.108, 0.047), &"red", 0.008)
-	skin.fit(lever, "Arm", "disconnect_arm")
-	grip.name = "GripSocket"
-	lever.add_child(grip)
-	grip.position.y = 0.103
-	skin = MachineSkin.new()
-	skin.casting(Vector3(0, 0, -0.041), Vector3(0.038, 0.038, 0.088), &"red", 0.007)
-	skin.casting(Vector3(0, 0, -0.085), Vector3(0.115, 0.039, 0.040), &"red", 0.007)
-	skin.fit(grip, "Handle", "disconnect_grip")
+	skin.tube(Vector3(-0.032,0,0), Vector3(0.032,0,0), 0.024, &"machined")
+	skin.casting(GRIP_CENTER * 0.50, Vector3(0.034, 0.114, 0.031), &"red", 0.006)
+	skin.tube(GRIP_CENTER - Vector3.RIGHT * 0.062, GRIP_CENTER + Vector3.RIGHT * 0.062, 0.018, &"red")
+	skin.fit(lever, "Handle", "disconnect_rigid_t")
 	var lens := BoxMesh.new()
 	lens.size = Vector3(0.048, 0.025, 0.013)
 	lamp.mesh = lens
@@ -135,8 +131,7 @@ func restore_command(value: bool) -> void:
 
 func show_command() -> void:
 	var handle_on := not assembly.disabled if assembly else commanded
-	lever.rotation.x = -0.54 if handle_on else 2.24
-	grip.basis = lever.basis.inverse() * Basis(Vector3.UP, PI)
+	lever.rotation.x = PI * (0.25 if handle_on else 0.75)
 	lamp.material_override = FacilityPalette.get_surface("cool_lamp" if commanded else "plastic")
 
 func update_loop() -> void:

@@ -6,6 +6,7 @@ extends RefCounted
 const CATALOGS := ["c50231eb9b66d44609c5d0cc71ba0f1dc45c56e235ff7470803b7b4d75b7ab57",
 	"64be9cd460e57a72825e99964875c5968c1abea2ec25df649eb5dde05f7865a7"]
 const SATCHEL := "@satchel"
+const MAX_ENTITIES := 20000
 const MAX_ID := 2147483646
 static var _recipes := {}
 
@@ -28,6 +29,7 @@ static func integer(value: Variant, low: int, high: int) -> bool:
 
 static func recipes() -> Dictionary:
 	if _recipes.is_empty():
+		_recipes[DeliverySkid.ID] = {"kind":"object"}
 		for entry in ScrapCatalog.entries():
 			_recipes[entry.recipe] = {"kind":"object"}
 		for entry: Dictionary in VehicleCatalog.entries():
@@ -47,7 +49,7 @@ static func validate(data: Dictionary) -> String:
 		return "Invalid world entity manifest."
 	var records: Dictionary = data.records
 	var authored: Dictionary = data.authored
-	if records.size() > 20000 or authored.size() > 100 or data.removed.size() > authored.size():
+	if records.size() > MAX_ENTITIES or authored.size() > 100 or data.removed.size() > authored.size():
 		return "World entity manifest exceeds its limits."
 	var signature := PackedStringArray()
 	for id in authored:

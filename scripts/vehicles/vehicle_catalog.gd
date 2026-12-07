@@ -3,7 +3,7 @@ extends RefCounted
 ## Dimensions are manufacturing envelopes in metres. Keep these separate from
 ## the original stock catalog and its stable terminal indices.
 const BATTERY_WH := [180.0, 720.0, 2400.0]
-const BATTERY_W := [240.0, 1200.0, 4500.0]
+const BATTERY_W := [400.0, 1200.0, 4500.0]
 const MOTOR_W := [300.0, 800.0, 2000.0]
 const MOTOR_FORCE := [125.0, 350.0, 900.0]
 const RADII := [0.17, 0.23, 0.29]

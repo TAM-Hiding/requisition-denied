@@ -2,8 +2,9 @@ class_name AndroidChassis
 extends RefCounted
 ## Session-owned manufacturing values plus additive contributions from installed hardware.
 enum Attribute { LIFT_KG, WALK_MPS, ACCELERATION_MPS2, MANIPULATION_NEWTONS, MASS_KG, STABILITY }
-const NOMINAL := [40.0, 4.0, 18.0, 400.0, 80.0, 1.0]
-const TOLERANCE := [0.10, 0.05, 0.08, 0.0, 0.05, 0.0]
+const BUILD_REVISION := 2
+const NOMINAL := [75.0, 4.0, 18.0, 1450.0, 80.0, 1.0]
+const TOLERANCE := [0.05, 0.05, 0.08, 0.0, 0.05, 0.0]
 var _base := PackedFloat64Array(NOMINAL)
 var _contributions: Dictionary = {}
 
@@ -38,3 +39,44 @@ func set_contribution(component_id: StringName, adjustments: Dictionary) -> bool
 	else:
 		_contributions[component_id] = adjustments.duplicate()
 	return true
+
+## Decode both released manufacturing specifications without rerolling the chassis.
+## Untagged released v1 builds used a 40 kg actuator with +/-10% tolerance.
+static func decode_build(raw: Variant, revision: Variant) -> PackedFloat64Array:
+	if typeof(revision) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(revision)) or float(revision) != floorf(float(revision)):
+		return PackedFloat64Array()
+	if int(revision) not in [1, BUILD_REVISION] or not raw is Array or raw.size() != NOMINAL.size():
+		return PackedFloat64Array()
+	var converted := PackedFloat64Array()
+	for i in raw.size():
+		if typeof(raw[i]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(raw[i]):
+			return PackedFloat64Array()
+		var nominal: float = NOMINAL[i]
+		var tolerance: float = TOLERANCE[i]
+		if int(revision) == 1:
+			if i == Attribute.LIFT_KG:
+				nominal = 40.0
+				tolerance = 0.10
+			elif i == Attribute.MANIPULATION_NEWTONS:
+				nominal = 400.0
+		if absf(raw[i] - nominal) > nominal * tolerance + 0.00001:
+			return PackedFloat64Array()
+		var value: float = raw[i]
+		if int(revision) == 1 and i == Attribute.LIFT_KG:
+			value = NOMINAL[i] * (1.0 + (value / nominal - 1.0) * TOLERANCE[i] / tolerance)
+		elif int(revision) == 1 and i == Attribute.MANIPULATION_NEWTONS:
+			value = NOMINAL[i]
+		converted.append(value)
+	return converted
+
+## Close two-handed grips distribute torque. Holding long stock by its end
+## costs lift margin in proportion to horizontal offset from its physical COM.
+func available_lift(gear_kg: float, offset_m := 0.0) -> float:
+	var leverage := 1.0 + 0.42 * maxf(0.0, offset_m - 0.35)
+	return maxf(0.0, effective(Attribute.LIFT_KG) - gear_kg) / leverage
+
+func floor_force(gear_kg: float) -> float:
+	return effective(Attribute.MANIPULATION_NEWTONS) * clampf(available_lift(gear_kg) / maxf(effective(Attribute.LIFT_KG), 0.001), 0, 1)
+
+func max_drag_mass(gear_kg: float) -> float:
+	return floor_force(gear_kg) / (9.81 * 0.80)

@@ -79,8 +79,9 @@ func run() -> void:
 		await frames(60)
 		check(root_body.global_basis.y.dot(Vector3.UP)>0.99 and absf(root_body.linear_velocity.y)<0.2,
 			"Reference chassis settles upright on the floor")
-		var serial := supply.next_id
-		check(not panel.build_reference().ok and supply.next_id == serial, "A second build cannot overlap the occupied pad")
+		var neighbor := panel.build_reference()
+		check(neighbor.ok and neighbor.cluster.global_position.distance_to(reference.cluster.global_position)>0.8,
+			"A second cart uses a fully clear, separate jig position on the marked hall pad")
 	panel.show_vehicle_catalog(false)
 	check(panel.stock.item_count == 31 and not panel.reference_button.visible, "Returning to structural stock restores the original panel")
 	facility.queue_free()

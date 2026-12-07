@@ -40,7 +40,7 @@ static func capture(facility: Node3D, operator_room := "") -> Dictionary:
 		"layout": JSON.parse_string(LayoutStorage.encode(editor.workspace.records())),
 		"doors": hinges, "selection": editor.workspace.active_id, "grid": editor.snap_enabled, "step": editor.snap_step,
 		"otis": {"id": "ICF-01", "room": operator_room if not operator_room.is_empty() else _room(facility, actor), "pose": InventoryItem.transform_array(actor_pose(actor)),
-			"posture": int(actor.locomotion.posture), "pitch": actor.camera.rotation.x, "build": build},
+			"posture": int(actor.locomotion.posture), "pitch": actor.camera.rotation.x, "build_revision": AndroidChassis.BUILD_REVISION, "build": build},
 		"aurora": {"id": "RD018-AURORA", "room": _room(facility, probe), "pose": InventoryItem.transform_array(probe.global_transform),
 			"mode": probe.behavior, "target": probe.target_name, "layout_id": probe.target_layout_id,
 			"goal": InventoryItem.vector_array(probe.desired_position), "attention": InventoryItem.vector_array(probe.attention),
@@ -90,13 +90,8 @@ static func validate(data: Dictionary, seated := false) -> String:
 		return "Invalid Otis upright axis."
 	if o.get("id") != "ICF-01" or not _integer(o.get("posture"), 0, 2) or not _range(o.get("pitch"), -1.501, 1.501):
 		return "Invalid Otis identity, posture or camera pitch."
-	if not o.get("build") is Array or o.build.size() != AndroidChassis.NOMINAL.size():
-		return "Invalid Otis chassis attributes."
-	for i in o.build.size():
-		var nominal: float = AndroidChassis.NOMINAL[i]
-		var spread: float = nominal * AndroidChassis.TOLERANCE[i] + 0.00001
-		if not _range(o.build[i], nominal - spread, nominal + spread):
-			return "Invalid Otis manufacturing value."
+	if AndroidChassis.decode_build(o.get("build"), o.get("build_revision", 1)).is_empty():
+		return "Invalid Otis manufacturing value or build revision."
 	var a: Dictionary = data.aurora
 	if a.get("id") != "RD018-AURORA" or a.get("mode") not in MODES or not a.get("target") is String or not a.get("layout_id") is String:
 		return "Invalid Aurora identity or activity."
@@ -174,7 +169,7 @@ static func restore(facility: Node3D, data: Dictionary, seated := false) -> Stri
 	actor.velocity = Vector3.ZERO
 	actor.camera.rotation.x = o.pitch
 	actor.camera.position = [actor.locomotion.tuning.standing_eye, actor.locomotion.tuning.crouch_eye, actor.locomotion.tuning.prone_eye][posture]
-	actor.chassis._base = PackedFloat64Array(o.build)
+	actor.chassis._base = AndroidChassis.decode_build(o.build, o.get("build_revision", 1))
 	facility.fastening.sync_body_transform(actor)
 	excludes = [probe.get_rid()]
 	var hull := SphereShape3D.new()

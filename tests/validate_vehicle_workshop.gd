@@ -47,6 +47,8 @@ func run() -> void:
 	check(WorldEnvironmentState.restore_layout(facility, env).is_empty(), "Old approved layout restores")
 	check(is_equal_approx(facility.equipment_bench.position.x, -6.85), "Existing equipment anchors keep their historical datum")
 	for device: PlantSwitch in facility.plant.values():
+		var handle := device.lever.get_node("Handle") as MeshInstance3D
+		var grip_mount := handle.transform
 		var old := device.commanded
 		var old_disabled := device.assembly.disabled if device.assembly else false
 		for disabled in [false, true]:
@@ -54,7 +56,8 @@ func run() -> void:
 			if device.assembly:
 				device.assembly.disabled = disabled
 			device.show_command()
-			var bar := device.to_local(device.grip.to_global(Vector3(0, 0, -0.085)))
+			check(device.lever.get_child_count() == 1 and handle.transform == grip_mount, "The T bar and stem are one rigid mesh around a single pivot")
+			var bar := device.to_local(handle.to_global(PlantSwitch.GRIP_CENTER))
 			check(bar.z > 0.080 and ((bar.y < 0) == disabled), "T grip projects toward operator at both detents")
 		device.commanded = old
 		if device.assembly:

@@ -31,22 +31,15 @@ func drill(first: InteractableObject, second: InteractableObject, origin: Vector
 
 func assemble(source: ScrapSupply) -> Dictionary:
 	supply = source
-	if supply.reference_building or not is_instance_valid(supply.industrial_delivery_hall) or supply.industrial_pad_occupied() or supply.get_meta(&"last_dispense_frame",-1) == Engine.get_physics_frames():
-		return {"ok":false,"error":"Clear the Engineering Test Hall delivery pad first."}
 	system = supply.get_parent().get("fastening") as FasteningSystem
 	if system == null:
 		return {"ok":false,"error":"Uni-Bolt service unavailable."}
-	datum = supply.industrial_delivery_hall.global_transform * Transform3D(Basis.IDENTITY,ScrapSupply.INDUSTRIAL_PAD)
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.0,1.22,1.38)
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = box
-	query.transform = datum.translated_local(Vector3.UP*0.615)
-	query.collision_mask = ScrapSupply.DELIVERY_MASK
-	if not supply.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
-		return {"ok":false,"error":"Reference jig clearance obstructed."}
+	var reservation := supply.reserve_reference(13)
+	if not reservation.ok:
+		return reservation
+	datum = reservation.pose
 	supply.reference_building = true
-	supply.set_meta(&"last_dispense_frame",Engine.get_physics_frames())
+	var first_serial := supply.next_id
 	for entry: Dictionary in supply.catalog + supply.vehicle_catalog:
 		recipes[entry.recipe] = entry
 	var plates: Array[InteractableObject] = []
@@ -90,7 +83,9 @@ func assemble(source: ScrapSupply) -> Dictionary:
 			for i in range(installed.size()-1,-1,-1):
 				system.remove(installed[i])
 			for part in parts:
+				part.get_parent().remove_child(part)
 				part.queue_free()
+			supply.next_id = first_serial
 			supply.reference_building = false
 			return {"ok":false,"error":"%s / %s: %s" % [hole.a.definition.display_name,hole.b.definition.display_name,issue]}
 	supply.reference_building = false

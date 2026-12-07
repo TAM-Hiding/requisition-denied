@@ -272,6 +272,8 @@ static func restore(facility: Node, data: Dictionary) -> String:
 		if row.source == "stock":
 			if not objects.has(id):
 				var catalog: Array[Dictionary] = supply.vehicle_catalog if row.kind == "vehicle_module" else supply.catalog
+				if row.definition == DeliverySkid.ID:
+					catalog = [DeliverySkid.recipe()]
 				for recipe in catalog:
 					if recipe.recipe == row.definition:
 						objects[id] = supply.create_article(recipe, WorldEntitySchema.stock_serial(id), InventoryItem.parse_pose(row.pose))

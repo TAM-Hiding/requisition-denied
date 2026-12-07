@@ -97,6 +97,17 @@ func run() -> void:
 	await frames(8)
 	var state := drive.configuration(cluster)
 	check(state.translation.x > 0.6 and state.translation.y > 0.6 and state.yaw > 0.9, "W/D/E reach the same physical drive command.")
+	key(KEY_SHIFT,true)
+	await frames(3)
+	state = drive.configuration(cluster)
+	check(is_equal_approx(state.translation.length(),0.25) and is_equal_approx(state.yaw,0.25),
+		"Hold Shift scales both normalized translation and yaw to one quarter.")
+	check(ui.prompt.text.is_empty() and "Shift Precision" in ui.help.text and "PRECISION" in ui.tool_readout.text,
+		"Precision and control reminders remain visible at the HUD periphery.")
+	key(KEY_SHIFT,false)
+	await frames(2)
+	check(is_equal_approx(drive.configuration(cluster).translation.length(),1.0) and "PRECISION" not in ui.tool_readout.text,
+		"Releasing Shift restores normal demand and clears precision feedback.")
 	ui._notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	key(KEY_W,false)
 	key(KEY_D,false)

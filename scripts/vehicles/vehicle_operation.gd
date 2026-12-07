@@ -5,7 +5,7 @@ const MAX_SEAT_LINEAR_MPS := 0.55
 const MAX_SEAT_ANGULAR_RADPS := 0.45
 const MIN_SEAT_UP_DOT := 0.72
 const ACTIONS: Array[StringName] = [&"mount_seat", &"vehicle_diagnostics", &"follow_otis", &"go_there", &"stop_vehicle", &"resume_vehicle", &"recharge_battery"]
-const KEYS := {KEY_W: "forward", KEY_S: "back", KEY_A: "left", KEY_D: "right", KEY_Q: "yaw_left", KEY_E: "yaw_right", KEY_SPACE: "brake"}
+const KEYS := {KEY_W: "forward", KEY_S: "back", KEY_A: "left", KEY_D: "right", KEY_Q: "yaw_left", KEY_E: "yaw_right", KEY_SPACE: "brake", KEY_SHIFT: "precision"}
 var facility: Node
 var actor: OtisController
 var seat: VehicleModule
@@ -21,6 +21,7 @@ var _mask := 0
 var _layer := 0
 var _seat_pose := Transform3D.IDENTITY
 var _own_rid: Array[RID] = []
+var _low_section := BoxShape3D.new()
 
 func configure(world: Node) -> void:
 	facility = world
@@ -78,12 +79,16 @@ func diagnostics(part: VehicleModule) -> String:
 		var entry: Dictionary = assignments[cluster]
 		status += " · %s / %s" % [entry.mode, "Stopped" if entry.paused else entry.status]
 	var translation: Vector2 = config.get("translation",Vector2.ZERO)
+	var body := config.get("root") as RigidBody3D
+	var ground_speed := Vector2(body.linear_velocity.x,body.linear_velocity.z).length() if body != null else 0.0
 	var mode := String(config.get("mode","idle")).capitalize()
+	if actor.vehicle_seated and cluster == controller and keys.has("precision"):
+		mode += " · PRECISION"
 	var request := "Brake" if config.get("brake",false) else "Neutral"
 	if not translation.is_zero_approx() or absf(float(config.get("yaw",0))) > 0.01:
 		request = "Right %+.1f   Forward %+.1f   Yaw %+.1f" % [translation.x,translation.y,float(config.yaw)]
-	return "%s  ·  %s\n%s\n%d/%d wheels grounded  ·  %.1f kg  ·  %.0f N traction\n%d pack(s)  ·  %.1f Wh  ·  %.0f / %.0f W%s" % [
-		mode,status,request,int(config.get("grounded",0)),config.get("wheels",[]).size(),float(config.get("mass_kg",0)),
+	return "%s  ·  %s  ·  %.2f m/s\n%s\n%d/%d wheels grounded  ·  %.1f kg  ·  %.0f N traction\n%d pack(s)  ·  %.1f Wh  ·  %.0f / %.0f W%s" % [
+		mode,status,ground_speed,request,int(config.get("grounded",0)),config.get("wheels",[]).size(),float(config.get("mass_kg",0)),
 		float(config.get("traction_n",0)),config.get("batteries",[]).size(),float(config.get("charge_wh",0)),float(config.get("power_w",0)),
 		float(config.get("available_w",0)),"  ·  POWER LIMITED" if config.get("power_limited",false) else ""]
 
@@ -137,6 +142,9 @@ func _physics_process(_delta: float) -> void:
 			attach_pose()
 			var translation := Vector2(axis("left","right"),axis("back","forward")).limit_length()
 			var yaw := axis("yaw_left","yaw_right")
+			if keys.has("precision"):
+				translation *= VehicleDrive.PRECISION_FACTOR
+				yaw *= VehicleDrive.PRECISION_FACTOR
 			facility.vehicle_drive.command(controller, translation, yaw, keys.has("brake") or (translation.is_zero_approx() and yaw == 0), "manual")
 	for cluster in assignments.keys():
 		if not is_instance_valid(cluster) or cluster.is_queued_for_deletion():
@@ -287,6 +295,11 @@ func hall_floor(hit: Dictionary) -> bool:
 	return absf(room.to_local(hit.position).y) < 0.16
 
 func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
+	var frame := Engine.get_physics_frames()
+	# Re-sample live geometry at 20 Hz; drive commands remain valid for 250 ms.
+	if not entry.paused and frame < int(entry.get("next_scan",0)):
+		return
+	entry.next_scan = frame + 3
 	var config: Dictionary = facility.vehicle_drive.configuration(cluster)
 	var command := Vector2.ZERO
 	var state := "Stopped"
@@ -306,54 +319,125 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 			state = "Holding follow distance" if entry.mode == "follow" else "Destination reached"
 		else:
 			var direction := offset / distance
-			var exclusions := island_rids(cluster)
-			var path := path_direction(cluster, direction, clearance, exclusions, entry)
+			var root := config.root as RigidBody3D
+			var velocity := Vector3(root.linear_velocity.x,0,root.linear_velocity.z)
+			var speed := velocity.length()
+			var force := minf(config.traction_n,config.available_w / maxf(speed,0.85))
+			var deceleration := clampf(0.75 * force / maxf(config.mass_kg,1.0),0.18,3.0)
+			var stopping := 0.20 * speed + speed * speed / (2.0 * deceleration)
+			var lookahead := clampf(0.85 + stopping, 0.85, 7.5)
+			var path := navigation_path(cluster,entry,direction,velocity,lookahead)
 			if not path.is_zero_approx():
-				var local := cluster.global_basis.inverse() * path
-				command = Vector2(local.x,-local.z).normalized() * clampf((distance-stop)*0.48,0.12,0.82)
+				var follow_speed := maxf(0.0,actor.velocity.dot(direction)) if entry.mode == "follow" else 0.0
+				var goal_speed := minf(sqrt(2.0 * deceleration * (distance-stop)),follow_speed + (distance-stop)*1.50 + 0.15)
+				var sensor_speed := sqrt(2.0 * deceleration * 6.0)
+				var demand := minf(0.86,minf(goal_speed,sensor_speed) / VehicleDrive.MAX_SPEED)
 				state = "Following" if entry.mode == "follow" else "Driving to destination"
 				if entry.has("detour_side"):
-					command *= 0.55
+					demand = minf(demand,0.32)
 					state = "Avoiding obstruction"
+				var local := cluster.global_basis.inverse() * path
+				command = Vector2(local.x,-local.z).normalized() * demand
 			else: state = "Route obstructed · checking floor"
 	elif not entry.paused:
 		state = String(config.get("status","Drive unavailable"))
 	entry.status = state
 	facility.vehicle_drive.command(cluster, command, 0.0, command.is_zero_approx(), "autonomous")
 
-func path_direction(cluster: VehicleModule, direct: Vector3, radius: float, excluded: Array[RID], entry: Dictionary) -> Vector3:
-	if corridor_clear(cluster, direct, radius, excluded):
+func navigation_path(cluster: VehicleModule, entry: Dictionary, direct: Vector3, velocity: Vector3, lookahead: float) -> Vector3:
+	var root := facility.fastening.physics_root(cluster) as RigidBody3D
+	if root == null: return Vector3.ZERO
+	if entry.get("revision",-1) != facility.fastening.topology_revision:
+		# Compound root colliders include every bolted member, even an extension
+		# beyond the wheels. Cache only their local geometry, never scene obstacles.
+		var bounds := AABB()
+		var first := true
+		var inverse := cluster.global_transform.affine_inverse()
+		for collider: CollisionShape3D in facility.fastening.active_shapes(root):
+			var part := (inverse * collider.global_transform) * collider.shape.get_debug_mesh().get_aabb()
+			bounds = part if first else bounds.merge(part)
+			first = false
+		var envelope := BoxShape3D.new()
+		envelope.size = Vector3(bounds.size.x + 0.16,maxf(bounds.size.y,0.18),bounds.size.z + 0.16)
+		entry.envelope = envelope
+		entry.center = bounds.get_center()
+		entry.exclusions = island_rids(cluster)
+		# A Follow assignment approaches its subject only up to its separate
+		# stand-off radius. Go There must also sense Otis as an obstruction.
+		if entry.mode != "follow":
+			entry.exclusions.erase(actor.get_rid())
+		entry.revision = facility.fastening.topology_revision
+	var shape: BoxShape3D = entry.envelope
+	var steady_basis := Basis(Vector3.UP,cluster.global_basis.get_euler().y)
+	var center: Vector3 = cluster.to_global(entry.center)
+	var room: FacilityRoom = facility.location_at(cluster.global_position)
+	if room == null or room.room_id != "ENG-02": return Vector3.ZERO
+	# A loose crate on the deck must not be mistaken for the ground under
+	# the vehicle. Sample the accepted hall-floor band from below the deck.
+	var ground := Vector3(center.x,room.global_position.y,center.z)
+	var floor_hit := ray(ground + Vector3.UP * 0.09,ground + Vector3.DOWN * 0.20,entry.exclusions)
+	if floor_hit.is_empty() or not hall_floor(floor_hit): return Vector3.ZERO
+	# Six millimetres above floor catches even a 12.7 mm bar laid flat.
+	center.y = floor_hit.position.y + 0.006 + shape.size.y * 0.5
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(steady_basis,center)
+	query.collision_mask = 19
+	query.margin = 0.001
+	query.exclude = entry.exclusions
+	var speed := velocity.length()
+	if speed > 0.50 and not corridor_clear(query,velocity / speed,lookahead):
+		# Cancel forward demand and brake along the actual momentum before
+		# selecting a sideways detour. A source ahead may be moving too.
+		return Vector3.ZERO
+	if corridor_clear(query,direct,lookahead):
 		entry.erase("detour_side")
 		entry.erase("detour_start")
 		return direct
 	if not entry.has("detour_start"): entry.detour_start = cluster.global_position
-	if cluster.global_position.distance_to(entry.detour_start) > 2.7:
-		# A long barrier needs a different destination. Keep sampling the direct
-		# corridor so removing the obstruction lets the same assignment resume.
+	if cluster.global_position.distance_to(entry.detour_start) > 4.0:
 		return Vector3.ZERO
 	var side := int(entry.get("detour_side",1))
-	for direction_sign: int in [side,-side]:
-		for angle: float in [0.72,1.18]:
-			var candidate := direct.rotated(Vector3.UP, direction_sign * angle)
-			if corridor_clear(cluster,candidate,radius,excluded):
-				entry.detour_side = direction_sign
+	for sign_value: int in [side,-side]:
+		for angle: float in [0.67,1.14,1.55]:
+			var candidate := direct.rotated(Vector3.UP, sign_value * angle)
+			if corridor_clear(query,candidate,maxf(1.25,lookahead)):
+				entry.detour_side = sign_value
 				return candidate
 	return Vector3.ZERO
 
-func corridor_clear(cluster: VehicleModule, direction: Vector3, radius: float, excluded: Array[RID]) -> bool:
+func corridor_clear(query: PhysicsShapeQueryParameters3D, direction: Vector3, reach: float) -> bool:
+	query.motion = direction * reach
+	var sweep := actor.get_world_3d().direct_space_state.cast_motion(query)
+	if sweep.size() < 2 or sweep[0] < 0.999: return false
+	var shape := query.shape as BoxShape3D
 	var right := direction.cross(Vector3.UP)
-	var to_operator := actor.global_position - cluster.global_position
-	var ahead := to_operator.dot(direction)
-	if absf(to_operator.y) < 1.4 and ahead > 0 and ahead < radius + 0.80 and absf(to_operator.dot(right)) < radius + 0.30:
-		return false
-	var floor_hit := ray(cluster.global_position + Vector3.UP * 0.2, cluster.global_position + Vector3.DOWN * 2, excluded)
-	if floor_hit.is_empty() or not hall_floor(floor_hit): return false
-	for side in [-1,0,1]:
-		var start: Vector3 = floor_hit.position + Vector3.UP * 0.27 + right * side * minf(radius, 0.85)
-		var end := start + direction * (radius + 0.75)
-		if not ray(start,end,excluded).is_empty(): return false
-		var ground := ray(end + Vector3.UP * 0.08,end + Vector3.DOWN * 0.52,excluded)
-		if ground.is_empty() or ground.normal.y < 0.86 or not hall_floor(ground): return false
+	var half := shape.size * 0.5
+	var axes := query.transform.basis
+	var width := absf(right.dot(axes.x))*half.x + absf(right.dot(axes.z))*half.z
+	var front := absf(direction.dot(axes.x))*half.x + absf(direction.dot(axes.z))*half.z
+	var floor_y := query.transform.origin.y - half.y
+	var origin := Vector3(query.transform.origin.x,floor_y,query.transform.origin.z)
+	# A sweep ignores shapes overlapping its starting volume. A narrow section
+	# at the chassis center also checks the leading edge of the safety margin.
+	_low_section.size = Vector3(2.0 * width,0.16,0.014)
+	var front_query := PhysicsShapeQueryParameters3D.new()
+	front_query.shape = _low_section
+	front_query.transform = Transform3D(Basis.looking_at(direction,Vector3.UP),origin + Vector3.UP * 0.08)
+	front_query.motion = direction * (front + reach)
+	front_query.collision_mask = query.collision_mask
+	front_query.exclude = query.exclude
+	front_query.margin = 0.001
+	var edge_sweep := actor.get_world_3d().direct_space_state.cast_motion(front_query)
+	if edge_sweep.size() < 2 or edge_sweep[0] < 0.999: return false
+	var steps := maxi(1,ceili(reach / 0.65))
+	for step in range(1,steps+1):
+		var edge := origin + direction * (front + reach * float(step) / steps)
+		for side in [-0.8,0.8]:
+			var sample: Vector3 = edge + right * width * side
+			var floor_hit := ray(sample + Vector3.UP * 0.10,sample + Vector3.DOWN * 0.18,query.exclude)
+			if floor_hit.is_empty() or floor_hit.normal.y < 0.86 or not hall_floor(floor_hit):
+				return false
 	return true
 
 func save_issue() -> String:

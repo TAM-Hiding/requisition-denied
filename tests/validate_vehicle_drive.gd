@@ -118,7 +118,7 @@ func movement() -> void:
 			var vector := Vector2(row.x_m,row.forward_m)
 			check(vector.dot(axis[1])>0.14 and absf(vector.cross(axis[1]))<0.18,"Controller-relative movement "+axis[0])
 			check(row.peak_accel_mps2>0.1 and row.peak_accel_mps2<4.0,"Bounded physical acceleration "+axis[0])
-		check(row.peak_w<=240.01 and row.consumed_wh>0.0 and absf(row.consumed_wh-row.meter_wh)<0.0005,"Battery power envelope and energy integration "+axis[0])
+		check(row.peak_w<=VehicleCatalog.BATTERY_W[0]+0.01 and row.consumed_wh>0.0 and absf(row.consumed_wh-row.meter_wh)<0.0005,"Battery power envelope and energy integration "+axis[0])
 	await reset(Vector3.ZERO,0.70)
 	var combined := await travel("combined",Vector2(0.3,0.5),0.4)
 	check(combined.yaw_deg>6.0 and Vector2(combined.x_m,combined.forward_m).length()>0.14,"Rotated cluster combines turning and translation")
@@ -284,8 +284,8 @@ func modules_and_cargo() -> void:
 	var db:=wb-fresh.charge_wh
 	combined.small_pack_wh=da
 	combined.medium_pack_wh=db
-	check(drive.configuration(cluster).batteries.size()==2 and combined.peak_w>350.0 and absf(db/da-5.0)<0.02,
-		"Stage I and II sources deliver a shared load in their 240:1200 W ratio")
+	check(drive.configuration(cluster).batteries.size()==2 and combined.peak_w>pack_a.power_w and absf(db/da-fresh.power_w/pack_a.power_w)<0.02,
+		"Stage I and II sources deliver a shared load in their rated discharge ratio")
 	check(facility.fastening.remove(second_bolt),"Source can be removed under load")
 	fresh.queue_free()
 	await frames(3)

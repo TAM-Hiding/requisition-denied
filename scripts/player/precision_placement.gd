@@ -38,6 +38,7 @@ var _grab: InteractableObject
 var _world_anchor: Variant = null
 var _resume_offset := Vector3.ZERO
 var _recovering_stock := false
+var _grip_offset_m := 0.0
 var _supported := false
 var _supported_was_locked := false
 var input_suspended := false
@@ -65,6 +66,19 @@ func load_fraction() -> float:
 
 func lift_capacity() -> float:
 	return actor.chassis.effective(AndroidChassis.Attribute.LIFT_KG)
+
+func carried_gear_kg() -> float:
+	return actor.equipment.equipped_mass_kg() + actor.equipment.inventory_mass_kg()
+
+func available_capacity(offset_m := 0.0) -> float:
+	return actor.chassis.available_lift(carried_gear_kg(), offset_m)
+
+func manipulation_capacity() -> float:
+	if is_grabbing():
+		return available_capacity(_grip_offset_m)
+	# Owned hand equipment already contributes to the gear load.
+	var held := actor.equipment.held_item()
+	return actor.chassis.available_lift(carried_gear_kg() - (held.mass if held != null else 0.0))
 
 static func response_factor(mass_kg: float, capacity_kg: float) -> float:
 	return lerpf(1.0, MIN_RESPONSE, clampf(mass_kg / maxf(capacity_kg, 0.001), 0.0, 1.0))
@@ -136,7 +150,8 @@ func begin_world(target: InteractableObject) -> bool:
 	if input_suspended or is_active():
 		report_grab("Finish the current interaction before moving another object.")
 		return false
-	if not is_instance_valid(target) or actor.target_hit().get("collider") != target:
+	var hit := actor.target_hit()
+	if not is_instance_valid(target) or hit.get("collider") != target:
 		report_grab("The target is out of reach or sight.")
 		return false
 	var root_body := target.assembly_root()
@@ -159,9 +174,17 @@ func begin_world(target: InteractableObject) -> bool:
 	var details := PackedStringArray()
 	if target.fastened:
 		details.append("Connected assembly · %.2f kg." % item.mass)
-	var supported := item.mass > lift_capacity()
+	var state := PhysicsServer3D.body_get_direct_state(item.get_rid())
+	var local_center := state.center_of_mass_local if state != null else item.center_of_mass
+	var lever: Vector3 = hit.position - item.to_global(local_center)
+	var offset := Vector2(lever.x, lever.z).length()
+	var capacity := available_capacity(offset)
+	var supported := item.mass > capacity
+	if supported and item.mass > actor.chassis.max_drag_mass(carried_gear_kg()):
+		report_grab("Load exceeds floor handling capacity. Use the crane or divide the assembly.")
+		return false
 	if supported:
-		details.append("Lift capacity exceeded · %.2f kg / %.2f kg. Drag only." % [item.mass, lift_capacity()])
+		details.append("Lift capacity exceeded · %.2f kg / %.2f kg. Drag only." % [item.mass, capacity])
 	var clearance := PlacementClearance.new()
 	if not clearance.configure(item):
 		details.append("Pickup clearance is unavailable for this collision shape.")
@@ -203,12 +226,14 @@ func begin_world(target: InteractableObject) -> bool:
 		item.lock_rotation = true
 		item.angular_velocity = Vector3.ZERO
 		item.move_goal = item.global_position
-		item.move_speed_scale = MIN_RESPONSE
+		item.move_speed_scale = 0.50
+		item.move_force_newtons = actor.chassis.floor_force(carried_gear_kg())
 		item.state = InteractableObject.State.MOVING
 		item.sleeping = false
 	actor.equipment.presentation.request_pose(HeldItemPresentation.Pose.LOWERED)
 	_world_anchor = null
 	_resume_offset = Vector3.ZERO
+	_grip_offset_m = offset
 	_grab = item
 	_grab_system = item.fastening_system
 	_grab_revision = _grab_system.topology_revision if _grab_system != null else -1
@@ -269,6 +294,7 @@ func _release_grab() -> void:
 	item.state = InteractableObject.State.WORLD
 	item.support_carrier = null
 	item.move_speed_scale = 1.0
+	item.move_force_newtons = INF
 	# Do not change physics now owned by a replacement compound root.
 	if item.assembly_root() == item:
 		if _supported:
@@ -308,7 +334,7 @@ func rotate_from_mouse(relative: Vector2) -> void:
 	var item := _grab if is_grabbing() else actor.equipment.held_item()
 	if not is_instance_valid(item):
 		return
-	var response := response_factor(item.mass, lift_capacity())
+	var response := response_factor(item.mass, manipulation_capacity())
 	var horizontal := -relative.x if invert_horizontal_rotation else relative.x
 	var vertical := relative.y if invert_vertical_rotation else -relative.y
 	var travel := (Vector2(horizontal, vertical) * rotation_sensitivity * response).limit_length(MAX_TRACKBALL_PACKET)
@@ -336,7 +362,7 @@ func set_input_suspended(suspended: bool) -> void:
 	set_rotating(false)
 	if is_supported_grab():
 		_grab.move_goal = _grab.global_position
-		_grab.move_speed_scale = 0.0 if suspended else MIN_RESPONSE
+		_grab.move_speed_scale = 0.0 if suspended else 0.50
 		if suspended:
 			_grab.linear_velocity = Vector3.UP * _grab.linear_velocity.y
 
@@ -356,14 +382,20 @@ func update_preview(delta: float) -> void:
 		advance_seating(delta)
 		return
 	if is_supported_grab():
+		var gear := carried_gear_kg()
+		if _grab.mass > actor.chassis.max_drag_mass(gear):
+			cancel()
+			report_grab("Insufficient floor handling capacity with the current equipment.")
+			return
+		_grab.move_force_newtons = actor.chassis.floor_force(gear)
 		var goal := target_position()
 		_grab.move_goal = Vector3(goal.x, _grab.global_position.y, goal.z)
 		return
 	var item := _grab if is_grabbing() else actor.equipment.held_item()
-	if is_grabbing() and item.mass > lift_capacity():
+	if is_grabbing() and item.mass > manipulation_capacity():
 		cancel()
 		return
-	var response := response_factor(item.mass, lift_capacity())
+	var response := response_factor(item.mass, manipulation_capacity())
 	var pose := item.global_transform
 	if _recovering_stock:
 		var pull := target_position() - pose.origin
@@ -467,7 +499,7 @@ func advance_seating(delta: float) -> void:
 	var socket := _seating_socket
 	if (not is_instance_valid(socket) or not socket.is_inside_tree() or not is_instance_valid(_grab)
 			or socket.pending != _grab or not socket.compatibility_error(_grab).is_empty()
-			or socket.access_blocker() != &"" or _grab.mass > lift_capacity()):
+			or socket.access_blocker() != &"" or _grab.mass > manipulation_capacity()):
 		interrupt_seating("Installation interrupted.")
 		return
 	var seat := socket.global_transform * (_grab as MechanicalComponent).profile.mating_transform.affine_inverse()

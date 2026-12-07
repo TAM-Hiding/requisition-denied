@@ -280,8 +280,20 @@ func withdraw_overlap(pose: Transform3D, displacement: Vector3) -> Transform3D:
 		var contacts := space.collide_shape(query(pose, 3, -RELEASE_MARGIN, part), 32)
 		if contacts.size() >= 64:
 			return pose
+		# A tilted face can produce speculative manifold corners just
+		# outside the floor. Their reversed separation points out of the
+		# moving convex shape. Only penetrating corners constrain escape.
+		var local_interior := Vector3.ZERO
+		if part.shape is ConvexPolygonShape3D:
+			var hull := part.shape as ConvexPolygonShape3D
+			for vertex in hull.points:
+				local_interior += vertex
+			local_interior /= maxf(1, hull.points.size())
+		var interior := pose * part.transform * local_interior
 		for i in range(0, contacts.size(), 2):
 			var separation := contacts[i + 1] - contacts[i]
+			if separation.dot(interior - contacts[i]) <= 0.0:
+				continue
 			var depth := separation.length()
 			if depth <= MOTION_EPSILON:
 				continue

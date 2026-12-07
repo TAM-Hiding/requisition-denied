@@ -281,8 +281,8 @@ func _physics_process(delta: float) -> void:
 		target = null
 		crosshair.hide()
 		wrench_meter.hide()
-		prompt.text = "W/S drive · A/D strafe · Q/E yaw · Space brake"
-		help.text = "Mouse look · C switch camera · F dismount · Esc controls"
+		prompt.text = ""
+		help.text = "W/S Drive   A/D Strafe   Q/E Turn   Shift Precision   Space Brake   ·   Mouse Look   C Camera   F Dismount   Esc Controls"
 		tool_readout.text = operation.diagnostics(operation.seat) if is_instance_valid(operation.seat) else "Seat detached"
 		feedback_time = maxf(0, feedback_time - delta)
 		status.visible = feedback_time > 0
