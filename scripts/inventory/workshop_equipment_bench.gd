@@ -91,6 +91,7 @@ func build(facility: Node3D) -> void:
 	peen.position = Vector3(-0.032, 0, -0.097)
 	hammer.add_child(peen)
 	var gauge := new_item(&"RD016-GAUGE", "Inspection gauge", 0.35, Vector3(0.105, 0.035, 0.065), Vector3(1.06, 1.0, -0.12))
+	gauge.definition.equipment_slots = [&"tool"]
 	facility.box(gauge, "Case", Vector3(0.105, 0.035, 0.065), Vector3.ZERO, steel)
 	var ballast := new_item(&"RD016-PLUG", "Satchel test block", 24.4, Vector3(0.23, 0.13, 0.21), Vector3(-1.01, 1.03, 0.05))
 	ballast.definition.description = "A dense test load. Store it in the personal satchel to leave only 0.6 kg of its structural rating free."
@@ -196,6 +197,7 @@ func build_search_fixtures(facility: Node3D, dark: Material, steel: Material, am
 	make_search_item(facility, bin.storage, &"RD016B-SPACER", "Steel spacer", Vector3(0.075, 0.036, 0.059), steel)
 	var gauge := make_search_item(facility, box.storage, &"RD016B-GAUGE", "Feeler gauge pack",
 		Vector3(0.096, 0.032, 0.065), amber)
+	gauge.definition.equipment_slots = [&"tool"]
 	var cover := make_search_item(facility, box.storage, &"RD016B-COVER", "Loose cover plate",
 		Vector3(0.244, 0.018, 0.149), steel)
 	for record in box.storage.records():
