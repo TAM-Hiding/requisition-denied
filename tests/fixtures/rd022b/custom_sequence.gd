@@ -76,6 +76,12 @@ func vehicle_phase() -> void:
 		await frames(200)
 		observations.go_remaining_m = target.distance_to(cluster.global_position)
 		check(observations.go_remaining_m<1.05,"Physical autonomous approach")
+		var parked: Dictionary = scene.vehicle_drive.configuration(cluster)
+		observations.go_arrival = {"state":parked.operating_state,"watts":parked.power_w,
+			"speed_mps":parked.root.linear_velocity.length(),"status":scene.vehicle_operation.assignments[cluster].status}
+		check(observations.go_arrival.status=="Destination reached" and parked.parking_brake and parked.operating_state=="Parked"
+			and observations.go_arrival.speed_mps<0.05 and parked.power_w<=VehicleDrive.STANDBY_W+0.01,
+			"Restored custom carrier parks at its destination with only standby power")
 		scene.vehicle_operation.assignments[cluster].paused=true
 		crane.adjust_hook_steps(-25,false)
 		await frames(160)

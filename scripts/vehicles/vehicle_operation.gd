@@ -358,16 +358,18 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 		for wheel: VehicleModule in config.wheels:
 			clearance = maxf(clearance, Vector2(wheel.global_position.x - cluster.global_position.x, wheel.global_position.z - cluster.global_position.z).length())
 		var stop := clearance + 1.1 if entry.mode == "follow" else 0.52
+		var root := config.root as RigidBody3D
+		var velocity := root.linear_velocity.slide(Vector3.UP)
+		var speed := velocity.length()
+		# Wheel contact can settle a few millimetres outside the arrival ring.
+		var settled_at_target := speed < 0.05 and distance <= stop + 0.005
 		var target_room: FacilityRoom = facility.location_at(target + Vector3.UP * 0.08)
 		if target_room == null or target_room.room_id != "ENG-02" or absf(target_room.to_local(target).y) > 0.65:
 			state = "Target outside accessible hall floor"
-		elif distance <= stop:
+		elif distance <= stop or settled_at_target:
 			state = "Holding follow distance" if entry.mode == "follow" else "Destination reached"
 		else:
 			var direction := offset / distance
-			var root := config.root as RigidBody3D
-			var velocity := Vector3(root.linear_velocity.x,0,root.linear_velocity.z)
-			var speed := velocity.length()
 			var motor_force := 0.0
 			for wheel: VehicleModule in config.wheels:
 				if config.wheel_loads.get(String(wheel.definition.object_id),0.0) > 1.0:
@@ -434,6 +436,15 @@ func navigation_path(cluster: VehicleModule, entry: Dictionary, direct: Vector3,
 	# the vehicle. Sample the accepted hall-floor band from below the deck.
 	var ground := Vector3(center.x,room.global_position.y,center.z)
 	var floor_hit := ray(ground + Vector3.UP * 0.09,ground + Vector3.DOWN * 0.20,entry.exclusions)
+	if floor_hit.get("collider") is RigidBody3D:
+		# A cart can straddle loose stock with its wheels still on the slab.
+		# Confirm an actual floor contact under a grounded wheel in that case.
+		var config: Dictionary = facility.vehicle_drive.configuration(cluster)
+		for wheel: VehicleModule in config.wheels:
+			if config.wheel_loads.get(String(wheel.definition.object_id),0.0) <= 1.0: continue
+			var probe := Vector3(wheel.global_position.x,ground.y,wheel.global_position.z)
+			floor_hit = ray(probe + Vector3.UP * 0.09,probe + Vector3.DOWN * 0.20,entry.exclusions)
+			if not floor_hit.is_empty() and hall_floor(floor_hit): break
 	if floor_hit.is_empty() or not hall_floor(floor_hit): return Vector3.ZERO
 	# Six millimetres above floor catches even a 12.7 mm bar laid flat.
 	center.y = floor_hit.position.y + 0.006 + shape.size.y * 0.5
