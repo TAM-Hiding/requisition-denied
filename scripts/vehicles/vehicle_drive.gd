@@ -19,6 +19,7 @@ var _fastening: FasteningSystem
 var _revision := -1
 var _dirty := true
 var _islands := {}
+var commissioned_clusters: Array[VehicleModule] = []
 var _commands := {}
 var _park_after_stop := {}
 var _clock := 0.0
@@ -58,6 +59,7 @@ func _sync() -> void:
 	var live_wheels := {}
 	var rolling_roots := {}
 	_islands = {}
+	commissioned_clusters.clear()
 	_revision = _fastening.topology_revision
 	_dirty = false
 	for node in get_tree().get_nodes_in_group(&"vehicle_modules"):
@@ -96,6 +98,8 @@ func _sync() -> void:
 				if not old.has(root) or not old[root].batteries.has(cell):
 					FacilitySound.play(cell,&"switch",0.34)
 		_islands[root] = data
+		if data.installed and is_instance_valid(data.cluster) and data.wheels.size() >= 2:
+			commissioned_clusters.append(data.cluster)
 		if data.cluster and data.installed and not data.wheels.is_empty() and data.cluster.park_on_commission:
 			data.cluster.park_on_commission = false
 			if data.cluster.parking_brake and not _slow_for_park(data):

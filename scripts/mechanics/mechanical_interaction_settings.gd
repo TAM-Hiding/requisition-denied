@@ -21,11 +21,25 @@ const LIMITS := {
 	"key_rotation_tolerance_degrees": Vector2(1, 75),
 	"snap_duration_seconds": Vector2(0.05, 1.0),
 }
+const AURORA_PROFILES := ["small", "medium"]
+const AURORA_FREQUENCIES := ["quiet", "normal", "talkative"]
+const AURORA_VOICES := ["ljspeech", "cori", "kristin", "slt"]
+const AURORA_LIMITS := {
+	"minimum_interval": Vector2(10, 300),
+	"opportunity_percent": Vector2(0, 100),
+	"topic_cooldown": Vector2(30, 900),
+	"max_consecutive": Vector2(1, 5),
+}
 const DEFAULTS := {
 	"schema_version": VERSION,
 	"alignment": {"enabled":true,"capture_degrees":4.0,"strength":1.0},
 	"lighting": "shift",
 	"audio": FacilitySound.DEFAULT_LEVELS,
+	"aurora": {
+		"enhanced": false, "voice": false, "subtitles": true, "profile": "small", "voice_profile": "ljspeech", "frequency": "normal",
+		"minimum_interval": 43, "opportunity_percent": 55, "topic_cooldown": 120,
+		"max_consecutive": 2,
+	},
 	"recovery": {"autosave_enabled": false, "autosave_minutes": 5},
 	"fastener_visual_scale_percent": 100,
 	"controls": {
@@ -80,6 +94,28 @@ func apply(candidate: Variant) -> String:
 		if not numeric_in_range(level,0,100):
 			return "Invalid volume for " + category
 		validated.audio[category] = roundi(float(level))
+	var aurora: Variant = candidate.get("aurora", {})
+	if not aurora is Dictionary:
+		return "Aurora settings must be an object."
+	for key: String in DEFAULTS.aurora:
+		var value: Variant = aurora.get(key, DEFAULTS.aurora[key])
+		if key in AURORA_LIMITS:
+			var limits: Vector2 = AURORA_LIMITS[key]
+			if not numeric_in_range(value, limits.x, limits.y) or value != int(value):
+				return "Invalid Aurora setting: " + key
+			value = int(value)
+		elif key == "frequency":
+			if value not in AURORA_FREQUENCIES:
+				return "Unknown Aurora dialogue frequency."
+		elif key == "profile":
+			if value not in AURORA_PROFILES:
+				return "Unknown Aurora language model."
+		elif key == "voice_profile":
+			if value not in AURORA_VOICES:
+				return "Unknown Aurora voice."
+		elif not value is bool:
+			return "Expected true or false for Aurora setting: " + key
+		validated.aurora[key] = value
 	var recovery: Variant = candidate.get("recovery", DEFAULTS.recovery)
 	if not recovery is Dictionary or not recovery.get("autosave_enabled") is bool:
 		return "Development autosave requires an enabled or disabled setting."

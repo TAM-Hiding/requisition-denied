@@ -48,7 +48,8 @@ static func capture(facility: Node3D, operator_room := "") -> Dictionary:
 			"priority": probe.interest_priority, "dwell": maxf(0, probe.dwell_until - probe.age),
 			"speech": maxf(0, probe.speech_at - probe.age), "contact": maxf(0, probe.contact_comment_at - probe.age),
 			"optic": maxf(0, probe.next_optic_reaction - probe.age), "last_line": probe.last_line,
-			"recent": probe.recent_targets.duplicate(), "side": probe.follow_side}
+			"recent": probe.recent_targets.duplicate(), "side": probe.follow_side,
+			"cognition": probe.cognition.persistent_state()}
 	}
 
 static func validate(data: Dictionary, seated := false) -> String:
@@ -93,6 +94,8 @@ static func validate(data: Dictionary, seated := false) -> String:
 	if AndroidChassis.decode_build(o.get("build"), o.get("build_revision", 1)).is_empty():
 		return "Invalid Otis manufacturing value or build revision."
 	var a: Dictionary = data.aurora
+	if a.has("cognition") and not AuroraCognition.valid_state(a.cognition):
+		return "Invalid Aurora cognitive state."
 	if a.get("id") != "RD018-AURORA" or a.get("mode") not in MODES or not a.get("target") is String or not a.get("layout_id") is String:
 		return "Invalid Aurora identity or activity."
 	for key: String in ["assigned", "following", "waiting"]:
@@ -197,6 +200,7 @@ static func restore(facility: Node3D, data: Dictionary, seated := false) -> Stri
 	probe.contact_comment_at = probe.age + a.contact
 	probe.next_optic_reaction = probe.age + a.optic
 	probe.last_line = a.last_line
+	probe.cognition.restore_state(a.get("cognition", {}))
 	var workspace: LayoutWorkspace = facility.get_node("InteractionUI").layout_editor.workspace
 	var goal := _v(a.goal)
 	if (not a.layout_id.is_empty() and not workspace.items.has(a.layout_id)) or facility.location_at(goal) == null:

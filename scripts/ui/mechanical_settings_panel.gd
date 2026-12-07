@@ -3,7 +3,7 @@ extends VBoxContainer
 
 signal browse_requested
 ## CRT controls over the existing live configuration and JSON storage.
-const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT", "AUDIO"]
+const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT", "AUDIO", "AURORA"]
 const INSTALLATION_LABELS := {
 	"acquisition_distance_m": "Acquisition distance (m)",
 	"snap_distance_m": "Snap distance (m)",
@@ -23,6 +23,9 @@ var settings: MechanicalInteractionSettings
 var scrap_supply: ScrapSupply
 var show_scrap_cleanup := true
 var lighting_choice := OptionButton.new()
+var aurora_profile := OptionButton.new()
+var aurora_frequency := OptionButton.new()
+var aurora_voice := OptionButton.new()
 var removal_choice := OptionButton.new()
 var cleanup_pending := false
 var pages: Array[ScrollContainer] = []
@@ -107,6 +110,7 @@ func _ready() -> void:
 		add_number(audio_page,"audio",category,category + " volume (%)",Vector2(0,100),1.0)
 	add_button(audio_page, "SAVE AUDIO SETTINGS", save)
 
+	build_aurora_page(page(5))
 	var development := page(3)
 	add_toggle(development, "recovery", "autosave_enabled", "Enable development recovery autosaves")
 	add_number(development, "recovery", "autosave_minutes", "Recovery interval (minutes)", Vector2(1, 60), 1)
@@ -136,10 +140,68 @@ func _ready() -> void:
 	message.add_theme_font_size_override("font_size", 17)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(message)
-	message.text = "Changes apply live. Save in Development to keep them after restart."
+	message.text = "Changes apply live. Save settings to keep them after restart."
 	settings.changed.connect(refresh)
 	refresh()
 	show_settings(0)
+
+func build_aurora_page(parent: Container) -> void:
+	add_toggle(parent, "aurora", "enhanced", "Generate contextual remarks with a local language model")
+	add_toggle(parent, "aurora", "voice", "Speak Aurora’s remarks")
+	add_toggle(parent, "aurora", "subtitles", "Show Aurora subtitles")
+	add_aurora_choice(parent, aurora_frequency, "Dialogue frequency", "frequency",
+		MechanicalInteractionSettings.AURORA_FREQUENCIES, ["Quiet", "Normal", "Talkative"])
+	add_aurora_choice(parent, aurora_profile, "Local model profile", "profile",
+		MechanicalInteractionSettings.AURORA_PROFILES, ["Small · 0.6B", "Medium · 1.7B"])
+	add_aurora_choice(parent, aurora_voice, "Speaking voice", "voice_profile",
+		MechanicalInteractionSettings.AURORA_VOICES, ["LJSpeech · US", "Cori · UK", "Kristin · US", "SLT · compact"])
+	if show_scrap_cleanup and OS.is_debug_build():
+		add_button(parent, "AUDITION SELECTED VOICE", audition_aurora)
+	var advanced := VBoxContainer.new()
+	var expand := CheckButton.new()
+	expand.text = "Advanced dialogue timing"
+	parent.add_child(expand)
+	parent.add_child(advanced)
+	advanced.hide()
+	expand.toggled.connect(advanced.set_visible)
+	var labels := {
+		"minimum_interval": "Minimum time between remarks (s)",
+		"opportunity_percent": "Chance to consider an observation (%)",
+		"topic_cooldown": "Time before revisiting a topic (s)",
+		"max_consecutive": "Remarks before a quiet interval",
+	}
+	for key: String in labels:
+		add_number(advanced, "aurora", key, labels[key], MechanicalInteractionSettings.AURORA_LIMITS[key], 1)
+	add_text(parent, "Voice also works with authored dialogue. The playtest guide lists the optional downloads.")
+	if show_scrap_cleanup:
+		add_button(parent, "SAVE AURORA SETTINGS", save)
+		add_button(parent, "CLEAR GENERATED VOICE CACHE", func() -> void:
+			var probe: AuroraProbe = get_tree().current_scene.get("aurora")
+			if is_instance_valid(probe) and is_instance_valid(probe.get("cognition")):
+				if probe.get("cognition").clear_voice_cache():
+					message.text = "Requested voice cache cleanup."
+				else:
+					message.text = "Voice worker busy or unavailable. Try again after the current line.")
+
+func add_aurora_choice(parent: Container, choice: OptionButton, caption: String, key: String,
+		values: Array, titles: Array) -> void:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = caption
+	label.size_flags_horizontal = SIZE_EXPAND_FILL
+	parent.add_child(row)
+	row.add_child(label)
+	row.add_child(choice)
+	for title: String in titles:
+		choice.add_item(title)
+	choice.item_selected.connect(func(index: int) -> void: update_field("aurora", key, values[index]))
+
+func audition_aurora() -> void:
+	var probe: AuroraProbe = get_tree().current_scene.get("aurora")
+	if is_instance_valid(probe) and probe.get("cognition").audition_voice():
+		message.text = "Voice audition requested at Aurora’s position."
+	else:
+		message.text = "Voice audition unavailable. Bring Aurora nearby and wait for the current line to finish."
 
 func page(index: int) -> VBoxContainer:
 	var column := VBoxContainer.new()
@@ -192,6 +254,9 @@ func add_button(parent: Container, caption: String, callback: Callable) -> void:
 	button.pressed.connect(callback)
 
 func refresh() -> void:
+	aurora_frequency.select(MechanicalInteractionSettings.AURORA_FREQUENCIES.find(settings.values.aurora.frequency))
+	aurora_voice.select(MechanicalInteractionSettings.AURORA_VOICES.find(settings.values.aurora.voice_profile))
+	aurora_profile.select(MechanicalInteractionSettings.AURORA_PROFILES.find(settings.values.aurora.profile))
 	lighting_choice.select(FacilityLighting.MODES.find(settings.values.lighting))
 	removal_choice.select(MechanicalInteractionSettings.REMOVAL_OPTIONS.find(settings.values.controls.removal_behavior))
 	for key: String in fields:

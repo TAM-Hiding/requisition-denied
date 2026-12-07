@@ -524,10 +524,19 @@ func battery_and_tuning(facility: Node3D, otis: OtisController, socket: Mechanic
 	check(not placement.is_seating() and placement.is_grabbing() and socket.pending == null
 		and socket.occupant == null and battery.get_instance_id() == id,
 		"A blocker entering after confirmation interrupts seating and retains control")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape, true)
+	check(not placement.is_active() and socket.pending == null and battery.seating_mount == null,
+		"Escape after interrupted installation restores gameplay while the blocker remains")
 	moving_blocker.queue_free()
+	battery.global_transform = approach
 	await frames(2)
-	check(placement.install_grab(), "Clearing an interrupted path permits another attempt")
-	placement.cancel()
+	otis.camera.look_at(battery.global_position)
+	check(placement.begin_world(battery) and placement.install_grab(), "Clearing an interrupted path permits another attempt")
+	root.push_input(escape, true)
 	check(socket.pending == null and socket.occupant == null and not battery.freeze
 		and battery.get_instance_id() == id, "Cancellation clears reservation and releases the same live body")
 

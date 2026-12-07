@@ -92,9 +92,11 @@ func _ready() -> void:
 	mark.rotation.y = 2.25
 	add_child(mark)
 
-func express(time: float, observing: bool, speed: float, delta: float, shake_time := -1.0) -> void:
+func express(time: float, observing: bool, speed: float, delta: float, shake_time := -1.0, speaking := false) -> void:
 	var scan := sin(time * 0.77)
 	var yaw := scan * (0.27 if observing else 0.08)
+	if speaking:
+		yaw *= 0.55 # The optic steadies while speaking. Contact reaction still takes precedence.
 	var shaking := shake_time >= 0.0 and shake_time < 0.9
 	if shaking:
 		yaw = sin(shake_time / 0.9 * TAU * 1.5) * sin(shake_time / 0.9 * PI) * 0.24

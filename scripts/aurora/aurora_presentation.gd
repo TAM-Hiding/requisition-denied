@@ -11,8 +11,9 @@ var _next_trim := 0.0
 var _previous_recovery := 0.0
 var _last_optic := -10.0
 
-func present(source: Node3D, context: StringName, line: String) -> void:
-	subtitle.emit(line)
+func present(source: Node3D, context: StringName, line: String, show_subtitle := true) -> void:
+	if show_subtitle:
+		subtitle.emit(line)
 	if speech_requested.has_connections():
 		_dispatch.call_deferred(weakref(source),context,line)
 
