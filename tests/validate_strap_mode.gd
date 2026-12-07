@@ -140,6 +140,28 @@ func run() -> void:
 	check(crane.rigged_body() == null, "RMB aimed at the hook releases its strap")
 
 	aim(load.to_global(Vector3(-0.19, 0.09, -0.20)))
+	await frames(2)
+	click(MOUSE_BUTTON_LEFT)
+	var kept := mode.selected_point
+	aim(load.to_global(Vector3(0.31, 0.09, -0.20)))
+	await frames(2)
+	click(MOUSE_BUTTON_LEFT)
+	await frames(2)
+	check(mode.second_body == load and mode.overlay.second_marker.visible and mode.status_text().contains("2 points"),
+		"Two independent points on one beam have distinct markers and a review count")
+	click(MOUSE_BUTTON_RIGHT)
+	check(mode.second_body == null and mode.selected_point == kept, "Remove the aimed second point and keep the first")
+	click(MOUSE_BUTTON_LEFT)
+	click(MOUSE_BUTTON_WHEEL_UP)
+	check(is_equal_approx(mode.extra_slack,0.05), "Wheel pays out the selected second leg in 50 mm increments")
+	aim(crane.hook_collision_body().global_position + Vector3.UP * 0.06)
+	await frames(2)
+	tap(KEY_E)
+	check(crane.rigged_body() == load and crane.rigging.second_length_m > 0, "Hook interaction closes both sling legs")
+	click(MOUSE_BUTTON_RIGHT)
+	check(crane.rigged_body() == null and crane.rigging.second_length_m == 0, "One release opens the full bridle")
+
+	aim(load.to_global(Vector3(-0.19, 0.09, -0.20)))
 	await frames(3)
 	click(MOUSE_BUTTON_LEFT)
 	tap(KEY_T)

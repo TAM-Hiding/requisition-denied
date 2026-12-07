@@ -11,6 +11,8 @@ var comms := Label.new()
 var comms_time := 0.0
 var hud: Control
 var target: InteractableObject
+var operator_menu: PanelContainer
+var operator_menu_message: Label
 var menu_target: InteractableObject
 var target_distance: float = 0.0
 var debug_visible: bool = false
@@ -218,10 +220,73 @@ func show_transmission(line: String) -> void:
 	comms_time = 6.0
 	comms.show()
 
+func open_operator_menu() -> void:
+	vehicle_operation().suspend_input()
+	if operator_menu == null:
+		operator_menu = PanelContainer.new()
+		operator_menu.add_theme_stylebox_override("panel",InventoryScreen.style(Color("#1c2b30")))
+		hud.add_child(operator_menu)
+		operator_menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		operator_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		operator_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
+		var column := VBoxContainer.new()
+		column.custom_minimum_size.x = 340
+		operator_menu.add_child(column)
+		column.add_child(InventoryScreen.label("OPERATOR CONTROLS",18))
+		operator_menu_message = InventoryScreen.label("",14)
+		operator_menu_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(operator_menu_message)
+		var resume := Button.new()
+		resume.text = "Resume driving"
+		resume.pressed.connect(close_operator_menu)
+		column.add_child(resume)
+		var save_quit := Button.new()
+		save_quit.text = "Save and Quit"
+		save_quit.pressed.connect(save_operator_and_quit)
+		column.add_child(save_quit)
+	operator_menu_message.text = "Brake applied."
+	operator_menu.show()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func close_operator_menu() -> void:
+	operator_menu.hide()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func save_operator_and_quit() -> void:
+	var issue := vehicle_operation().save_issue()
+	if not issue.is_empty():
+		operator_menu_message.text = issue
+		return
+	var facility := get_parent()
+	var result := WorldPersistence.save(facility, facility.world_save_path)
+	if result.ok:
+		get_tree().quit()
+	else:
+		operator_menu_message.text = "Save denied · " + String(result.error)
+
+func vehicle_operation() -> VehicleOperation:
+	return get_parent().get("vehicle_operation") as VehicleOperation
+
 func _physics_process(delta: float) -> void:
 	comms_time = maxf(0, comms_time - delta)
 	comms.visible = comms_time > 0
 	update_location_readout()
+	var operation := vehicle_operation()
+	if operation != null and not operation.last_status.is_empty():
+		show_feedback(operation.last_status)
+		operation.last_status = ""
+	if not otis.vehicle_seated and operator_menu != null and operator_menu.visible:
+		close_operator_menu()
+	if otis.vehicle_seated:
+		target = null
+		crosshair.hide()
+		wrench_meter.hide()
+		prompt.text = "W/S drive · A/D strafe · Q/E yaw · Space brake"
+		help.text = "Mouse look · C switch camera · F dismount · Esc controls"
+		tool_readout.text = operation.diagnostics(operation.seat) if is_instance_valid(operation.seat) else "Seat detached"
+		feedback_time = maxf(0, feedback_time - delta)
+		status.visible = feedback_time > 0
+		return
 	crane_control.update(otis, crane_context_ready())
 	strap_mode.update(strap_context_ready())
 	if inventory.active or container_search.visible or layout_editor.active or not application_focused or active_station() != null:
@@ -301,7 +366,7 @@ func _physics_process(delta: float) -> void:
 	if menu_open:
 		if not is_instance_valid(menu_target) or menu_target.state not in [InteractableObject.State.WORLD, InteractableObject.State.MOVING]:
 			close_menu()
-		elif menu_actions != menu_target.query_actions():
+		elif menu_actions != available_actions(menu_target):
 			rebuild_actions()
 	var hit := {} if crane_active or strap_mode.active else otis.target_hit()
 	target = null
@@ -320,7 +385,9 @@ func _physics_process(delta: float) -> void:
 		center = active_view.unproject_position(aim_point)
 	crosshair.position = center - crosshair.size * 0.5
 	crosshair.modulate = Color("a2e7df") if target != null else Color.WHITE
-	if menu_open or crane_active or strap_mode.active:
+	if operation != null and is_instance_valid(operation.designating):
+		prompt.text = "Go there · aim at hall floor and left-click · Esc cancel"
+	elif menu_open or crane_active or strap_mode.active:
 		prompt.text = ""
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		prompt.text = "Left-click to resume"
@@ -519,6 +586,24 @@ func _input(event: InputEvent) -> void:
 	if not application_focused:
 		get_viewport().set_input_as_handled()
 		return
+	var operation := vehicle_operation()
+	if operator_menu != null and operator_menu.visible:
+		if event.is_action_pressed("ui_cancel"):
+			close_operator_menu()
+			get_viewport().set_input_as_handled()
+		return
+	if otis.vehicle_seated and event.is_action_pressed("ui_cancel"):
+		open_operator_menu()
+		get_viewport().set_input_as_handled()
+		return
+	if otis.vehicle_seated and event.is_action_pressed("debug_overlay"):
+		debug_visible = not debug_visible
+		debug_label.visible = debug_visible
+		get_viewport().set_input_as_handled()
+		return
+	if otis.vehicle_seated and operation.route(event):
+		get_viewport().set_input_as_handled()
+		return
 	if container_search.visible:
 		container_search.route(event)
 		return
@@ -562,6 +647,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if handle_crane_input(event) or handle_strap_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if operation != null and not menu_open and operation.route(event):
 		get_viewport().set_input_as_handled()
 		return
 	if not menu_open and otis.view_camera.route(event, turning != null or crane_control.active() or strap_mode.active):
@@ -828,8 +916,14 @@ func open_menu(object: InteractableObject) -> void:
 	if object is MaintenanceAccessPoint:
 		perform_action(&"inspect")
 
+func available_actions(item: InteractableObject) -> Array[StringName]:
+	var result := item.query_actions()
+	if item is VehicleModule:
+		result.append_array(vehicle_operation().actions(item))
+	return result
+
 func rebuild_actions() -> void:
-	menu_actions = menu_target.query_actions()
+	menu_actions = available_actions(menu_target)
 	for child in menu_items.get_children():
 		menu_items.remove_child(child)
 		child.queue_free()
@@ -838,7 +932,7 @@ func rebuild_actions() -> void:
 		button.text = String(action).replace("_", " ").capitalize()
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
-		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and not use_terminal and not repair_component
+		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and action not in VehicleOperation.ACTIONS and not use_terminal and not repair_component
 		if repair_component:
 			button.text += "  [E]"
 		if button.disabled:
@@ -854,6 +948,15 @@ func open_container_search(item: InteractableObject) -> void:
 		show_feedback("DENIED · " + issue)
 
 func perform_action(action: StringName) -> void:
+	if menu_target is VehicleModule and action in VehicleOperation.ACTIONS:
+		var operation := vehicle_operation()
+		var message := operation.act(menu_target,action)
+		if action == &"vehicle_diagnostics":
+			information.text = message
+		else:
+			close_menu()
+			if not message.is_empty(): show_feedback(message)
+		return
 	if menu_target is AuroraProbe and action in [&"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and service.permitted(otis, otis.camera, menu_target, otis.interaction_distance):
 		menu_target.command(action)
 		close_menu()
@@ -889,6 +992,8 @@ func close_menu() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and application_focused:
 		application_focused = false
+		if is_instance_valid(otis) and vehicle_operation() != null:
+			vehicle_operation().suspend_input()
 		crane_control.disconnect_remote()
 		strap_mode.leave()
 		if is_instance_valid(inventory):

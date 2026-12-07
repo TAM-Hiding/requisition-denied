@@ -26,6 +26,8 @@ run_check --headless --path . --script tests/validate_android_chassis.gd
 run_check --headless --path . --script tests/validate_mechanical_assembly.gd
 run_check --headless --path . --script tests/validate_universal_fastening.gd
 run_check --headless --path . --script tests/validate_scrap_stock.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_modules.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_container_cargo.gd
 run_check --headless --path . --script tests/validate_wayfarer.gd
 run_check --headless --path . --script tests/validate_inventory.gd
 run_check --headless --path . --script tests/validate_workshop_equipment.gd
@@ -54,6 +56,8 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_bridge_cran
 run_check --headless --path . --script tests/validate_crane_service.gd
 run_check --headless --path . --script tests/validate_crane_remote.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_crane_rigging.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_bridle.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_bridle.gd
 run_check --headless --path . --script tests/validate_lift_mass_properties.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_strap_mode.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_stock.gd
@@ -61,6 +65,7 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_
 run_check --headless --fixed-fps 60 --path . --script tests/validate_moving_platforms.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_beam_response.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_entities.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_persistence.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_persistence_integrity.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_environment.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_connections.gd
@@ -80,6 +85,10 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_hollow_stoc
 run_check --headless --fixed-fps 60 --path . --script tests/validate_endstop_feedback.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_pendant_storage.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_extractor_contact.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_workshop.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_drive.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_operation.gd
 python3 tests/validate_rd019_world_compatibility.py
 python3 tests/validate_adversarial_world.py
+python3 tests/validate_vehicle_restart.py
 run_check --headless --path . --quit-after 120

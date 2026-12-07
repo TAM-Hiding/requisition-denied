@@ -51,6 +51,16 @@ static func _capture_crane(crane: BridgeCrane) -> Dictionary:
 			"root_point": InventoryItem.vector_array(rig._load_local), "length": rig.length_m,
 			"free_lock": rig._original_lock_rotation, "free_center_mode": rig._original_center_mode,
 			"free_center": InventoryItem.vector_array(rig._original_center)}
+		if rig.second_length_m > 0.0:
+			var other := crane._second_target.get_ref() as RigidBody3D if crane._second_target != null else null
+			var point := rig.load_body.to_global(rig.second_local)
+			if other == null or crane.mass_properties.resolve(other).root != rig.load_body or other.to_global(crane._second_point).distance_to(point) > 0.08:
+				return {"retryable":true, "error":"OC-01 is changing the second sling attachment."}
+			if point.distance_to(rig.hook_point()) > rig.second_length_m + 0.30:
+				return {"retryable":true, "error":"OC-01 second sling is overstretched. Allow the load to settle."}
+			strap["additional_legs"] = [{"member":WorldEntities.id_for(other),
+				"point":InventoryItem.vector_array(crane._second_point), "root_point":InventoryItem.vector_array(rig.second_local),
+				"hook_point":InventoryItem.vector_array(rig._hook_local), "length":rig.second_length_m}]
 	var parts := {}
 	for id in crane.maintenance.components:
 		var part := crane.maintenance.component(id)
@@ -219,9 +229,30 @@ static func _validate_crane(data: Dictionary, entities: Dictionary, roots: Dicti
 		var hook: Transform3D = InventoryItem.parse_pose(data.hook)
 		if member.get("where") not in ["world", "mechanical"] or root.get("where") != "world" or member_pose == null or root_pose == null:
 			return "A strap cannot attach to stored, held or missing equipment."
+		if member.get("definition") == "veh_eye" and _vector(strap.point).distance_to(VehicleModule.EYE_POINT) > 0.001:
+			return "Saved sling missed the lifting-eye aperture."
 		var endpoint: Vector3 = root_pose * _vector(strap.root_point)
 		if endpoint.distance_to(member_pose * _vector(strap.point)) > 0.08 or endpoint.distance_to(hook * _vector(strap.hook_point)) > float(strap.length) + 0.30:
 			return "Saved rigging endpoints have separated."
+		var legs: Variant = strap.get("additional_legs", [])
+		if not legs is Array or legs.size() > 1:
+			return "Invalid OC-01 sling leg count."
+		for leg in legs:
+			if not leg is Dictionary or not entities.records.has(leg.get("member")) or roots.get(leg.member, leg.member) != strap.root \
+					or not _vector_ok(leg.get("point"), 100) or not _vector_ok(leg.get("root_point"), 100) \
+					or not _vector_ok(leg.get("hook_point"), 1) or not _number(leg.get("length"), 0.18, CraneRigging.MAX_LENGTH_M):
+				return "Invalid second sling member, endpoint or length."
+			var other: Dictionary = entities.records[leg.member]
+			if other.get("definition") == "veh_eye" and _vector(leg.point).distance_to(VehicleModule.EYE_POINT) > 0.001:
+				return "Saved second sling missed the lifting-eye aperture."
+			var pose: Variant = InventoryItem.parse_pose(other.get("pose"))
+			var second: Vector3 = root_pose * _vector(leg.root_point)
+			if roots.get(strap.member, strap.member) != strap.root or other.get("where") != "world" or pose == null \
+					or second.distance_to(pose * _vector(leg.point)) > 0.08 \
+					or second.distance_to(endpoint) < CraneRigging.MIN_SPREAD - 0.00001 \
+					or _vector(leg.hook_point).distance_to(_vector(strap.hook_point)) > 0.00001 \
+					or second.distance_to(hook * _vector(leg.hook_point)) > float(leg.length) + 0.30:
+				return "Saved bridle points are incompatible or outside their paid lengths."
 	if not EquipmentCheckpoint.integer(data.get("impacts"), 0, 30) or not data.get("parts") is Dictionary \
 			or data.parts.size() != CraneMaintenance.COMPONENTS.size() or not data.get("events") is Array:
 		return "Invalid OC-01 maintenance table."
@@ -387,6 +418,21 @@ static func _restore_crane(facility: Node3D, crane: BridgeCrane, data: Dictionar
 		return "Saved strap cannot reach its original attachment points."
 	var issue := crane.rigging.restore_connection(crane.hook, hook_point, root, load_point, info.mass_kg, info.local_center, strap.length)
 	if issue.is_empty():
+		crane.rigging.first_limit_n = BridgeCrane.leg_capacity(member)
+		var legs: Array = strap.get("additional_legs", [])
+		if not legs.is_empty():
+			var leg: Dictionary = legs[0]
+			var other := WorldEntities.resolve(facility, leg.member) as RigidBody3D
+			if other == null or crane.mass_properties.resolve(other).root != root:
+				crane.rigging.detach()
+				return "Saved second sling lost its assembly."
+			var second := root.to_global(_vector(leg.root_point))
+			issue = crane.rigging.add_leg(second, leg.length, BridgeCrane.leg_capacity(other), true)
+			if not issue.is_empty():
+				crane.rigging.detach()
+				return issue
+			crane._second_target = weakref(other)
+			crane._second_point = _vector(leg.point)
 		crane._rig_target = weakref(member)
 		crane._rig_point = local_point
 		crane._rig_revision = crane.fastening_system.topology_revision

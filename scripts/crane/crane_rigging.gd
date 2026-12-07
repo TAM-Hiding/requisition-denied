@@ -1,6 +1,6 @@
 class_name CraneRigging
 extends Node3D
-## Single-point strap between independently simulated bodies. Only separation
+## One or two physical sling legs between independently simulated bodies. Only separation
 ## along the strap axis receives an impulse, so slack cannot push a load.
 
 const ATTACHED_META := &"crane_rigged"
@@ -23,6 +23,16 @@ var slack_m := 0.0
 ## World-space reaction applied to the hook by the latest solve.
 var hook_impulse := Vector3.ZERO
 
+const FULL_LEG_N := 50000.0 * 9.80665
+const MIN_SPREAD := 0.10
+var first_limit_n := FULL_LEG_N
+var second_limit_n := FULL_LEG_N
+var first_tension_n := 0.0
+var second_tension_n := 0.0
+var second_length_m := 0.0
+var second_slack_m := 0.0
+var second_local := Vector3.ZERO
+
 var _rider_discrete := false
 var _hook: RigidBody3D
 var _hook_local := Vector3.ZERO
@@ -40,7 +50,7 @@ func _ready() -> void:
 	var strip := BoxMesh.new()
 	strip.size = Vector3(0.054, 1.0, 0.014)
 	strip.material = webbing
-	for index in 2:
+	for index in 4:
 		var segment := MeshInstance3D.new()
 		segment.name = "StrapSegment%d" % (index + 1)
 		segment.mesh = strip
@@ -96,9 +106,28 @@ func _connect(hook: RigidBody3D, hook_world: Vector3, load_target: RigidBody3D, 
 	return ""
 
 
+func add_leg(point: Vector3, paid: float, limit_n: float = FULL_LEG_N, restoring := false) -> String:
+	if not is_attached() or second_length_m > 0 or not point.is_finite() or not is_finite(limit_n) or limit_n <= 0:
+		return "A free second leg and a valid point are required."
+	var distance := hook_point().distance_to(point)
+	var minimum_spread := MIN_SPREAD - 0.00001 if restoring else MIN_SPREAD
+	if point.distance_to(load_point()) < minimum_spread:
+		return "Separate the lifting points by at least 100 mm."
+	var maximum := minf(MAX_LENGTH_M, connect_distance_m)
+	if not is_finite(paid) or paid < minimum_length_m or paid > maximum or distance > paid + (0.30 if restoring else 0.001):
+		return "The second sling cannot reach the selected point."
+	if not restoring and point.y > hook_point().y + 0.06:
+		return "Position the hook above both lifting points."
+	second_local = load_body.to_local(point)
+	second_length_m = paid
+	second_limit_n = limit_n
+	second_slack_m = maxf(0.0, paid - distance)
+	_update_visual(hook_point(), point, 1, paid)
+	return ""
+
 func rebind_load(load_target: RigidBody3D, load_world: Vector3, load_mass: float,
 		load_center: Variant = null) -> bool:
-	if not is_attached() or not _available(load_target) or load_target == _hook \
+	if second_length_m > 0.0 or not is_attached() or not _available(load_target) or load_target == _hook \
 			or load_target.get_world_3d() != _hook.get_world_3d() or not _valid_mass(load_mass) \
 			or not load_world.is_finite() or not _valid_center(load_center):
 		return false
@@ -159,6 +188,12 @@ func detach() -> void:
 	_unbind_load()
 	_hook = null
 	length_m = 0.0
+	second_length_m = 0.0
+	second_slack_m = 0.0
+	first_tension_n = 0.0
+	second_tension_n = 0.0
+	first_limit_n = FULL_LEG_N
+	second_limit_n = FULL_LEG_N
 	slack_m = 0.0
 	tension_newtons = 0.0
 	hook_impulse = Vector3.ZERO
@@ -212,6 +247,8 @@ func _restore_rider_ccd() -> void:
 func step(delta: float, hook_support_axis := Vector3.ZERO, support_speed_mps := 0.0) -> void:
 	hook_impulse = Vector3.ZERO
 	tension_newtons = 0.0
+	first_tension_n = 0.0
+	second_tension_n = 0.0
 	if not _available(_hook) or not _available(load_body):
 		if _hook != null or load_body != null or length_m > 0.0:
 			detach()
@@ -222,6 +259,10 @@ func step(delta: float, hook_support_axis := Vector3.ZERO, support_speed_mps := 
 	var hook_state := PhysicsServer3D.body_get_direct_state(_hook.get_rid())
 	var load_state := PhysicsServer3D.body_get_direct_state(load_body.get_rid())
 	if hook_state == null or load_state == null:
+		return
+
+	if second_length_m > 0:
+		BridleSolver.solve(self, hook_state, load_state, delta, hook_support_axis.normalized(), support_speed_mps)
 		return
 
 	var start := hook_state.transform * _hook_local
@@ -267,11 +308,14 @@ func step(delta: float, hook_support_axis := Vector3.ZERO, support_speed_mps := 
 
 	var limit := (load_mass_kg + _hook.mass) * max_acceleration_mps2 * delta
 	magnitude = minf(magnitude, limit)
+	if first_limit_n < FULL_LEG_N:
+		magnitude = minf(magnitude, first_limit_n * delta)
 	if not is_finite(magnitude) or magnitude <= 0.0:
 		return
 
 	hook_impulse = direction * magnitude
 	tension_newtons = magnitude / delta
+	first_tension_n = tension_newtons
 	hook_state.apply_impulse(hook_impulse, start - hook_state.transform.origin)
 	load_state.apply_impulse(-hook_impulse, finish - load_state.transform.origin)
 
@@ -304,17 +348,18 @@ func _valid_center(center: Variant) -> bool:
 	return center == null or (center is Vector3 and center.is_finite())
 
 
-func _update_visual(start: Vector3, finish: Vector3) -> void:
-	if _strap.size() != 2:
+func _update_visual(start: Vector3, finish: Vector3, index := 0, paid := -1.0) -> void:
+	if _strap.size() != 4:
 		return
 	var direction := (finish - start).normalized()
 	var sag_axis := Vector3.DOWN.slide(direction)
 	if sag_axis.length_squared() < 0.04:
 		sag_axis = Vector3.RIGHT.slide(direction)
-	var sag := sqrt(maxf(0.0, length_m * length_m - start.distance_squared_to(finish))) * 0.5
+	var length := length_m if paid < 0 else paid
+	var sag := sqrt(maxf(0.0, length * length - start.distance_squared_to(finish))) * 0.5
 	var midpoint := start.lerp(finish, 0.5) + sag_axis.normalized() * sag
-	_line(_strap[0], start, midpoint)
-	_line(_strap[1], midpoint, finish)
+	_line(_strap[index * 2], start, midpoint)
+	_line(_strap[index * 2 + 1], midpoint, finish)
 
 
 func _line(mesh: MeshInstance3D, start: Vector3, finish: Vector3) -> void:

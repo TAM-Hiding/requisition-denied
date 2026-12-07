@@ -5,6 +5,8 @@ const AUTHORED := &"world_authored_entities"
 const SATCHEL := WorldEntitySchema.SATCHEL
 
 static func kind(item: InteractableObject) -> String:
+	if item is VehicleModule:
+		return "vehicle_module"
 	if item is WorkshopWearable:
 		if item.integrated:
 			return "socket"
@@ -192,6 +194,8 @@ static func capture(facility: Node) -> Dictionary:
 			row.reversible = item.reversible
 		if item is PhysicalContainer:
 			row.opened = item.opened
+		if item is VehicleModule and item.capacity_wh > 0:
+			row.charge_wh = item.charge_wh
 		if item is FasteningTool:
 			row.ammo = {"grade":item.grade_index, "rounds":rounds(item, item.rounds), "reserve":rounds(item, item.recovered)}
 		data.records[id] = row
@@ -237,7 +241,7 @@ static func physical_record(facility: Node, item: InteractableObject, where: Str
 	# Format v1 carries these fields on every row. Owned items use neutral
 	# rigid state; slots, packing coordinates and mounting cells own placement.
 	return {"pose": InventoryItem.transform_array(pose), "linear_velocity": InventoryItem.vector_array(linear),
-		"angular_velocity": InventoryItem.vector_array(angular), "rotation_locked": item.lock_rotation, "frozen": frozen, "sleeping": sleeping,
+		"angular_velocity": InventoryItem.vector_array(angular), "rotation_locked": facility.vehicle_drive.saved_rotation_locked(item), "frozen": frozen, "sleeping": sleeping,
 		"condition": item.definition.condition, "base_mobility":item.definition.mobility, "mobility": item._mobility_override, "mass": system.uncombined_mass(item)}
 
 static func validate(data: Dictionary) -> String:
@@ -267,7 +271,8 @@ static func restore(facility: Node, data: Dictionary) -> String:
 		var row: Dictionary = data.records[id]
 		if row.source == "stock":
 			if not objects.has(id):
-				for recipe in supply.catalog:
+				var catalog: Array[Dictionary] = supply.vehicle_catalog if row.kind == "vehicle_module" else supply.catalog
+				for recipe in catalog:
 					if recipe.recipe == row.definition:
 						objects[id] = supply.create_article(recipe, WorldEntitySchema.stock_serial(id), InventoryItem.parse_pose(row.pose))
 						break
@@ -324,6 +329,8 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			body.definition.condition = row.condition
 		body.freeze = true
 		body.lock_rotation = row.rotation_locked
+		if body is VehicleModule and body.capacity_wh > 0:
+			body.charge_wh = float(row.charge_wh)
 		if body is PhysicalContainer:
 			body.set_opened(row.opened)
 		elif body is FasteningTool:

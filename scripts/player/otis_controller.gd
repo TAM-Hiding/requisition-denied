@@ -20,6 +20,7 @@ var locomotion: OtisLocomotion
 var view_camera: OtisViewCamera
 var knowledge := PlayerKnowledge.new()
 var survey_probe: AuroraProbe
+var vehicle_seated := false
 var controls_enabled: bool = true
 @onready var placement: PrecisionPlacement = $PrecisionPlacement
 @onready var camera: Camera3D = $Camera3D
@@ -48,6 +49,7 @@ func carrying_loads() -> Dictionary:
 		"dragged": 0.0, "total": stored + equipped + external}
 
 func _unhandled_input(event: InputEvent) -> void:
+	if vehicle_seated: return
 	if view_camera.route(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -75,6 +77,7 @@ func set_tool_aiming(active: bool) -> void:
 		placement.resume_workpiece()
 
 func _physics_process(delta: float) -> void:
+	if vehicle_seated: return
 	if tool_aiming and (equipped_tool() == null or not controls_enabled or placement.input_suspended):
 		set_tool_aiming(false)
 	camera.fov = move_toward(camera.fov, tool_aim_fov if tool_aiming else camera_fov, delta * 100.0)

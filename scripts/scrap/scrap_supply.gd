@@ -8,6 +8,8 @@ const DELIVERY_MASK := 1 | 2 | 16
 const PROVENANCE := &"rd009_development_scrap"
 const STOCK_SHADER := preload("res://data/materials/stock_steel.gdshader")
 var catalog := ScrapCatalog.entries()
+var vehicle_catalog := VehicleCatalog.entries()
+var reference_building := false
 var delivery := Vector3(-4.65, 0.18, 4.88)
 var industrial_delivery_hall: Node3D
 var next_id := 1
@@ -38,16 +40,27 @@ func dispense(index: int) -> InteractableObject:
 	set_meta(&"last_dispense_frame", Engine.get_physics_frames())
 	return create_article(entry, next_id, pose)
 
+func dispense_vehicle(index: int) -> InteractableObject:
+	if index < 0 or index >= vehicle_catalog.size() or not is_instance_valid(industrial_delivery_hall):
+		return null
+	if reference_building or industrial_pad_occupied() or get_meta(&"last_dispense_frame", -1) == Engine.get_physics_frames():
+		return null
+	var entry := vehicle_catalog[index]
+	var bottom: float = entry.wheel_radius if entry.wheel_radius > 0 else 0.008
+	var center := INDUSTRIAL_PAD + Vector3.UP * (bottom + 0.025)
+	set_meta(&"last_dispense_frame", Engine.get_physics_frames())
+	return create_article(entry, next_id, industrial_delivery_hall.global_transform * Transform3D(Basis.IDENTITY, center))
+
 ## Rebuild directly from the same stock recipe without dispensing at an occupied pad.
 func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> InteractableObject:
-	var part := InteractableObject.new()
+	var part: InteractableObject = VehicleModule.new() if entry.has("module_kind") else InteractableObject.new()
 	part.name = "Scrap_%d" % serial
 	part.definition = ObjectDefinition.new()
 	part.definition.object_id = StringName("RD-SCRAP-%d" % serial)
 	part.definition.display_name = entry.title
 	part.definition.mass_kg = entry.mass
 	part.definition.properties["inventory_icon"] = entry.icon
-	part.definition.properties[&"center_of_mass_local"] = entry.center_of_mass
+	part.definition.properties[&"center_of_mass_local"] = entry.get("center_of_mass", Vector3.ZERO)
 	part.definition.mobility = ObjectDefinition.Mobility.MOVABLE
 	part.definition.description = "%s %s." % [
 		entry.get("description", "Rigid steel development stock."), dimensions(entry.size)]
@@ -59,7 +72,9 @@ func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> Intera
 	part.set_meta(&"stock_recipe", entry.recipe)
 	next_id = maxi(next_id, serial + 1)
 	var origin := pattern_origin(part.definition.object_id)
-	for component: Array in entry.shapes:
+	if part is VehicleModule:
+		part.configure(entry)
+	for component: Array in entry.get("shapes", []):
 		var collision := CollisionShape3D.new()
 		collision.name = "CollisionShape3D" if part.get_child_count() == 0 else "StockCollider"
 		collision.shape = component[0]

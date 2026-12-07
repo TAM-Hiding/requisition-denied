@@ -28,18 +28,28 @@ static func capture(facility: Node) -> Dictionary:
 		return {"ok":false, "error":"Finish climbing or placing equipment before saving.", "retryable":true}
 	if ui.layout_editor.active:
 		return {"ok":false, "error":"Finish editing the Hall layout before saving.", "retryable":true}
-	var room: FacilityRoom = facility.location_at(actor.global_position)
+	var vehicles := WorldVehicles.capture(facility)
+	if vehicles.has("issue"):
+		return {"ok":false, "error":vehicles.issue, "retryable":vehicles.get("retryable", false)}
+	# The seated character origin is below the seat cushion and can legitimately
+	# be below the room floor. Its seat is the authoritative room datum.
+	var point := actor.global_position
+	if vehicles.seat != "":
+		var seat: VehicleModule = facility.vehicle_operation.seat
+		point = seat.to_global(seat.seat_point)
+	var room: FacilityRoom = facility.location_at(point)
 	if room == null:
 		return failure("Otis is outside the mapped Facility.")
 	var now := Time.get_unix_time_from_system()
 	var data := {"format":FORMAT, "version":VERSION, "saved_utc":Time.get_datetime_string_from_unix_time(int(now)),
 		"saved_unix_usec":floori(now * 1000000.0), "room":room.room_id}
 	data.entities = WorldEntities.capture(facility)
-	data.environment = WorldEnvironmentState.capture(facility)
+	data.environment = WorldEnvironmentState.capture(facility, room.room_id)
 	data.machinery = WorldMachinery.capture(facility)
 	data.connections = WorldConnections.capture(facility)
+	data.vehicles = vehicles
 	data.administration = WorldAdministration.capture(facility)
-	for key in ["entities", "environment", "machinery", "connections", "administration"]:
+	for key in ["entities", "environment", "machinery", "connections", "vehicles", "administration"]:
 		var section: Dictionary = data[key]
 		var issue := String(section.get("issue", section.get("error", "")))
 		if not issue.is_empty():
@@ -59,13 +69,15 @@ static func validate(data: Dictionary) -> String:
 			return "Missing Facility section: " + key
 	var issue := WorldEntities.validate(data.entities)
 	if issue.is_empty():
-		issue = WorldEnvironmentState.validate(data.environment)
+		issue = WorldEnvironmentState.validate(data.environment, WorldVehicles.occupied(data))
 	if issue.is_empty() and data.room != data.environment.otis.room:
 		return "Save location does not match Otis’s room."
 	if issue.is_empty():
 		issue = WorldMachinery.validate(data.machinery, data.entities)
 	if issue.is_empty():
 		issue = WorldConnections.validate(data.connections, data.entities)
+	if issue.is_empty():
+		issue = WorldVehicles.validate(data)
 	if issue.is_empty():
 		issue = WorldAdministration.validate(data.administration)
 	return issue
@@ -110,7 +122,9 @@ static func restore(facility: Node, data: Dictionary) -> String:
 	if issue.is_empty():
 		issue = WorldConnections.restore(facility, data.connections)
 	if issue.is_empty():
-		issue = WorldEnvironmentState.restore(facility, data.environment)
+		issue = WorldEnvironmentState.restore(facility, data.environment, data.get("vehicles", WorldVehicles.EMPTY).seat != "")
+	if issue.is_empty():
+		issue = WorldVehicles.restore(facility, data.get("vehicles", WorldVehicles.EMPTY))
 	if issue.is_empty():
 		WorldAdministration.restore(facility, data.administration)
 	return issue
@@ -135,6 +149,7 @@ static func diagnostics(data: Dictionary, elapsed: int, path: String) -> String:
 	for bolt: Dictionary in bolts:
 		if not bolt.broken:
 			groups[bolt.root] = true
-	var straps := 0 if data.connections.crane.strap.is_empty() else 1
+	var strap: Dictionary = data.connections.crane.strap
+	var straps := 0 if strap.is_empty() else 1 + (strap.get("additional_legs", []) as Array).size()
 	return "%d entities · %d generated · %d containers\n%d assemblies · %d fasteners · %d straps · %d ms\n%s" % [
 		records.size(), generated, containers, groups.size(), bolts.size(), straps, elapsed, ProjectSettings.globalize_path(path)]

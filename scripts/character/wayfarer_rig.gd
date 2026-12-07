@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 	if prone_tool or not visible:
 		clear_display_item()
 	else:
-		update_display_item(held if holding and held.visible else null)
+		update_display_item(held if holding and held.visible and not actor.vehicle_seated else null)
 
 func refresh_belt() -> void:
 	var thigh_socket := actor.equipment.workshop.thigh_socket
@@ -188,7 +188,25 @@ static func occupied_wrist() -> Basis:
 	# from the elbow. Both grasp types share the same neutral wrist.
 	return Basis(Vector3.UP, PI / 2.0)
 
+func seated_pose() -> void:
+	transform = Transform3D.IDENTITY
+	core.position = Vector3(0,0.08,0)
+	core.rotation = Vector3(-0.05,0,0)
+	head.rotation = Vector3(clampf(actor.camera.rotation.x,-0.2,0.25),clampf(actor.camera.rotation.y,-0.65,0.65),0)
+	for limb in limbs:
+		limb.thigh.rotation = Vector3(1.48,0,limb.side * 0.10)
+		limb.shin.rotation = Vector3(-1.53,0,0)
+		limb.foot.rotation = Vector3(0.05,0,0)
+		limb.shoulder.rotation = Vector3(0.31,0,limb.side * 0.13)
+		limb.forearm.rotation = Vector3(0.93,0,0)
+		limb.hand.basis = resting_wrist(limb.side)
+	jump_age = -1.0
+	landing_age = -1.0
+
 func animate(delta: float, holding: bool, manipulating: bool) -> void:
+	if actor.vehicle_seated:
+		seated_pose()
+		return
 	time_alive += delta
 	var movement := Vector2(actor.velocity.x, actor.velocity.z).length()
 	var local_velocity := actor.global_basis.inverse() * Vector3(actor.velocity.x, 0, actor.velocity.z)

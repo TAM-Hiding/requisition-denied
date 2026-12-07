@@ -12,6 +12,7 @@ var speed := 0.0
 var phase := Phase.OFF
 var moving_part: Node3D
 var lever := Node3D.new()
+var grip := Node3D.new()
 var lamp := MeshInstance3D.new()
 var facility: Node
 var assembly: MechanicalAssembly
@@ -65,9 +66,15 @@ func build(kind: StringName) -> void:
 	add_child(lever)
 	lever.position = Vector3(0, -0.015, 0.060)
 	skin = MachineSkin.new()
-	skin.casting(Vector3(0, 0.048, 0.028), Vector3(0.043, 0.108, 0.047), &"red", 0.008)
-	skin.casting(Vector3(0, 0.103, 0.038), Vector3(0.11, 0.039, 0.052), &"red", 0.007)
-	skin.fit(lever, "Handle", "disconnect_handle")
+	skin.casting(Vector3(0, 0.048, 0.0), Vector3(0.043, 0.108, 0.047), &"red", 0.008)
+	skin.fit(lever, "Arm", "disconnect_arm")
+	grip.name = "GripSocket"
+	lever.add_child(grip)
+	grip.position.y = 0.103
+	skin = MachineSkin.new()
+	skin.casting(Vector3(0, 0, -0.041), Vector3(0.038, 0.038, 0.088), &"red", 0.007)
+	skin.casting(Vector3(0, 0, -0.085), Vector3(0.115, 0.039, 0.040), &"red", 0.007)
+	skin.fit(grip, "Handle", "disconnect_grip")
 	var lens := BoxMesh.new()
 	lens.size = Vector3(0.048, 0.025, 0.013)
 	lamp.mesh = lens
@@ -129,6 +136,7 @@ func restore_command(value: bool) -> void:
 func show_command() -> void:
 	var handle_on := not assembly.disabled if assembly else commanded
 	lever.rotation.x = -0.54 if handle_on else 2.24
+	grip.basis = lever.basis.inverse() * Basis(Vector3.UP, PI)
 	lamp.material_override = FacilityPalette.get_surface("cool_lamp" if commanded else "plastic")
 
 func update_loop() -> void:

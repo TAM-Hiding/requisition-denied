@@ -2,6 +2,9 @@ extends Node3D
 ## Primitive-only room. Collision follows the same dimensions as presentation.
 const PLATE_CENTER := Vector3(2.7, 0, 1.4)
 const PLATE_WIDTH := 2.1
+var vehicle_drive: VehicleDrive
+var vehicle_operation: VehicleOperation
+var cleared_bench := true
 var fastening: FasteningSystem
 var bolt_tool: FasteningTool
 var test_ram: StructuralTestRam
@@ -120,7 +123,7 @@ func _ready() -> void:
 	install_overhead_crane(dark, amber, steel)
 	equipment_bench = WorkshopEquipmentBench.new()
 	equipment_bench.name = "EquipmentBench"
-	equipment_bench.position = Vector3(-6.85, 0, 13.5)
+	set_service_bench_clearance(pending_world.is_empty() or pending_world.get("environment", {}).get("cleared_bench", false))
 	$EngineeringTestHall.add_child(equipment_bench)
 	equipment_bench.build(self)
 	equipment_bench.register_item(wrench)
@@ -138,6 +141,14 @@ func _ready() -> void:
 	IndustrialScenery.install(self)
 	PlantSwitch.connect_machines(self)
 	FacilityLighting.install(self)
+	vehicle_drive = VehicleDrive.new()
+	vehicle_drive.name = "VehicleDrive"
+	add_child(vehicle_drive)
+	vehicle_drive.configure(self)
+	vehicle_operation = VehicleOperation.new()
+	vehicle_operation.name = "VehicleOperation"
+	add_child(vehicle_operation)
+	vehicle_operation.configure(self)
 	WorldEntities.register_authored(self)
 	recovery.name = "WorldRecovery"
 	add_child(recovery)
@@ -145,6 +156,10 @@ func _ready() -> void:
 		finish_initialization.call_deferred()
 	else:
 		world_ready = true
+
+func set_service_bench_clearance(enabled: bool) -> void:
+	cleared_bench = enabled
+	equipment_bench.position = Vector3(-6.35 if enabled else -6.85, 0, 13.5)
 
 func finish_initialization() -> void:
 	if load_approved_layout:

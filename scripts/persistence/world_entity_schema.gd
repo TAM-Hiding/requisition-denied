@@ -29,7 +29,9 @@ static func integer(value: Variant, low: int, high: int) -> bool:
 static func recipes() -> Dictionary:
 	if _recipes.is_empty():
 		for entry in ScrapCatalog.entries():
-			_recipes[entry.recipe] = true
+			_recipes[entry.recipe] = {"kind":"object"}
+		for entry: Dictionary in VehicleCatalog.entries():
+			_recipes[entry.recipe] = {"kind":"vehicle_module", "capacity_wh":float(entry.get("capacity_wh", 0.0))}
 	return _recipes
 
 static func stock_serial(id: String) -> int:
@@ -80,8 +82,14 @@ static func validate(data: Dictionary) -> String:
 				return "Unsupported authored definition: " + id
 		else:
 			var serial := stock_serial(id)
-			if row.get("source") != "stock" or serial == 0 or serial >= int(data.next_scrap_id) or row.get("kind") != "object" or not recipes().has(row.get("definition")):
+			var recipe: Dictionary = recipes().get(row.definition, {})
+			if row.source != "stock" or serial == 0 or serial >= int(data.next_scrap_id) or recipe.is_empty() or row.kind != recipe.kind:
 				return "Unsupported generated definition or serial: " + id
+			if row.kind == "vehicle_module" and recipe.capacity_wh > 0:
+				if not WorldPersistence.number(row.get("charge_wh"), 0, recipe.capacity_wh):
+					return WorldPersistence.invalid_field("vehicles", id, "charge_wh", row.get("charge_wh"), "charge within the battery's rated Wh capacity")
+			elif row.has("charge_wh"):
+				return "Charge recorded on a component without a battery: " + id
 		var issue := validate_row(id, row, records, slots, orders, rounds)
 		if not issue.is_empty():
 			return issue

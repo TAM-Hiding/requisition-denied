@@ -1,0 +1,3954 @@
+{"sha256":"0e00a70b1f5dcd35d507c96de2473068dce0cfa5dcbf7178b1519b8497e5ab54","world":
+{
+	"administration": {
+		"brightness": 0.82,
+		"elapsed": 16384,
+		"events": [],
+		"inspections": {},
+		"messages": [
+			{
+				"body": "Otis, your presence in the Facility has been recorded. Proceed with your assigned work. Orientation is considered complete upon receipt of this notice.",
+				"event_id": "",
+				"id": "MSG-001",
+				"read": false,
+				"sender": "Facility Administration",
+				"subject": "Personnel Orientation",
+				"time_ms": 0.0
+			},
+			{
+				"body": "Issued equipment remains Facility property. Returning a wrench to the wrong drawer counts as an unauthorized departmental transfer.",
+				"event_id": "",
+				"id": "MSG-002",
+				"read": false,
+				"sender": "Maintenance Administration",
+				"subject": "Equipment Allocation Procedures",
+				"time_ms": 0.0
+			},
+			{
+				"body": "Keep powered barrier paths clear. A barrier that has stopped moving may resume without further administrative notice.",
+				"event_id": "",
+				"id": "MSG-003",
+				"read": false,
+				"sender": "Security Administration",
+				"subject": "Barrier Operating Requirements",
+				"time_ms": 0.0
+			}
+		],
+		"requests": []
+	},
+	"connections": {
+		"bolts": [
+			{
+				"a": "RD-SCRAP-2",
+				"b": "RD-SCRAP-1",
+				"back": [
+					-0.1400001049041748,
+					0.016999980434775352,
+					0.0
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 0,
+				"group": 1,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.008999992161989212,
+						0.0
+					]
+				],
+				"id": 41,
+				"length": 0.02777574419975281,
+				"load": 0.0,
+				"root": "RD-SCRAP-2",
+				"source": ""
+			}
+		],
+		"crane": {
+			"angular": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"bridge": [
+				8.0,
+				0.0,
+				0
+			],
+			"events": [
+				{
+					"axis": "bridge",
+					"components": [
+						"bridge_drive_a",
+						"bridge_drive_b",
+						"trolley_drive_a"
+					],
+					"fault": "Repeated high-speed bridge travel into the negative end stop.",
+					"side": -1,
+					"speed": 1.45
+				}
+			],
+			"hoist": [
+				3.2499999999999996,
+				3.2499999999999996,
+				0.0,
+				false
+			],
+			"hook": [
+				[
+					1.0,
+					0.0,
+					0.0
+				],
+				[
+					0.0,
+					1.0,
+					0.0
+				],
+				[
+					0.0,
+					0.0,
+					1.0
+				],
+				[
+					-1.5579091310501099,
+					3.245741844177246,
+					14.199999809265137
+				]
+			],
+			"impacts": 0,
+			"linear": [
+				-0.03211234137415886,
+				0.0003422051668167114,
+				-1.7130400919995736e-07
+			],
+			"parts": {
+				"bridge_drive_a": {
+					"condition": 2,
+					"fault": "Repeated high-speed bridge travel into the negative end stop."
+				},
+				"bridge_drive_b": {
+					"condition": 1,
+					"fault": "Repeated high-speed bridge travel into the negative end stop."
+				},
+				"bridge_roller_a": {
+					"condition": 0,
+					"fault": ""
+				},
+				"bridge_roller_b": {
+					"condition": 0,
+					"fault": ""
+				},
+				"hoist_brake": {
+					"condition": 0,
+					"fault": ""
+				},
+				"hoist_motor": {
+					"condition": 0,
+					"fault": ""
+				},
+				"trolley_drive_a": {
+					"condition": 1,
+					"fault": "Repeated high-speed bridge travel into the negative end stop."
+				},
+				"trolley_drive_b": {
+					"condition": 0,
+					"fault": ""
+				}
+			},
+			"strap": {
+				"free_center": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"free_center_mode": 0,
+				"free_lock": true,
+				"hook_point": [
+					0.0,
+					-0.3400001525878906,
+					0.0
+				],
+				"length": 0.607619731426239,
+				"member": "RD-SCRAP-1",
+				"point": [
+					0.5199999809265137,
+					0.012000000104308128,
+					0.0
+				],
+				"root": "RD-SCRAP-2",
+				"root_point": [
+					0.6599991321563721,
+					-0.01377570629119873,
+					0.0
+				]
+			},
+			"trolley": [
+				-1.5,
+				0.0,
+				0
+			]
+		},
+		"next_bolt": 42,
+		"next_group": 2
+	},
+	"entities": {
+		"authored": {
+			"RD-CRATE-001": "object",
+			"RD-FIX-BASE": "component",
+			"RD-FIX-BATTERY": "component",
+			"RD-GEN-001": "component",
+			"RD-GEN-CORE": "component",
+			"RD-GEN-PANEL": "component",
+			"RD-LOAD-001": "object",
+			"RD-OC01-REMOTE": "object",
+			"RD-RAM-CONTROLS": "object",
+			"RD-SCRAP-RACK": "object",
+			"RD-TERM-001": "object",
+			"RD-UNI-BOLT": "gun",
+			"RD-WEIGHT-001": "object",
+			"RD-WRENCH-001": "object",
+			"RD016-BELT": "belt",
+			"RD016-DEEP": "pouch",
+			"RD016-GAUGE": "object",
+			"RD016-HAMMER": "object",
+			"RD016-P1": "pouch",
+			"RD016-P2": "pouch",
+			"RD016-PLUG": "object",
+			"RD016-SPARE1": "pouch",
+			"RD016-SPARE2": "pouch",
+			"RD016-SPAREW": "pouch",
+			"RD016-UHOL": "socket",
+			"RD016-UNI": "gun",
+			"RD016-WHOL": "pouch",
+			"RD016-WRENCH": "object",
+			"RD016B-BIN": "container",
+			"RD016B-COVER": "object",
+			"RD016B-FITTINGS": "object",
+			"RD016B-GAUGE": "object",
+			"RD016B-LOCKER": "container",
+			"RD016B-PARTS": "container",
+			"RD016B-SEARCH-POUCH": "pouch",
+			"RD016B-SHIM": "object",
+			"RD016B-SPACER": "object",
+			"RD017-CRATE": "container",
+			"RD017-SHIMS": "object",
+			"RD017-TOOLS": "container",
+			"RD018-AURORA": "object",
+			"oc01_service_bridge_drive_a": "object",
+			"oc01_service_bridge_drive_b": "object",
+			"oc01_service_bridge_roller_a": "object",
+			"oc01_service_bridge_roller_b": "object",
+			"oc01_service_hoist_brake": "object",
+			"oc01_service_hoist_motor": "object",
+			"oc01_service_trolley_drive_a": "object",
+			"oc01_service_trolley_drive_b": "object"
+		},
+		"bindings": {
+			"2": "RD016-UHOL",
+			"3": "RD016-WHOL",
+			"4": "RD016-P2",
+			"8": "RD016-WHOL",
+			"9": "RD016-UHOL"
+		},
+		"hand_origin": "RD016-WHOL",
+		"next_scrap_id": 8,
+		"records": {
+			"RD-CRATE-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Sealed",
+				"definition": "RD-CRATE-001",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 35.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-2.5,
+						0.6499999761581421,
+						-0.5
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-FIX-BASE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD-FIX-BASE",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 70.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-4.599999904632568,
+						0.3100000023841858,
+						-2.700000047683716
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-FIX-BATTERY": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "RD-FIX-BATTERY",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 2.0,
+				"mobility": -1,
+				"owner": "mount:battery_socket",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-4.599999904632568,
+						0.4300000071525574,
+						-2.2699999809265137
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "mechanical"
+			},
+			"RD-GEN-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "RD-GEN-001",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 240.0,
+				"mobility": -1,
+				"owner": "mount:floor_anchors",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.700000047683716,
+						0.7999999523162842,
+						-2.5
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "mechanical"
+			},
+			"RD-GEN-CORE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "RD-GEN-CORE",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 12.0,
+				"mobility": -1,
+				"owner": "mount:power_module",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						3.2100000381469727,
+						0.8399999737739563,
+						-1.6700000762939453
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "mechanical"
+			},
+			"RD-GEN-PANEL": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "RD-GEN-PANEL",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 4.0,
+				"mobility": -1,
+				"owner": "mount:access_panel",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						3.2100000381469727,
+						0.8399999737739563,
+						-1.5274999141693115
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "mechanical"
+			},
+			"RD-LOAD-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD-LOAD-001",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.10000000149011612,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.700000047683716,
+						0.0,
+						1.399999976158142
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-OC01-REMOTE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD-OC01-REMOTE",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.6499999761581421,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-2.25,
+						1.0674999952316284,
+						6.779999732971191
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-RAM-CONTROLS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD-RAM-CONTROLS",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 45.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-5.340000152587891,
+						0.0,
+						0.7200000286102295
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-SCRAP-1": {
+				"angular_velocity": [
+					1.8268110579811037e-05,
+					-7.074359018588439e-06,
+					-0.23226939141750336
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "steel_rod_1400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					-0.03866349160671234,
+					0.0014390195719897747,
+					3.38084100803826e-06
+				],
+				"mass": 9.979999542236328,
+				"mobility": -1,
+				"pose": [
+					[
+						-0.006346585229039192,
+						0.9999798536300659,
+						1.6039882666518679e-06
+					],
+					[
+						-0.9999798536300659,
+						-0.006346585229039192,
+						-8.514878572896123e-05
+					],
+					[
+						-8.513689681421965e-05,
+						-2.144367044820683e-06,
+						1.0
+					],
+					[
+						-1.5108611583709717,
+						1.77884840965271,
+						14.20000171661377
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-2": {
+				"angular_velocity": [
+					1.8268110579811037e-05,
+					-7.074359018588439e-06,
+					-0.23226939141750336
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_500mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					-0.07121852785348892,
+					0.007219389081001282,
+					6.44314354758535e-07
+				],
+				"mass": 30.3799991607666,
+				"mobility": -1,
+				"pose": [
+					[
+						-0.006346583366394043,
+						0.9999798536300659,
+						1.6039884940255433e-06
+					],
+					[
+						-0.9999798536300659,
+						-0.006346583366394043,
+						-8.5148771177046e-05
+					],
+					[
+						-8.513688226230443e-05,
+						-2.144366590073332e-06,
+						1.0
+					],
+					[
+						-1.5357476472854614,
+						1.6386877298355103,
+						14.19999885559082
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-3": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "angle_iron_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 7.170000076293945,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.06499999761581421,
+						18.200000762939453
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-4": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "industrial_flat_20ft",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 92.62000274658203,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.004762502387166023,
+						19.5
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-5": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "industrial_round_20ft",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					2.1722105669288349e-16,
+					-2.840961657219749e-24
+				],
+				"mass": 218.22999572753906,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-4.110651306615426e-19,
+						0.02857554703950882,
+						20.799999237060547
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-6": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "industrial_w12x50_30ft",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 676.1199951171875,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-1.4351265731349372e-09,
+						0.1537652611732483,
+						22.13829803466797
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-7": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "industrial_casting_5t",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 5000.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.3999999761581421,
+						23.400001525878906
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-RACK": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD-SCRAP-RACK",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 80.0,
+				"mobility": -1,
+				"pose": [
+					[
+						-1.0,
+						0.0,
+						8.742277657347586e-08
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-8.742277657347586e-08,
+						0.0,
+						-1.0
+					],
+					[
+						-4.800000190734863,
+						1.2200000286102295,
+						5.760000228881836
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-TERM-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Operational",
+				"definition": "RD-TERM-001",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 78.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						1.600000023841858,
+						-5.800000190734863
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-UNI-BOLT": {
+				"ammo": {
+					"grade": 0,
+					"reserve": [],
+					"rounds": [
+						{
+							"grade": 0,
+							"id": 1
+						},
+						{
+							"grade": 0,
+							"id": 2
+						},
+						{
+							"grade": 0,
+							"id": 3
+						},
+						{
+							"grade": 0,
+							"id": 4
+						},
+						{
+							"grade": 0,
+							"id": 5
+						},
+						{
+							"grade": 0,
+							"id": 6
+						},
+						{
+							"grade": 0,
+							"id": 7
+						},
+						{
+							"grade": 0,
+							"id": 8
+						},
+						{
+							"grade": 0,
+							"id": 9
+						},
+						{
+							"grade": 0,
+							"id": 10
+						},
+						{
+							"grade": 0,
+							"id": 11
+						},
+						{
+							"grade": 0,
+							"id": 12
+						},
+						{
+							"grade": 0,
+							"id": 13
+						},
+						{
+							"grade": 0,
+							"id": 14
+						},
+						{
+							"grade": 0,
+							"id": 15
+						},
+						{
+							"grade": 0,
+							"id": 16
+						},
+						{
+							"grade": 0,
+							"id": 17
+						},
+						{
+							"grade": 0,
+							"id": 18
+						},
+						{
+							"grade": 0,
+							"id": 19
+						},
+						{
+							"grade": 0,
+							"id": 20
+						}
+					]
+				},
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD-UNI-BOLT",
+				"frozen": false,
+				"kind": "gun",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.8500000238418579,
+						0.10999999195337296,
+						1.850000023841858
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-WEIGHT-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD-WEIGHT-001",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 8.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						4.400000095367432,
+						0.11499999463558197,
+						2.0999999046325684
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-WRENCH-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD-WRENCH-001",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					2.4835271617007493e-09,
+					0.0
+				],
+				"mass": 0.6000000238418579,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.03999999910593033,
+						-1.25
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD016-BELT": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 6,
+				"condition": "Intact",
+				"definition": "RD016-BELT",
+				"frozen": true,
+				"kind": "belt",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 1.340000033378601,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.8,
+				"where": "worn"
+			},
+			"RD016-DEEP": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 2,
+				"condition": "Intact",
+				"definition": "RD016-DEEP",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-6.330989837646484,
+						1.0490000247955322,
+						19.93000030517578
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 0.4,
+				"where": "world"
+			},
+			"RD016-GAUGE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016-GAUGE",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.013500001281499863,
+						0.020500000566244125,
+						-0.05450000613927841
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.3499999940395355,
+				"mobility": -1,
+				"order": 1,
+				"owner": "RD017-TOOLS",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016-HAMMER": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016-HAMMER",
+				"frozen": true,
+				"internal_pose": [
+					[
+						-4.371138828673793e-08,
+						0.0,
+						-1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						1.0,
+						0.0,
+						-4.371138828673793e-08
+					],
+					[
+						-0.04999999701976776,
+						0.029000001028180122,
+						-0.004499994218349457
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.8999999761581421,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016-P2",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016-P1": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cell": 3,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016-P1",
+				"direction": 0,
+				"frozen": true,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.27000001072883606,
+				"mobility": -1,
+				"owner": "RD016-BELT",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "mount"
+			},
+			"RD016-P2": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 2,
+				"condition": "Intact",
+				"definition": "RD016-P2",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 1.2999999523162842,
+				"mobility": -1,
+				"pose": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-1.0,
+						0.0,
+						0.0
+					],
+					[
+						-8.75,
+						1.3657201528549194,
+						14.399999618530273
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 0.4,
+				"where": "world"
+			},
+			"RD016-PLUG": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016-PLUG",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 24.399999618530273,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-7.859999656677246,
+						1.024999976158142,
+						19.75
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD016-SPARE1": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016-SPARE1",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					1.1037899483312685e-09,
+					0.0
+				],
+				"mass": 0.27000001072883606,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-6.369999885559082,
+						1.0140000581741333,
+						19.380001068115234
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "world"
+			},
+			"RD016-SPARE2": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 2,
+				"condition": "Intact",
+				"definition": "RD016-SPARE2",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-5.909999847412109,
+						1.0190000534057617,
+						19.82000160217285
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 0.4,
+				"where": "world"
+			},
+			"RD016-SPAREW": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016-SPAREW",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					1.1037899483312685e-09,
+					0.0
+				],
+				"mass": 0.27000001072883606,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-7.5,
+						1.0090000629425049,
+						19.829999923706055
+					]
+				],
+				"reversible": false,
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "world"
+			},
+			"RD016-UHOL": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 2,
+				"condition": "Intact",
+				"definition": "RD016-UHOL",
+				"frozen": true,
+				"kind": "socket",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.4000000953674316,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"reversible": false,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.4,
+				"where": "chassis"
+			},
+			"RD016-UNI": {
+				"ammo": {
+					"grade": 0,
+					"reserve": [],
+					"rounds": [
+						{
+							"grade": 0,
+							"id": 21
+						},
+						{
+							"grade": 0,
+							"id": 22
+						},
+						{
+							"grade": 0,
+							"id": 23
+						},
+						{
+							"grade": 0,
+							"id": 24
+						},
+						{
+							"grade": 0,
+							"id": 25
+						},
+						{
+							"grade": 0,
+							"id": 26
+						},
+						{
+							"grade": 0,
+							"id": 27
+						},
+						{
+							"grade": 0,
+							"id": 28
+						},
+						{
+							"grade": 0,
+							"id": 29
+						},
+						{
+							"grade": 0,
+							"id": 30
+						},
+						{
+							"grade": 0,
+							"id": 31
+						},
+						{
+							"grade": 0,
+							"id": 32
+						},
+						{
+							"grade": 0,
+							"id": 33
+						},
+						{
+							"grade": 0,
+							"id": 34
+						},
+						{
+							"grade": 0,
+							"id": 35
+						},
+						{
+							"grade": 0,
+							"id": 36
+						},
+						{
+							"grade": 0,
+							"id": 37
+						},
+						{
+							"grade": 0,
+							"id": 38
+						},
+						{
+							"grade": 0,
+							"id": 39
+						},
+						{
+							"grade": 0,
+							"id": 40
+						}
+					]
+				},
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016-UNI",
+				"frozen": true,
+				"internal_pose": [
+					[
+						-4.371138828673793e-08,
+						0.0,
+						-1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						1.0,
+						0.0,
+						-4.371138828673793e-08
+					],
+					[
+						0.012999996542930603,
+						0.11299999803304672,
+						-0.004499994218349457
+					]
+				],
+				"kind": "gun",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.0,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016-UHOL",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016-WHOL": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cell": 2,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016-WHOL",
+				"direction": 0,
+				"frozen": true,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.27000001072883606,
+				"mobility": -1,
+				"owner": "RD016-BELT",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"reversible": false,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "mount"
+			},
+			"RD016-WRENCH": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Witness mark 019",
+				"definition": "RD016-WRENCH",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 1.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "hand"
+			},
+			"RD016B-BIN": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-BIN",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.9399999976158142,
+				"mobility": -1,
+				"opened": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-6.199999809265137,
+						0.5130000114440918,
+						19.75
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 0.7,
+				"where": "world"
+			},
+			"RD016B-COVER": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-COVER",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.02800000086426735,
+						0.05000000074505806,
+						0.0
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 1,
+				"owner": "RD016B-LOCKER",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016B-FITTINGS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-FITTINGS",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.09999999403953552,
+						0.027000000700354576,
+						-0.043000005185604095
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 2,
+				"owner": "RD017-TOOLS",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016B-GAUGE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-GAUGE",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.019999999552965164,
+						0.0
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016B-LOCKER",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016B-LOCKER": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-LOCKER",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					-1.788139229574881e-06,
+					0.0
+				],
+				"mass": 1.6799999475479126,
+				"mobility": -1,
+				"opened": false,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-6.829999923706055,
+						0.5720000267028809,
+						19.73000144958496
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 1.2,
+				"where": "world"
+			},
+			"RD016B-PARTS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-PARTS",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.699999988079071,
+				"mobility": -1,
+				"opened": false,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-7.559999942779541,
+						0.5370000004768372,
+						19.760000228881836
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 0.7,
+				"where": "world"
+			},
+			"RD016B-SEARCH-POUCH": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016B-SEARCH-POUCH",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.5099999904632568,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-7.239999771118164,
+						0.5139999985694885,
+						19.829999923706055
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "world"
+			},
+			"RD016B-SHIM": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-SHIM",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.04699999839067459,
+						0.012000000104308128,
+						-0.026500001549720764
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016B-SEARCH-POUCH",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016B-SPACER": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-SPACER",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.09949999302625656,
+						0.020999999716877937,
+						-0.07249999791383743
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016B-BIN",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD017-CRATE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD017-CRATE",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 1.649999976158142,
+				"mobility": -1,
+				"opened": false,
+				"pose": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-1.0,
+						0.0,
+						0.0
+					],
+					[
+						-8.75,
+						0.8748199939727783,
+						15.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 1.65,
+				"where": "world"
+			},
+			"RD017-SHIMS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD017-SHIMS",
+				"frozen": true,
+				"internal_pose": [
+					[
+						-4.371138828673793e-08,
+						0.0,
+						-1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						1.0,
+						0.0,
+						-4.371138828673793e-08
+					],
+					[
+						-0.10499999672174454,
+						0.014000000432133675,
+						0.02500000037252903
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD017-TOOLS",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD017-TOOLS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD017-TOOLS",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 2.0299999713897705,
+				"mobility": -1,
+				"opened": false,
+				"pose": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-1.0,
+						0.0,
+						0.0
+					],
+					[
+						-8.75,
+						0.8498200178146362,
+						14.399999618530273
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"tare": 1.2,
+				"where": "world"
+			},
+			"RD018-AURORA": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD018-AURORA",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					-0.16333334147930145,
+					0.0
+				],
+				"mass": 3.200000047683716,
+				"mobility": -1,
+				"pose": [
+					[
+						0.07080769538879395,
+						1.607803312708711e-07,
+						-0.9974899888038635
+					],
+					[
+						-6.297526056187053e-08,
+						1.0,
+						1.5671454889343295e-07
+					],
+					[
+						0.9974899888038635,
+						5.1720604687943705e-08,
+						0.07080769538879395
+					],
+					[
+						1.6970089673995972,
+						1.6474014520645142,
+						12.902983665466309
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_bridge_drive_a": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_bridge_drive_a",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.1100001335144043,
+						1.375,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_bridge_drive_b": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_bridge_drive_b",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.430000066757202,
+						1.375,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_bridge_roller_a": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_bridge_roller_a",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.4700000286102295,
+						1.375,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_bridge_roller_b": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_bridge_roller_b",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.790000081062317,
+						1.375,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_hoist_brake": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_hoist_brake",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.430000066757202,
+						1.565000057220459,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_hoist_motor": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_hoist_motor",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.1100001335144043,
+						1.565000057220459,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_trolley_drive_a": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_trolley_drive_a",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.4700000286102295,
+						1.565000057220459,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_trolley_drive_b": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_trolley_drive_b",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.790000081062317,
+						1.565000057220459,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			}
+		},
+		"removed": []
+	},
+	"environment": {
+		"aurora": {
+			"assigned": true,
+			"attention": [
+				0.0,
+				1.6510156393051147,
+				-4.099999904632568
+			],
+			"contact": 0.0,
+			"dwell": 7.983333333333333,
+			"following": true,
+			"goal": [
+				0.0,
+				1.6799999475479126,
+				7.550000190734863
+			],
+			"id": "RD018-AURORA",
+			"last_line": "",
+			"layout_id": "",
+			"mode": "Follow",
+			"optic": 0.0,
+			"pose": [
+				[
+					0.07080769538879395,
+					1.607803312708711e-07,
+					-0.9974899888038635
+				],
+				[
+					-6.297526056187053e-08,
+					1.0,
+					1.5671454889343295e-07
+				],
+				[
+					0.9974899888038635,
+					5.1720604687943705e-08,
+					0.07080769538879395
+				],
+				[
+					1.6970089673995972,
+					1.6474014520645142,
+					12.902983665466309
+				]
+			],
+			"priority": 0,
+			"recent": [],
+			"room": "ENG-02",
+			"side": -1.0,
+			"speech": 1.6166666666663145,
+			"target": "Otis",
+			"waiting": false
+		},
+		"doors": {
+			"38f33e02505932a9643f49bc0aebf5ff": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"4d1333f194677c65863d7bb13d289439": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"7fed36cef6807bf57499cc4039c6eeab": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"99067a5f1e59612450e2360676c29aec": {
+				"left": {
+					"angle": 2.0071287155151367,
+					"moving": false,
+					"target": 2.007128639793479
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"a709570c27ca8fd8abe0f94100335019": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"f018779e760c924be572373ae77ef9ee": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			}
+		},
+		"grid": true,
+		"layout": {
+			"coordinate_space": "engineering_test_hall_local",
+			"records": [
+				{
+					"id": "99067a5f1e59612450e2360676c29aec",
+					"name": "Lockers",
+					"position": [
+						-8.75,
+						0.0,
+						8.5
+					],
+					"properties": {},
+					"size": [
+						1.2000000476837158,
+						1.909999966621399,
+						0.4699999988079071
+					],
+					"type": "lockers",
+					"yaw": -1.5707963267948952
+				},
+				{
+					"id": "4d1333f194677c65863d7bb13d289439",
+					"name": "Lockers",
+					"position": [
+						-8.75,
+						0.0,
+						7.25
+					],
+					"properties": {},
+					"size": [
+						1.2000000476837158,
+						1.909999966621399,
+						0.4699999988079071
+					],
+					"type": "lockers",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "a709570c27ca8fd8abe0f94100335019",
+					"name": "Storage Cabinet",
+					"position": [
+						-8.75,
+						0.0,
+						17.25
+					],
+					"properties": {},
+					"size": [
+						1.100000023841858,
+						1.5800000429153442,
+						0.5400000214576721
+					],
+					"type": "storage_cabinet",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "7fed36cef6807bf57499cc4039c6eeab",
+					"name": "Storage Cabinet",
+					"position": [
+						-8.75,
+						0.0,
+						5.0
+					],
+					"properties": {},
+					"size": [
+						1.100000023841858,
+						1.5800000429153442,
+						0.5400000214576721
+					],
+					"type": "storage_cabinet",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "f018779e760c924be572373ae77ef9ee",
+					"name": "Storage Cabinet",
+					"position": [
+						-7.75,
+						0.0,
+						24.0
+					],
+					"properties": {},
+					"size": [
+						1.100000023841858,
+						1.5800000429153442,
+						0.5400000214576721
+					],
+					"type": "storage_cabinet",
+					"yaw": -1.1102230246251563e-16
+				},
+				{
+					"id": "38f33e02505932a9643f49bc0aebf5ff",
+					"name": "Storage Cabinet",
+					"position": [
+						-8.75,
+						0.0,
+						13.25
+					],
+					"properties": {},
+					"size": [
+						1.100000023841858,
+						1.5800000429153442,
+						0.5400000214576721
+					],
+					"type": "storage_cabinet",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "11ea59cfc37870656ecc9b94187bd97f",
+					"name": "Long Fabrication Table",
+					"position": [
+						0.0,
+						0.0,
+						23.5
+					],
+					"properties": {},
+					"size": [
+						6.0960001945495605,
+						0.9200000166893004,
+						1.52400004863739
+					],
+					"type": "fabrication_table_long",
+					"yaw": -3.1415926535897927
+				},
+				{
+					"id": "0de0e6a47c0f311845588d205bbd78e3",
+					"name": "Material Storage Rack",
+					"position": [
+						-8.5,
+						0.0,
+						21.25
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 1.5707963267948963
+				},
+				{
+					"id": "2eaa981b0cdcd410a8c87cdc9de35978",
+					"name": "Material Storage Rack",
+					"position": [
+						4.75,
+						0.0,
+						23.75
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "af7c459404622ba1f5f2ac80596cd6e5",
+					"name": "Material Storage Rack",
+					"position": [
+						8.75,
+						0.0,
+						21.75
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 1.5707963267948963
+				},
+				{
+					"id": "48a0725cc900bdd5885c3cc59f9f3bba",
+					"name": "Engine Lathe",
+					"position": [
+						-4.75,
+						0.0,
+						23.75
+					],
+					"properties": {},
+					"size": [
+						2.950000047683716,
+						1.4199999570846558,
+						1.0399999618530271
+					],
+					"type": "engine_lathe",
+					"yaw": -3.1415926535897927
+				},
+				{
+					"id": "db52a041ea8717380c34d01def65f71a",
+					"name": "Horizontal Stock Rack",
+					"position": [
+						7.420000076293945,
+						0.0,
+						2.2799999713897705
+					],
+					"properties": {},
+					"size": [
+						3.650000095367432,
+						2.450000047683716,
+						3.049999952316284
+					],
+					"type": "horizontal_stock_rack",
+					"yaw": 3.141592653589793
+				},
+				{
+					"id": "193dbaa3a4b1d730e1e56c34d745ccbe",
+					"name": "Horizontal Bandsaw",
+					"position": [
+						8.25,
+						0.0,
+						4.75
+					],
+					"properties": {},
+					"size": [
+						1.6399999856948853,
+						1.0299999713897705,
+						0.7699999809265137
+					],
+					"type": "horizontal_bandsaw",
+					"yaw": 0.0
+				},
+				{
+					"id": "e0245a6aed43eff84ef9cd66ddc2fa3c",
+					"name": "Horizontal Stock Rack",
+					"position": [
+						7.420000076293945,
+						0.0,
+						8.399999618530273
+					],
+					"properties": {},
+					"size": [
+						3.650000095367432,
+						2.450000047683716,
+						3.049999952316284
+					],
+					"type": "horizontal_stock_rack",
+					"yaw": 3.141592653589793
+				},
+				{
+					"id": "6cb16f75c0c0274b46894a1a3a29bb92",
+					"name": "Floor Drill Press",
+					"position": [
+						-3.25,
+						0.0,
+						18.75
+					],
+					"properties": {},
+					"size": [
+						0.7400000095367432,
+						1.940000057220459,
+						0.8199999928474426
+					],
+					"type": "drill_press",
+					"yaw": 5.551115123125789e-16
+				},
+				{
+					"id": "71a8cf94cfdca2654c2f22405a0de1b3",
+					"name": "Medium Fabrication Table",
+					"position": [
+						3.75,
+						0.0,
+						17.5
+					],
+					"properties": {},
+					"size": [
+						3.0480000972747803,
+						0.9200000166893004,
+						1.52400004863739
+					],
+					"type": "fabrication_table_medium",
+					"yaw": -1.5707963267948957
+				},
+				{
+					"id": "436a8873c1e542d89a7208157d47b61b",
+					"name": "Small Fabrication Table",
+					"position": [
+						-7.25,
+						0.0,
+						19.0
+					],
+					"properties": {},
+					"size": [
+						1.8287999629974363,
+						0.9200000166893004,
+						1.52400004863739
+					],
+					"type": "fabrication_table_small",
+					"yaw": 0.0
+				},
+				{
+					"id": "70b0d8f2df6d59b53c6b456b93e07ae1",
+					"name": "Workbench",
+					"position": [
+						3.5,
+						0.0,
+						15.5
+					],
+					"properties": {},
+					"size": [
+						1.850000023841858,
+						0.9399999976158142,
+						0.7799999713897705
+					],
+					"type": "workbench",
+					"yaw": -3.1415926535897927
+				},
+				{
+					"id": "33d93fbd6ba4207fe37cf534cdd94b8c",
+					"name": "Workbench",
+					"position": [
+						1.5,
+						0.0,
+						15.5
+					],
+					"properties": {},
+					"size": [
+						1.850000023841858,
+						0.9399999976158142,
+						0.7799999713897705
+					],
+					"type": "workbench",
+					"yaw": 0.0
+				},
+				{
+					"id": "e4f6e9c354583ec0dad3db31e482bb5d",
+					"name": "Material Storage Rack",
+					"position": [
+						7.25,
+						0.0,
+						0.5
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "e21fb4e484fb7e086d7ffd305c28b1b7",
+					"name": "Material Storage Rack",
+					"position": [
+						4.5,
+						0.0,
+						0.5
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "87fe30cfcabda33ca651dddfb0825d24",
+					"name": "Material Storage Rack",
+					"position": [
+						-7.25,
+						0.0,
+						0.5
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "da57e145ede9df63d286168f94c1ffd7",
+					"name": "Material Storage Rack",
+					"position": [
+						-4.5,
+						0.0,
+						0.5
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "58488eabc2717f8a0d96214ee0524b3b",
+					"name": "Milling Machine",
+					"position": [
+						-8.25,
+						0.0,
+						15.25
+					],
+					"properties": {},
+					"size": [
+						1.6200000047683716,
+						2.200000047683716,
+						1.3200000524520874
+					],
+					"type": "milling_machine",
+					"yaw": -1.5707963267948952
+				},
+				{
+					"id": "001984df9d48bf4f879d23b872f80ff9",
+					"name": "Personnel Door Marker",
+					"position": [
+						-9.0,
+						0.0,
+						2.75
+					],
+					"properties": {},
+					"size": [
+						0.959999978542328,
+						2.109999895095825,
+						0.2199999988079071
+					],
+					"type": "personnel_door_marker",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "9898c08d10762bd5f4bfb296bf4f4c4f",
+					"name": "Personnel Door Marker",
+					"position": [
+						7.0,
+						0.0,
+						24.25
+					],
+					"properties": {},
+					"size": [
+						0.959999978542328,
+						2.109999895095825,
+						0.2199999988079071
+					],
+					"type": "personnel_door_marker",
+					"yaw": 0.0
+				},
+				{
+					"id": "rd014c-bandsaw_infeed_stand",
+					"name": "Infeed Roller Stand",
+					"position": [
+						8.25,
+						0.0,
+						3.990000009536743
+					],
+					"properties": {},
+					"size": [
+						0.5899999737739563,
+						0.6694999933242798,
+						0.6000000238418579
+					],
+					"type": "bandsaw_infeed_stand",
+					"yaw": 0.0
+				},
+				{
+					"id": "rd014c-bandsaw_outfeed_support",
+					"name": "Outfeed Support",
+					"position": [
+						8.25,
+						0.0,
+						6.550000190734863
+					],
+					"properties": {},
+					"size": [
+						0.5899999737739563,
+						0.6694999933242798,
+						0.9200000166893004
+					],
+					"type": "bandsaw_outfeed_support",
+					"yaw": 0.0
+				}
+			],
+			"schema_version": 1.0,
+			"units": {
+				"position": "m",
+				"size": "m",
+				"yaw": "rad"
+			}
+		},
+		"otis": {
+			"build": [
+				37.161046862602234,
+				3.8714875280857086,
+				17.64072071760893,
+				400.0,
+				81.73808127641678,
+				1.0
+			],
+			"id": "ICF-01",
+			"pitch": -0.030000178143382072,
+			"pose": [
+				[
+					1.0,
+					0.0,
+					0.0
+				],
+				[
+					0.0,
+					1.0,
+					0.0
+				],
+				[
+					0.0,
+					0.0,
+					1.0
+				],
+				[
+					0.0,
+					0.001015624962747097,
+					-4.099999904632568
+				]
+			],
+			"posture": 0,
+			"room": "RD-001"
+		},
+		"selection": "",
+		"step": 0.25
+	},
+	"format": "requisition-denied.facility",
+	"machinery": {
+		"gate": {
+			"load_active": false,
+			"qualifying_seconds": 0.0,
+			"travel": 0.0
+		},
+		"generator_disabled": false,
+		"integrity": {
+			"RD-FIX-BASE": 0,
+			"RD-FIX-BATTERY": 0,
+			"RD-GEN-001": 0,
+			"RD-GEN-CORE": 0,
+			"RD-GEN-PANEL": 0
+		},
+		"mounts": {
+			"access_panel": "RD-GEN-PANEL",
+			"battery_socket": "RD-FIX-BATTERY",
+			"floor_anchors": "RD-GEN-001",
+			"power_module": "RD-GEN-CORE"
+		},
+		"panel": {
+			"bend": 5,
+			"bolts": [
+				{
+					"balance": 0.0,
+					"condition": 0,
+					"effort": 0.0,
+					"elapsed": 0.0,
+					"phase": 0.0,
+					"stress": 0.0
+				},
+				{
+					"balance": 1.0,
+					"condition": 3,
+					"effort": 0.0,
+					"elapsed": 3.483333333333326,
+					"phase": 2.9608333333333325,
+					"stress": 1.0
+				}
+			],
+			"configuration": 3,
+			"initial_bend": 6
+		},
+		"plant": {
+			"coolant": true,
+			"extractor": false
+		},
+		"ram": {
+			"drive": 0,
+			"force_index": 2,
+			"travel": 0.0
+		}
+	},
+	"room": "RD-001",
+	"saved_unix_usec": 1796607763976799,
+	"saved_utc": "2026-12-07T01:42:43",
+	"version": 1
+}
+}

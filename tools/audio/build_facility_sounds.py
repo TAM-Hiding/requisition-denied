@@ -39,7 +39,7 @@ EQUIPMENT = {
 MACHINERY = {
     "motor_start": ("brush",155,.70,-16), "motor_stop": ("brush",112,.45,-21),
     "generator_start": ("cycle",104,.70,-13), "switch": ("latch",204,.14,-17),
-    "endstop": ("plate",140,.31,-11),
+    "endstop": ("plate",140,.31,-11), "roller_contact": ("rattle",236,.19,-23),
     "brake": ("thud",133,.27,-16), "chain": ("rattle",412,.24,-21),
     "aurora_correct": ("brush",270,.20,-25), "optic": ("brush",465,.10,-29),
 }
@@ -47,6 +47,7 @@ MACHINERY = {
 LOOPS = {
     "extractor": (29,460,.78,3.4,-13), "coolant": (44,290,.39,3.1,-16),
     "generator": (25,185,.30,3.6,-13), "bridge_motor": (39,320,.48,2.8,-15),
+    "vehicle_motor": (61,585,.34,2.5,-19),
     "trolley_motor": (56,410,.49,2.7,-17), "hoist_motor": (34,263,.36,3.2,-15),
     "aurora_hover": (73,630,.64,2.9,-26), "vent_bed": (21,360,.90,4.2,-20),
     "power_bed": (60,170,.38,3.7,-27),
