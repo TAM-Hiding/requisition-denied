@@ -48,6 +48,12 @@ func run() -> void:
 		var slid := clearance.slide(start, Vector3(0.12, -0.02, 0))
 		check(clearance.release_clear(start) and absf(slid.origin.x - start.origin.x - 0.12) < 0.001
 			and slid.origin.y >= face.origin.y - 0.00001, "Angle slides along the flange at %.1f mm clearance" % (gap * 1000))
+	var yaw := face
+	yaw.basis = yaw.basis.rotated(Vector3.UP, 0.025)
+	check(clearance.rotation_clear(face, yaw, 0.025, true), "An in-plane turn does not require lifting away from the flange")
+	var into := face
+	into.basis = into.basis.rotated(Vector3.RIGHT,0.025)
+	check(not clearance.rotation_clear(face, into, 0.025, true), "A turn into the flange still blocks")
 	check(not clearance.release_clear(face.translated(Vector3.DOWN * 0.0001)), "A real 0.1 mm intersection fails release validation")
 	var flat := PlacementClearance.new()
 	flat.configure(plate)
@@ -89,6 +95,19 @@ func run() -> void:
 	check(placement.confirm() and not angle.freeze and not angle.fastened, "A flush release returns the angle to independent physics")
 	check(placement.begin_world(angle) and placement.is_grabbing() and angle.global_transform.is_equal_approx(face),
 		"The released angle can be grabbed again without an initial jump")
+	placement.cancel()
+	var identity := angle.get_instance_id()
+	angle.global_transform = face.translated(Vector3.DOWN * 0.010)
+	PhysicsServer3D.body_set_state(angle.get_rid(),PhysicsServer3D.BODY_STATE_TRANSFORM,angle.global_transform)
+	actor.camera.look_at(angle.global_position + Vector3.DOWN * 0.05)
+	check(placement.begin_world(angle), "A released stock article with 10 mm of overlap can be grabbed")
+	var embedded := angle.global_transform
+	placement.update_preview(1.0/60.0)
+	check(angle.global_transform.is_equal_approx(embedded) and not placement.confirm(), "Recovery waits for operator movement")
+	actor.global_position.y += 0.03
+	placement.update_preview(1.0/60.0)
+	check(placement.valid and angle.get_instance_id() == identity and angle.global_position.y > embedded.origin.y,
+		"An upward pull clears the same stock article and enables release")
 	angle.global_transform = face
 	var system := facility.fastening as FasteningSystem
 	var ray := top + Vector3(0.03, 0.5, 0)

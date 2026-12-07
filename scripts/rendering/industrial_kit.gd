@@ -223,6 +223,10 @@ func pump(at: Vector3) -> void:
 	pipe(at + Vector3(0.26,0,0), at + Vector3(0.60,0,0), 0.26, "cast")
 	flange(at + Vector3(0.61,0,0), Vector3.RIGHT, 0.20, true)
 
+static func blade_pose(index: int, radius: float) -> Transform3D:
+	var basis := Basis(Vector3.BACK, TAU * index / 7.0 + 0.16) * Basis.from_scale(Vector3.ONE * radius)
+	return Transform3D(basis, Vector3.ZERO)
+
 func extractor(at: Vector3, radius: float) -> void:
 	var front := Vector3.BACK
 	var axis := Basis(Vector3.RIGHT, PI * 0.5)
@@ -234,9 +238,9 @@ func extractor(at: Vector3, radius: float) -> void:
 	var inner_scale := Basis.from_scale(Vector3(radius * 1.02,radius * 0.30,radius * 1.02))
 	part("rim","cast",Transform3D(axis * inner_scale,at + front * 0.16))
 	var rotor := IndustrialKit.new(mount, "ExtractorRotor", at + front * 0.28)
+	rotor.mount.set_meta(&"rotor_radius", radius)
 	for i in 7:
-		var blade_basis := Basis(front,TAU * i / 7.0 + 0.16) * Basis.from_scale(Vector3.ONE * radius)
-		rotor.part("blade","cream",Transform3D(blade_basis,Vector3.ZERO))
+		rotor.part("blade", "cream", blade_pose(i, radius))
 	rotor.finish()
 	for i in 8:
 		var angle := TAU * (i + 0.5) / 8.0

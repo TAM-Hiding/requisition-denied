@@ -148,8 +148,7 @@ func take(item: InteractableObject) -> void:
 		return
 	var equipment := actor.equipment
 	var source := bag.container
-	var into_hand := equipment.held_item() == null and equipment.equipment_slot(item) == &"tool" \
-		and item.mobility() == ObjectDefinition.Mobility.CARRYABLE
+	var into_hand := equipment.held_item() == null and item.can_hand_carry()
 	if not into_hand:
 		var issue := equipment.container.admission(item, null, source)
 		if not issue.is_empty():

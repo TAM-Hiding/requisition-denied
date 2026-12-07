@@ -62,16 +62,27 @@ static func build_belt(parent: Node3D, belt: WorkshopWearable) -> void:
 		var color := FacilityPalette.get_surface(&"cast" if holster else &"olive")
 		box(socket, Vector3(width, 0.079 if holster else 0.068, 0.045), Vector3.ZERO, color)
 		box(socket, Vector3(width * 0.86, 0.017, 0.010), Vector3(0, 0.019, -0.025), hardware)
-		var contents := module.storage.items()
-		if not contents.is_empty():
-			var item := contents[0]
+		if module.pendant_clip:
+			build_pendant_clip(socket, Vector3(0.037, -0.022, -0.024))
+		var item := module.quick_draw_item()
+		if item != null:
 			var display := Node3D.new()
 			display.name = String(item.definition.object_id)
 			socket.add_child(display)
 			display.position = Vector3(0, 0.045, -0.011)
 			display.basis = Basis(Vector3.RIGHT, (1.0 if mount.y == 0 else -1.0) * PI / 2)
 			display.scale = Vector3.ONE * 0.90
+			if module.pendant_clip and item is CraneRemote:
+				# Keypad faces the aisle, with the antenna above the spring jaws.
+				display.position = Vector3(0.037, 0.018, -0.052)
+				display.basis = Basis(Vector3.BACK, PI) * Basis(Vector3.RIGHT, -PI / 2)
 			copy_model(item, display)
+
+static func build_pendant_clip(parent: Node3D, at: Vector3) -> void:
+	var metal := FacilityPalette.get_surface(&"machined")
+	box(parent, Vector3(0.103, 0.010, 0.018), at + Vector3(0, -0.023, -0.015), metal)
+	for side in [-1.0, 1.0]:
+		box(parent, Vector3(0.008, 0.037, 0.028), at + Vector3(side * 0.051, -0.009, -0.011), metal)
 
 static func build_thigh(parent: Node3D, socket: WorkshopWearable) -> void:
 	for child in parent.get_children():

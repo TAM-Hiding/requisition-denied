@@ -2,6 +2,7 @@ class_name BridgeCrane
 extends Node3D
 ## OC-01's original powered axes pay out a tension-only suspension in world space.
 
+signal endstop_contact(axis: StringName, signed_speed: float)
 signal rig_disconnected(reason: String)
 
 const NOMINAL_CAPACITY_KG := 50000
@@ -241,6 +242,8 @@ func _advance_horizontal(axis: CraneTravelAxis, id: StringName, demand: float, m
 			command *= 1.0 - smoothstep(deg_to_rad(soft_angle_degrees), deg_to_rad(maximum_angle_degrees), angle)
 			_obstruction_time = 0.8
 	var impact := axis.advance(delta, command, max_speed, acceleration, braking, can_move)
+	if not is_zero_approx(impact):
+		endstop_contact.emit(id, impact)
 	if absf(impact) >= impact_speed:
 		maintenance.register_impact(id, 1 if impact > 0.0 else -1, absf(impact))
 

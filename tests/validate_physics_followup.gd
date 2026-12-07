@@ -52,7 +52,7 @@ func run() -> void:
 	check(weight.get_instance_id() == weight_id and weight.get_node("CollisionShape3D") == collider
 		and start_basis.is_equal_approx(Basis.IDENTITY), "Fresh and retrieved weight use the same collider and identity")
 	actor.placement.cancel()
-	check(actor.equipment.stow().ok and actor.equipment.equip_first().ok, "Weight can be stowed and retrieved")
+	check(actor.equipment.stow().ok and actor.equipment.carry_item(weight).ok, "Weight can be stowed and carried again")
 	await press_against_crate(actor, crate, weight, "Weight from storage", 1, -84)
 	check(actor.placement.confirm(), "Confirmation releases the placed weight")
 	await frames(40)

@@ -12,6 +12,7 @@ const CONTROL_LIMITS := {
 	"mouse_sensitivity": Vector2(0.0005, 0.01),
 	"precision_rotation_sensitivity": Vector2(0.001, 0.03),
 	"ads_sensitivity_multiplier": Vector2(0.25, 2.0),
+	"crane_shake_percent": Vector2(0, 100),
 }
 const LIMITS := {
 	"acquisition_distance_m": Vector2(0.10, 0.60),
@@ -24,6 +25,7 @@ const DEFAULTS := {
 	"schema_version": VERSION,
 	"lighting": "shift",
 	"audio": FacilitySound.DEFAULT_LEVELS,
+	"recovery": {"autosave_enabled": false, "autosave_minutes": 5},
 	"fastener_visual_scale_percent": 100,
 	"controls": {
 		"removal_behavior": "Timed",
@@ -31,6 +33,7 @@ const DEFAULTS := {
 		"mouse_sensitivity": 0.0025,
 		"precision_rotation_sensitivity": 0.009,
 		"ads_sensitivity_multiplier": 0.75,
+		"crane_shake_percent": 75,
 	},
 	"installation": {
 		"acquisition_distance_m": 0.30,
@@ -76,6 +79,13 @@ func apply(candidate: Variant) -> String:
 		if not numeric_in_range(level,0,100):
 			return "Invalid volume for " + category
 		validated.audio[category] = roundi(float(level))
+	var recovery: Variant = candidate.get("recovery", DEFAULTS.recovery)
+	if not recovery is Dictionary or not recovery.get("autosave_enabled") is bool:
+		return "Development autosave requires an enabled or disabled setting."
+	var minutes: Variant = recovery.get("autosave_minutes")
+	if not numeric_in_range(minutes, 1, 60) or minutes != int(minutes):
+		return "Development autosave interval must be a whole number from 1 to 60 minutes."
+	validated.recovery = {"autosave_enabled": recovery.autosave_enabled, "autosave_minutes": int(minutes)}
 	var lighting: Variant = candidate.get("lighting", DEFAULTS.lighting)
 	if lighting not in FacilityLighting.MODES:
 		return "Unknown Facility lighting preset."

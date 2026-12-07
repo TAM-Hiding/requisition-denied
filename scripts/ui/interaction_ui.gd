@@ -675,7 +675,11 @@ func handle_crane_input(event: InputEvent) -> bool:
 	if event.is_action_pressed(&"camera_orbit"):
 		crane_control.disconnect_remote()
 		return false
-	return crane_control.route(event) or equipment_digit(event) > 0 or event.is_action(&"interact") or event.is_action(&"drop_item") \
+	# Wearable hotkeys use the ordinary equipment transaction. Its changed
+	# signal releases the crane only after an ownership transfer succeeds.
+	if equipment_digit(event) > 0:
+		return false
+	return crane_control.route(event) or event.is_action(&"interact") or event.is_action(&"drop_item") \
 		or event.is_action(&"precision_rotate")
 
 func strap_context_ready() -> bool:

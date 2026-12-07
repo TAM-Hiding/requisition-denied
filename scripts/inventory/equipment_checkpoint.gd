@@ -222,7 +222,7 @@ static func validate(bench: WorkshopEquipmentBench, data: Dictionary, require_fr
 					return {"issue": "Only a belt may occupy the worn slot."}
 				plan.worn = true
 			"hand":
-				if plan.hand != null or equipment.equipment_slot(item) != &"tool":
+				if plan.hand != null or not item.can_hand_carry():
 					return {"issue": "Conflicting active equipment."}
 				plan.hand = item
 				var origin: Variant = entry.get("origin", "")

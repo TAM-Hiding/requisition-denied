@@ -3,6 +3,7 @@ extends InteractableObject
 ## A live belt or attachment. Ownership follows the body through every transfer.
 
 var integrated := false
+var pendant_clip := false
 var mounting_cells := 0
 var footprint := 0
 var reversible := true
@@ -40,12 +41,23 @@ func check_contents(record: InventoryItem) -> String:
 	var item := record.body
 	if integrated and not item is FasteningTool:
 		return "The thigh socket accepts Uni-Bolt tools only."
-	if item is WorkshopWearable or item is PhysicalContainer or item is CraneRemote:
-		return "This attachment cannot hold another container or the crane remote."
+	if item is WorkshopWearable or item is PhysicalContainer:
+		return "This attachment cannot hold another container."
 	var kind: StringName = item.definition.properties.get("workshop_kind", &"uni_bolt" if item is FasteningTool else &"")
 	if not accepted_tools.is_empty() and not accepted_tools.has(kind):
 		return "This holster is shaped for a different tool."
 	return ""
+
+func quick_draw_item() -> InteractableObject:
+	var first: InteractableObject
+	for item in storage.items():
+		if not item.compatible_equipment_slots().has(&"tool"):
+			continue
+		if pendant_clip and item is CraneRemote:
+			return item
+		if first == null:
+			first = item
+	return first
 
 func check_mount(attachment: WorkshopWearable, cell: int, direction: int) -> String:
 	if mounting_cells == 0 or not is_instance_valid(attachment) or attachment.footprint < 1 or attachment.integrated:

@@ -141,16 +141,9 @@ func build_storage_cell(parent: Node3D, letter: String, door: Vector3, yaw: floa
 		Vector3(0, clear_size.y / 2, outside_back - WALL_THICKNESS / 2), wall, true)
 	box(cell, "CellCeiling", Vector3(outside_width, 0.22, outside_back - outside_face),
 		Vector3(0, clear_size.y + 0.11, (outside_face + outside_back) / 2), roof, true)
-	var trim := 0.07
-	var trim_reveal := 0.008
-	var jamb_height := STORAGE_DOOR_HEIGHT - trim_reveal
 	var opening_center := (inside_face + outside_face) / 2
-	var trim_depth := WALL_THICKNESS + 0.035
-	for side: float in [-1.0, 1.0]:
-		box(cell, "DoorJamb", Vector3(trim, jamb_height, trim_depth),
-			Vector3(side * ((STORAGE_DOOR_WIDTH + trim) / 2 - trim_reveal), jamb_height / 2, opening_center), steel)
-	box(cell, "DoorHead", Vector3(STORAGE_DOOR_WIDTH + trim * 2, trim, trim_depth),
-		Vector3(0, jamb_height + trim / 2, opening_center), steel)
+	PersonnelFrame.build(cell, Vector3(0, 0, opening_center), STORAGE_DOOR_WIDTH, STORAGE_DOOR_HEIGHT,
+		0.07, WALL_THICKNESS + 0.035, steel)
 	box(cell, "ThresholdPaint", Vector3(STORAGE_DOOR_WIDTH, 0.004, WALL_THICKNESS),
 		Vector3(0, 0.002, opening_center), amber)
 	var sign_at := door + Basis(Vector3.UP, yaw) * Vector3(0, STORAGE_DOOR_HEIGHT + 0.20, inside_face - 0.027)

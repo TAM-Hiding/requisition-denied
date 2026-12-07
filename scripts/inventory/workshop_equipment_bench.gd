@@ -37,13 +37,17 @@ func build(facility: Node3D) -> void:
 	var large := attachment(LARGE, "Long utility pouch", 2, Vector3(0.366, 0.12, 0.12), 2.0, &"", Vector3.ZERO)
 	attachment(&"RD016-SPARE1", "Spare utility pouch", 1, small.storage_size, small.storage_mass, &"", Vector3(0.48, 1.03, -0.32))
 	attachment(&"RD016-SPARE2", "Spare long pouch", 2, Vector3(0.30, 0.12, 0.11), large.storage_mass, &"", Vector3(0.94, 1.04, 0.12))
-	attachment(DEEP, "Deep utility pouch", 2, Vector3(0.40, 0.26, 0.17), 3.6, &"", Vector3(0.51, 1.07, 0.23))
+	var deep := attachment(DEEP, "Deep utility pouch", 2, Vector3(0.40, 0.26, 0.17), 3.6, &"", Vector3(0.51, 1.07, 0.23))
+	deep.pendant_clip = true
+	deep.definition.description = "General utility storage with an OC-01 pendant retaining clip. An assigned hotkey draws the clipped remote first."
 	attachment(&"RD016-SPAREW", "Spare wrench holster", 1, wrench.storage_size, wrench.storage_mass, &"wrench", Vector3(-0.65, 1.04, 0.13))
 	for item in registry.values():
 		var module := item as WorkshopWearable
 		var material: Material = dark if module.footprint == 0 else facility.material(Color("#59664c") if module.reversible else Color("#625843"))
 		var envelope: Vector3 = module.get_node("CollisionShape3D").shape.size
 		facility.box(module, "Shell", Vector3(envelope.x, envelope.y * (0.22 if module.footprint == 0 else 1.0), envelope.z), Vector3.ZERO, material)
+		if module.pendant_clip:
+			WorkshopEquipmentVisual.build_pendant_clip(module, Vector3(0, 0, -envelope.z * 0.5))
 		if module.footprint > 0:
 			module.fabric = material
 			module.webbing_visual = facility.box(module, "Webbing", Vector3(envelope.x * 0.8, 0.02, 0.007),

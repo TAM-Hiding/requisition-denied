@@ -96,6 +96,7 @@ func _ready() -> void:
 	lighting_row.add_child(lighting_choice)
 	add_number(visuals, "", MechanicalInteractionSettings.VISUAL_SCALE_KEY,
 		"Fastener Visual Scale (%)", Vector2(75, 250), 5.0)
+	add_number(visuals, "controls", "crane_shake_percent", "Crane impact vibration (%)", Vector2(0, 100), 5.0)
 	visuals.add_child(brightness_slot)
 
 	var audio_page := page(4)
@@ -104,6 +105,8 @@ func _ready() -> void:
 	add_button(audio_page, "SAVE AUDIO SETTINGS", save)
 
 	var development := page(3)
+	add_toggle(development, "recovery", "autosave_enabled", "Enable development recovery autosaves")
+	add_number(development, "recovery", "autosave_minutes", "Recovery interval (minutes)", Vector2(1, 60), 1)
 	add_toggle(development, "pickup", "show_clearance_diagnostics", "Pickup clearance diagnostics")
 	add_toggle(development, "debug", "show_alignment_diagnostics", "Alignment diagnostics")
 	add_text(development, DEVELOPMENT_REFERENCE)

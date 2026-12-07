@@ -54,7 +54,7 @@ func pick_up(item: InteractableObject) -> Dictionary:
 		return result(false, "Finish emptying the satchel first.")
 	if not is_instance_valid(item) or item.fastened or item.mobility() != ObjectDefinition.Mobility.CARRYABLE or item.state != InteractableObject.State.WORLD or item.storage_owner != null or item.equipment_owner != null:
 		return result(false, "That object cannot be picked up.")
-	if _held != null or not item.compatible_equipment_slots().has(&"tool") or not slot_interfaces.has(&"tool"):
+	if _held != null or not item.can_hand_carry():
 		return result(false, "Free your active equipment slot first.")
 	_world_parent = actor.get_tree().current_scene as Node3D
 	if _world_parent == null:
@@ -62,7 +62,8 @@ func pick_up(item: InteractableObject) -> Dictionary:
 	var pickup_position := item.global_position
 	equip_from_storage(item)
 	FacilitySound.play(actor, &"pickup", 0.57, pickup_position)
-	return result(true, "Equipped %s. Hold E to stow; G to drop." % item.definition.display_name)
+	var verb := "Equipped" if equipment_slot(item) == &"tool" else "Carrying"
+	return result(true, "%s %s. Hold E to stow; G to drop." % [verb, item.definition.display_name])
 
 func attach(item: InteractableObject) -> void:
 	item.equipment_owner = self
@@ -130,6 +131,12 @@ func equipment_slot(item: InteractableObject) -> StringName:
 	return &""
 
 func equip_item(item: InteractableObject) -> Dictionary:
+	return take_stored(item, false)
+
+func carry_item(item: InteractableObject) -> Dictionary:
+	return take_stored(item, true)
+
+func take_stored(item: InteractableObject, carrying: bool) -> Dictionary:
 	if dumping:
 		return result(false, "Finish emptying the satchel first.")
 	if not actor.get_tree().current_scene is Node3D:
@@ -137,12 +144,13 @@ func equip_item(item: InteractableObject) -> Dictionary:
 	if placing or not container.accessible or not container.contains(item) or item.storage_owner != container \
 			or item.state != InteractableObject.State.STOWED or item.equipment_owner != null:
 		return result(false, "Stored equipment unavailable.")
-	if equipment_slot(item) != &"tool" or item.mobility() != ObjectDefinition.Mobility.CARRYABLE:
+	if not item.can_hand_carry() or (not carrying and equipment_slot(item) != &"tool"):
 		return result(false, "No compatible equipment slot.")
 	if actor.placement.is_active() and (not actor.placement.is_grabbing() or not item is FasteningTool):
 		return result(false, "Place or cancel the current object first.")
-	var issue := workshop.equip_stored(container, item)
-	return result(issue.is_empty(), "Equipped %s." % item.definition.display_name if issue.is_empty() else issue)
+	var issue := workshop.equip_stored(container, item, carrying)
+	var verb := "Carrying" if carrying else "Equipped"
+	return result(issue.is_empty(), "%s %s." % [verb, item.definition.display_name] if issue.is_empty() else issue)
 
 func first_equippable() -> InteractableObject:
 	for item in container.items():

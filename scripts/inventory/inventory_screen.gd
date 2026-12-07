@@ -393,7 +393,8 @@ func refresh() -> void:
 	load_label.text += "\nNOMINAL  %.0f L%s" % [container.definition.capacity_m3 * 1000,
 		" · EXPANDED" if container.volume_m3() > container.definition.capacity_m3 else ""]
 	var held := equipment.held_item()
-	slot_button.text = "TOOL SLOT\n" + (held.definition.display_name if held != null else "Empty")
+	var hand_title := "CARRYING" if held != null and held.compatible_equipment_slots().has(&"carry") else "TOOL SLOT"
+	slot_button.text = hand_title + "\n" + (held.definition.display_name if held != null else "Empty")
 	for child in grid.get_children():
 		grid.remove_child(child)
 		child.queue_free()
@@ -443,6 +444,8 @@ func entry_input(event: InputEvent, item: InteractableObject) -> void:
 	else:
 		if actor.equipment.equipment_slot(item) != &"":
 			popup.add_item("Equip", 0)
+		elif item.can_hand_carry():
+			popup.add_item("Carry in hand", 7)
 		popup.add_item("Retrieve into world", 2)
 	popup.position = Vector2i(get_viewport().get_mouse_position())
 	popup.popup()
@@ -471,6 +474,8 @@ func perform_action(id: int) -> void:
 	var result := {"ok": false, "message": "Item unavailable."}
 	if id == 0:
 		result = equipment.equip_item(selected)
+	elif id == 7:
+		result = equipment.carry_item(selected)
 	elif id == 1 and selected == equipment.held_item():
 		result = equipment.stow()
 	elif id == 2:
@@ -497,6 +502,8 @@ func bag_context(item: InteractableObject) -> void:
 		popup.add_item("Wear belt", 5)
 	if actor.equipment.equipment_slot(item) != &"":
 		popup.add_item("Equip", 0)
+	elif item.can_hand_carry():
+		popup.add_item("Carry in hand", 7)
 	popup.add_item("Drop", 2)
 	popup.add_item("Inspect", 3)
 	popup.add_item("Cancel", 4)

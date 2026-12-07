@@ -21,7 +21,7 @@ static func capture(facility: Node) -> Dictionary:
 	for slot: String in SLOTS:
 		var socket := WorldEntities.resolve(facility, "mount:" + slot) as MechanicalMount
 		if socket == null or is_instance_valid(socket.pending):
-			return {"error": "Machinery mount missing or actively seating: " + slot}
+			return {"retryable": socket != null, "error": "Machinery mount missing or actively seating: " + slot}
 		mounts[slot] = WorldEntities.id_for(socket.occupant) if is_instance_valid(socket.occupant) else ""
 	var panel := (WorldEntities.resolve(facility, "RD-GEN-PANEL") as MechanicalComponent).service_panel
 	var bolts := []
@@ -74,7 +74,8 @@ static func validate(data: Dictionary, entities: Dictionary) -> String:
 	if not integer(panel.get("initial_bend"), 0, ServicePanel.MAX_STRIKES) or (panel.initial_bend > 0 and panel.initial_bend < ServicePanel.MIN_STRIKES) \
 			or not integer(panel.get("bend"), 0, panel.initial_bend):
 		return "Invalid service panel deformation."
-	if (panel.configuration in [2, 3] and panel.initial_bend == 0) or (panel.configuration in [0, 1] and panel.initial_bend != 0):
+	var configuration := int(panel.configuration)
+	if (configuration in [2, 3] and panel.initial_bend == 0) or (configuration in [0, 1] and panel.initial_bend != 0):
 		return "Service panel condition conflicts with deformation."
 	if not panel.get("bolts") is Array or panel.bolts.size() != ServicePanel.CENTERS.size():
 		return "Invalid service panel fastener count."
@@ -84,7 +85,7 @@ static func validate(data: Dictionary, entities: Dictionary) -> String:
 				or not WorldPersistence.number(bolt.get("balance"), -1, 1) or not WorldPersistence.number(bolt.get("elapsed"), 0, INF) \
 				or not WorldPersistence.number(bolt.get("phase"), 0, INF):
 			return "Invalid retaining bolt condition or wrench progress."
-		if data.mounts.access_panel == "" and bolt.condition not in [ServiceFastener.Condition.BROKEN, ServiceFastener.Condition.REMOVED]:
+		if data.mounts.access_panel == "" and int(bolt.condition) not in [ServiceFastener.Condition.BROKEN, ServiceFastener.Condition.REMOVED]:
 			return "Detached panel still has a retaining fastener."
 	var ram: Variant = data.get("ram")
 	if not ram is Dictionary or not integer(ram.get("force_index"), 0, StructuralTestRam.FORCE_STEPS.size() - 1) \

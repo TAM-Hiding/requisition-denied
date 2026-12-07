@@ -6,10 +6,10 @@ const INDUSTRIAL_PAD_WIDTH := 9.60
 const INDUSTRIAL_PAD_DEPTH := 1.24
 const DELIVERY_MASK := 1 | 2 | 16
 const PROVENANCE := &"rd009_development_scrap"
+const STOCK_SHADER := preload("res://data/materials/stock_steel.gdshader")
 var catalog := ScrapCatalog.entries()
 var delivery := Vector3(-4.65, 0.18, 4.88)
 var industrial_delivery_hall: Node3D
-var finish: Material
 var next_id := 1
 
 func dispense(index: int) -> InteractableObject:
@@ -51,9 +51,14 @@ func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> Intera
 	part.definition.mobility = ObjectDefinition.Mobility.MOVABLE
 	part.definition.description = "%s %s." % [
 		entry.get("description", "Rigid steel development stock."), dimensions(entry.size)]
+	# Report one point to retain the individual exterior manifolds of the
+	# compound section in Jolt. No contact monitor or event callbacks are needed.
+	if entry.category in ["Round tubing", "Square tubing", "Angle iron"]:
+		part.max_contacts_reported = 1
 	part.set_meta(PROVENANCE, true)
 	part.set_meta(&"stock_recipe", entry.recipe)
 	next_id = maxi(next_id, serial + 1)
+	var origin := pattern_origin(part.definition.object_id)
 	for component: Array in entry.shapes:
 		var collision := CollisionShape3D.new()
 		collision.name = "CollisionShape3D" if part.get_child_count() == 0 else "StockCollider"
@@ -61,9 +66,9 @@ func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> Intera
 		collision.transform = component[2]
 		part.add_child(collision, true)
 		if component[1] != null:
-			add_model(part, component[1], component[2])
+			add_model(part, component[1], component[2], origin)
 	if entry.has("mesh"):
-		add_model(part, entry.mesh, Transform3D.IDENTITY)
+		add_model(part, entry.mesh, Transform3D.IDENTITY, origin)
 	# Use the same world parent as authored loose parts.
 	part.transform = (get_parent() as Node3D).global_transform.affine_inverse() * pose
 	get_parent().add_child(part)
@@ -85,9 +90,20 @@ func industrial_pad_occupied() -> bool:
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
-func add_model(part: InteractableObject, mesh: Mesh, pose: Transform3D) -> void:
+static func pattern_origin(id: StringName) -> Vector3:
+	# Keep each coordinate small enough for stable interpolation on the
+	# compatibility renderer. The same persisted ID always picks the same patch.
+	var digest := String(id).sha256_text()
+	return Vector3(digest.substr(0,4).hex_to_int(), digest.substr(4,4).hex_to_int(), digest.substr(8,4).hex_to_int()) / 1024.0
+
+func add_model(part: InteractableObject, mesh: Mesh, pose: Transform3D, origin: Vector3) -> void:
 	var model := MeshInstance3D.new()
 	model.mesh = mesh
+	var finish := ShaderMaterial.new()
+	finish.shader = STOCK_SHADER
+	finish.set_shader_parameter("pattern_origin", origin)
+	finish.set_shader_parameter("mesh_to_piece", pose)
+	finish.set_shader_parameter("cast_finish", part.get_meta(&"stock_recipe") == "industrial_casting_5t")
 	model.material_override = finish
 	model.transform = pose
 	part.add_child(model)

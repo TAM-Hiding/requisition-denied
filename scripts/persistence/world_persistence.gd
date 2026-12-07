@@ -12,19 +12,28 @@ static func number(value: Variant, low: float, high: float) -> bool:
 static func failure(issue: String) -> Dictionary:
 	return {"ok":false, "error":issue}
 
+## The terminal gets an object and field. The engine log retains bounded evidence
+## from the same validation, including the value's pre/post-JSON Godot type.
+static func invalid_field(section: String, id: String, field: String, actual: Variant, expected: String, context := "") -> String:
+	print("[world-save] stage=validate subsystem=%s id=%s field=%s type=%s actual=%s expected=%s %s" % [
+		section, id, field, type_string(typeof(actual)), str(actual).left(360), expected, context])
+	return "%s has invalid %s. Expected %s." % [id, field, expected]
+
 static func capture(facility: Node) -> Dictionary:
 	var actor: OtisController = facility.get_node("Otis")
 	var ui: Node = facility.get_node("InteractionUI")
 	if not facility.world_ready:
-		return failure("Wait for Facility initialization to finish.")
+		return {"ok":false, "error":"Wait for Facility initialization to finish.", "retryable":true}
 	if actor.placement.is_active() or actor.equipment.dumping or actor.equipment.placing or actor.locomotion.climbing:
-		return failure("Finish climbing or placing equipment before saving.")
+		return {"ok":false, "error":"Finish climbing or placing equipment before saving.", "retryable":true}
 	if ui.layout_editor.active:
-		return failure("Finish editing the Hall layout before saving.")
+		return {"ok":false, "error":"Finish editing the Hall layout before saving.", "retryable":true}
 	var room: FacilityRoom = facility.location_at(actor.global_position)
 	if room == null:
 		return failure("Otis is outside the mapped Facility.")
-	var data := {"format":FORMAT, "version":VERSION, "saved_utc":Time.get_datetime_string_from_system(true), "room":room.room_id}
+	var now := Time.get_unix_time_from_system()
+	var data := {"format":FORMAT, "version":VERSION, "saved_utc":Time.get_datetime_string_from_unix_time(int(now)),
+		"saved_unix_usec":floori(now * 1000000.0), "room":room.room_id}
 	data.entities = WorldEntities.capture(facility)
 	data.environment = WorldEnvironmentState.capture(facility)
 	data.machinery = WorldMachinery.capture(facility)
@@ -34,7 +43,8 @@ static func capture(facility: Node) -> Dictionary:
 		var section: Dictionary = data[key]
 		var issue := String(section.get("issue", section.get("error", "")))
 		if not issue.is_empty():
-			return failure(issue)
+			print("[world-save] stage=capture subsystem=%s issue=%s" % [key, issue])
+			return {"ok":false, "error":issue, "retryable":section.get("retryable", false)}
 	return {"ok":true, "data":data}
 
 static func validate(data: Dictionary) -> String:
@@ -42,6 +52,8 @@ static func validate(data: Dictionary) -> String:
 		return "Unsupported Facility save format or version."
 	if not data.get("saved_utc") is String or data.saved_utc.is_empty() or data.get("room") not in ["RD-001","ENG-02"]:
 		return "Invalid save timestamp or Facility identifier."
+	if data.has("saved_unix_usec") and (not number(data.saved_unix_usec, 0, 9007199254740991) or data.saved_unix_usec != int(data.saved_unix_usec)):
+		return "Invalid Facility checkpoint time."
 	for key in ["entities","environment","connections","machinery","administration"]:
 		if not data.get(key) is Dictionary:
 			return "Missing Facility section: " + key
@@ -78,6 +90,7 @@ static func save(facility: Node, path := PATH) -> Dictionary:
 		if issue == WorldSaveFile.DURABILITY_WARNING:
 			captured.warning = issue
 		elif not issue.is_empty():
+			print("[world-save] stage=publish issue=%s" % issue)
 			captured = failure(issue)
 	saving.unlock()
 	if not captured.ok:
