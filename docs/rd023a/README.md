@@ -16,3 +16,13 @@ Hold **G** to grab a component. Try placing a wheel under a low crossmember. **G
 ![Aurora settings](settings.webp)
 
 The [matched voice auditions](voice.md) include all three neural speakers reading identical lines and a slower UK take. LJSpeech remains selected by default. Choose by ear, especially for “end stops” and “fault” alongside the working crane.
+
+## Evidence from this build
+
+- [Escape and collision recovery](grab.md) records the original softlock, a moving crossmember and trials under both a bolted chassis and a two-point crane load.
+- [Attention, observation and cooldowns](cadence.md) explains the separate decisions shown in F3. [Language results](language.md) compare the same local model before and after the change. [Independent review](review.md) includes unseen prompts, obstruction reproduction and cold saves from the two preceding builds.
+- [Watch an actual Qwen repair remark during crane travel](trial/remembered-repair.mp4), [compare two authored repair acknowledgements](trial/repairs.mp4), or [watch Aurora silently investigate a cart](trial/cart.mp4). All spoken clips use actual neural playback. The cart recording uses the running physics and flight controllers.
+- The registered in-game audition regression checks the F3/F9 control and cancellation of duplicate requests. The installed-voice variant also verifies matching subtitle timing, movement of the playing source, and the Dialogue gain. To repeat it after installing LJSpeech, run `godot --headless --path . --script tests/validate_aurora_audition.gd -- --expect-audio`.
+- Graphics in these captures used Mesa llvmpipe. Qwen and Sherpa-ONNX used the Intel Xeon Platinum 8573C CPU. This host exposed no NVIDIA or other render device. Latency, masking by machinery, and character preference on the operator’s Dell G16 remain open.
+
+Across 625 matched simulated seconds per build, the speaker played once on RD-023 and three times on RD-023A. The candidate produced one generated repair comment, one authored fabrication line and one generated exploration comment. Both versions spoke once during the 185-second shop session. The provisional fabrication cadence still needs operator confirmation. [Sessions, timings and recordings](trial.md).

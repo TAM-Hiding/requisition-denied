@@ -107,7 +107,12 @@ func run() -> void:
 		and clearance.overlap_depth(slight) < clearance.overlap_depth(embedded),
 		"One millimetre of input reduces a ten-millimetre embed by exactly one millimetre")
 	placement.cancel()
-	check(placement.is_grabbing() and angle.freeze,"Escape keeps an overlapping article recoverable without a dynamic impulse")
+	check(not placement.is_grabbing() and not angle.freeze and angle.linear_velocity.is_zero_approx()
+		and angle.angular_velocity.is_zero_approx(), "Escape releases intersecting stock without a commanded impulse")
+	# Recreate the overlap to exercise the separate operator-driven extraction path.
+	angle.global_transform = embedded
+	PhysicsServer3D.body_set_state(angle.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, embedded)
+	check(placement.begin_world(angle), "The operator can re-grab the same embedded stock after Escape")
 	placement.update_preview(1.0/60.0)
 	check(angle.global_transform.is_equal_approx(embedded) and not placement.confirm(), "Recovery waits for operator movement")
 	actor.global_position.y += 0.03

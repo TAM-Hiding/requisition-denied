@@ -94,6 +94,20 @@ func run() -> void:
 	mind._finish_generation()
 	check(mind.counts.timeout == 1 and mind.counts.stale == 1 and mind.recent.is_empty(),
 		"Expired evidence and a worker timeout are independently visible; neither speaks")
+	mind.restore_state({})
+	sense._record("wheel_dispensed", "", "seen", room)
+	sense.clock += 18
+	sense._record("fastener_installed", "", "seen", room)
+	check(sense.recent.back().significance == 3, "A newly joined workpiece gains significance after a directly witnessed wheel delivery")
+	sense.clock += 2
+	sense._record("fastener_installed", "", "seen", room)
+	check(sense.recent.back().significance == 1, "Repetitive fastening of the same object keeps ordinary priority")
+	sense._record("investigation", "", "seen", room)
+	probe.speech_at = 0
+	mind.request_observation(sense.recent.back())
+	check(mind.counts.attention == 1 and mind.counts.submitted == 0, "A nearby equipment inspection yields to witnessed work")
+	sense.clock += 25
+	check(not sense.recently_saw(["fastener_installed"], room, 24), "The temporary fabrication preference expires")
 	await cart_attention(world, probe, sense)
 	world.queue_free()
 	await process_frame

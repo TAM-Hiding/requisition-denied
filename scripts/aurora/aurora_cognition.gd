@@ -158,6 +158,11 @@ func request_observation(event: Dictionary) -> void:
 		suppressed += 1
 		_skip("repetition" if id == _last_opportunity else "cooldown")
 		return
+	# A new scenery inspection can wait while visible fabrication or service
+	# is underway. Keep the next speech opening available for the work itself.
+	if kind in ["idle", "investigation"] and perception.recently_saw(["fastener_installed", "assembly_anchored", "maintenance_complete", "crane_failure"], event.room, 24.0):
+		_skip("attention")
+		return
 	if probe.age < probe.speech_at or (kind in AMBIENT and probe.age < _ambient_until):
 		_skip("cooldown")
 		return
@@ -355,11 +360,12 @@ func _finish_generation() -> void:
 	var result := generation.take()
 	var issue := ""
 	if not AuroraDialogue.valid_response(result, event.get("observation_id", "")):
-		issue = result.get("error", "invalid")
+		var receipt: Variant = result.get("error")
+		issue = "invalid"
 		if result.is_empty():
 			issue = "timeout" if generation.timed_out else "unavailable"
-		if issue not in ["invalid", "unsupported", "timeout", "unavailable"]:
-			issue = "invalid"
+		elif result.size() == 1 and receipt is String and receipt in ["invalid", "unsupported", "timeout", "unavailable"]:
+			issue = receipt
 		_skip(issue)
 		model_status = issue
 	else:
@@ -398,7 +404,7 @@ func _rejected(event: Dictionary, reason: String) -> void:
 	last_decision = "silent · " + reason
 	# A model choosing silence never enters this path. Significant physical
 	# changes can still earn a factual response after rejected candidates.
-	if event.get("source") == "seen" and kind in AuroraPerception.MAJOR and (attempts >= 2 or probe.age - _last_context_age >= 90):
+	if event.get("source") == "seen" and int(event.get("significance", 0)) >= 3 and attempts >= 2:
 		_rejections.erase(kind)
 		_fallback(event)
 	else:

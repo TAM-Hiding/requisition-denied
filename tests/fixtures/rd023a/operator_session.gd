@@ -8,7 +8,6 @@ var crane: BridgeCrane
 var supply: ScrapSupply
 var cam: Camera3D
 var caption: Label
-var scene_label := ""
 var start := 0
 var job_frames := 0
 var working_crane_frames := 0
@@ -96,7 +95,6 @@ func inspect_frame() -> void:
 	last_frame_us = Time.get_ticks_usec()
 
 func stage(title: String, subject: Node3D, offset := Vector3(2,1.2,2.4)) -> void:
-	scene_label = title
 	stage_target = subject
 	camera_offset = offset
 	caption.text = title
@@ -139,14 +137,16 @@ func session_repair() -> void:
 	var part := maintenance.component(&"hoist_motor")
 	var relay := panel.get_node("hoist_motor") as MaintenanceAccessPoint
 	stage("OC-01 service inspection",panel,Vector3(1.1,.24,2.0))
-	var moments := [24,96,172] if scenario == "repair" else [5,36,68]
+	var exhibition := scenario != "repair"
+	var moments := [24,96,172] if not exhibition else [5,36,68]
+	if scenario == "repair_recall": moments = [5,29]
 	for moment in moments:
 		await until(moment-4)
 		near_actor(panel.global_position)
 		sight(panel.global_position)
 		part.apply_damage(MaintenanceComponent.Condition.BROKEN,"Hoist motor test fault")
 		stage("Inspecting hoist motor",panel,Vector3(.85,.26,1.74))
-		if scenario == "repair_capture":
+		if exhibition:
 			actor.camera.look_at(relay.global_position)
 			world.get_node("InteractionUI").open_menu(relay)
 		await until(moment)
@@ -158,20 +158,22 @@ func session_repair() -> void:
 		var key := InputEventKey.new()
 		key.pressed = true
 		key.physical_keycode = KEY_E
-		if scenario == "repair_capture":
+		if exhibition:
 			# Dedicated demonstration, independent of the matched frequency sessions.
 			probe.speech_at = 0
+			if scenario == "repair_recall":
+				probe.cognition.options().opportunity_percent = 0 if moment == 5 else 100
 		ui._input(key)
 		checks["Repair hoist motor %d" % moment] = not part.is_broken()
 		stage("Hoist motor repaired",panel,Vector3(.85,.26,1.74))
 		cam.make_current()
-		await until(moment+(1 if scenario == "repair_capture" else 18))
+		await until(moment+(1 if exhibition else 18))
 		crane.set_controls(.5,.35,false)
 		crane.adjust_hook_steps(2,false)
 		stage("Crane returned to travel",crane.hook)
-		await until(moment+(7 if scenario == "repair_capture" else 23))
+		await until(moment+(7 if exhibition else 23))
 		crane.clear_controls()
-	await until(200 if scenario == "repair" else 84)
+	await until(44 if scenario == "repair_recall" else (84 if exhibition else 200))
 
 func session_shop() -> void:
 	var pad := supply.industrial_delivery_hall.to_global(ScrapSupply.INDUSTRIAL_PAD)
@@ -247,7 +249,7 @@ func run() -> void:
 	cfg.voice = true
 	cfg.subtitles = true
 	cfg.voice_profile = "ljspeech"
-	if scenario == "repair_capture":
+	if scenario in ["repair_capture","repair_recall"]:
 		cfg.minimum_interval = 10
 		cfg.topic_cooldown = 30
 		cfg.opportunity_percent = 100
@@ -271,7 +273,7 @@ func run() -> void:
 		lines.append({"sec":elapsed(),"text":line,"audible":probe.cognition.player.playing,"decision":probe.cognition.last_decision}))
 	process_frame.connect(inspect_frame)
 	match scenario:
-		"repair", "repair_capture": await session_repair()
+		"repair", "repair_capture", "repair_recall": await session_repair()
 		"cart_capture": await session_cart_capture()
 		"shop": await session_shop()
 		"explore": await session_explore()
@@ -296,9 +298,6 @@ func run() -> void:
 		result["counts"] = probe.cognition.get("counts").duplicate()
 	if probe.cognition.perception.get("counts") is Dictionary:
 		result["perception"] = probe.cognition.perception.get("counts").duplicate()
-	if OS.has_environment("RD023A_KEEP_WORLD"):
-		var saved := WorldPersistence.save(world,OS.get_environment("RD023A_KEEP_WORLD"))
-		checks["World published"] = saved.ok
 	var metrics := FileAccess.open(OS.get_environment("RD023A_METRICS"),FileAccess.WRITE)
 	metrics.store_string(JSON.stringify(result,"  "))
 	metrics.close()

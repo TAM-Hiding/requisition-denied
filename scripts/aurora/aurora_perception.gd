@@ -289,6 +289,15 @@ func _observe(kind: String, point: Vector3, subject: Node3D, audible := false, e
 		entity = WorldEntities.id_for(subject)
 	return _record(kind, entity, source, probe.room(point))
 
+func recently_saw(kinds: Array, room: String, seconds: float) -> bool:
+	for i in range(recent.size() - 1, -1, -1):
+		var event := recent[i]
+		if clock - float(event.at) > seconds:
+			break
+		if event.room == room and event.source == "seen" and event.category in kinds:
+			return true
+	return false
+
 func _record(kind: String, entity: String, source: String, room: String) -> bool:
 	if source == "felt":
 		counts.received += 1
@@ -309,6 +318,13 @@ func _record(kind: String, entity: String, source: String, room: String) -> bool
 			memory.count = count
 			memory.at = clock
 			break
+	# A wheel delivery followed by a fresh joint, and the first motion of
+	# recently assembled equipment, compete ahead of repeated installations.
+	if source == "seen" and not remembered:
+		if kind == "fastener_installed" and recently_saw(["wheel_dispensed", "battery_dispensed"], room, 45.0):
+			importance = 3
+		elif kind == "vehicle_moving" and recently_saw(["fastener_installed", "assembly_anchored"], room, 60.0):
+			importance = 3
 	if not remembered:
 		var row := {"kind":kind, "entity":entity, "room":room, "count":1, "at":clock}
 		_retain(row, importance)
