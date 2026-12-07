@@ -56,6 +56,8 @@ func pick_up(item: InteractableObject) -> Dictionary:
 		return result(false, "That object cannot be picked up.")
 	if _held != null or not item.can_hand_carry():
 		return result(false, "Free your active equipment slot first.")
+	if item.mass > actor.placement.available_capacity():
+		return result(false, "Insufficient free lift capacity. Unload equipment or move the object on the floor.")
 	_world_parent = actor.get_tree().current_scene as Node3D
 	if _world_parent == null:
 		return result(false, "No world available for equipment.")

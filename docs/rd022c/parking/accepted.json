@@ -1,0 +1,54 @@
+{
+  "neutral_forward_120": {
+    "capacity_n": 0.0,
+    "displacement_m": 0.238532066345215,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 0.49625837802887
+  },
+  "neutral_forward_1600": {
+    "capacity_n": 0.0,
+    "displacement_m": 3.18047618865967,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 6.61744785308838
+  },
+  "neutral_forward_600": {
+    "capacity_n": 0.0,
+    "displacement_m": 1.19266510009766,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 2.48129224777222
+  },
+  "neutral_side_120": {
+    "capacity_n": 0.0,
+    "displacement_m": 0.23853312432766,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 0.496259033679962
+  },
+  "neutral_side_1600": {
+    "capacity_n": 0.0,
+    "displacement_m": 3.18046927452087,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 6.61734390258789
+  },
+  "neutral_side_600": {
+    "capacity_n": 0.0,
+    "displacement_m": 1.19266510009766,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 2.48129487037659
+  },
+  "player_neutral": {
+    "speed_mps": 0.000000500572355122131,
+    "travel_m": 0.000000384636223316193
+  }
+}

@@ -451,7 +451,8 @@ func repeated_construction() -> void:
 		var at := Vector3(3.3 + 0.025 * (cycle % 3), 1.40, 4.52)
 		var initial := Transform3D(Basis(Vector3.BACK, -0.22 + 0.02 * cycle), at)
 		panel.global_transform = initial
-		backing.global_transform = Transform3D(Basis.IDENTITY, at + Vector3.BACK * 0.128)
+		var bore_spacing := 0.126 if cycle == 1 else 0.128
+		backing.global_transform = Transform3D(Basis.IDENTITY, at + Vector3.BACK * bore_spacing)
 		for body in [panel, backing]:
 			body.linear_velocity = Vector3.ZERO
 			body.angular_velocity = Vector3.ZERO
@@ -497,8 +498,13 @@ func repeated_construction() -> void:
 			await frames(2)
 		var committed := tool.use(actor.camera, actor)
 		var group := system.between(panel, backing)
+		var expected_pose := original_pose
+		if cycle == 1:
+			expected_pose.origin += Vector3.BACK * (0.006-FastenerSeating.FACE_CLEARANCE)
+			check(committed.contains("SEATED") and panel.collision_layer == 0,
+				"Lifted preview seats during handoff and becomes a physical compound follower")
 		check(committed.begins_with("INSTALLED") and group != null and panel.fastened and not placement.is_active()
-			and panel.global_transform.is_equal_approx(original_pose), "Commit transfers the exact pose once: " + committed)
+			and panel.global_transform.is_equal_approx(expected_pose), "Commit transfers the verified pose once: " + committed)
 		if group == null:
 			placement.cancel()
 			break

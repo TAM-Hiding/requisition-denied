@@ -11,12 +11,17 @@ const SHEARED_LENGTH := 0.015
 const HEAD_FACE_OFFSET := 0.008
 const MAX_GAP := 0.025
 const PROBE_LAYER := 8
+const SUPPORT_FACE := &"compound_support_face"
 var connections: Array[FastenerConnection] = []
 var failed: Array[InstalledFastener] = []
+var last_seating_mm := 0.0
+var last_seating_degrees := 0.0
 var last_failed_group := 0
 var last_load := 0.0
 var load_debug := false
 var topology_revision := 0
+# Includes reinforcing bolts that leave island topology intact.
+var connection_revision := 0
 var visual_scale := 1.0
 var _next_bolt := 1
 var _issued := {}
@@ -25,6 +30,7 @@ var _next_group := 1
 var _roots := {}
 var _followers := {}
 var _root_masses := {}
+var _contact_roots: Array[PhysicsBody3D] = []
 var _copies: Array[CollisionShape3D] = []
 var _proxies: Array[StaticBody3D] = []
 
@@ -63,7 +69,7 @@ func structural_anchor(body: PhysicsBody3D) -> PhysicsBody3D:
 	return support if support != null and anchored(support) else null
 
 func cast(from: Vector3, to: Vector3, exclusions: Array[RID] = [], inside := false,
-		mask := 1 | PROBE_LAYER) -> Dictionary:
+		mask := 1 | PROBE_LAYER | PrecisionPlacement.WORKPIECE_LAYER) -> Dictionary:
 	var params := PhysicsRayQueryParameters3D.create(from, to, mask, exclusions)
 	params.hit_from_inside = inside
 	return get_world_3d().direct_space_state.intersect_ray(params)
@@ -77,7 +83,7 @@ func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody
 		workpiece = actor.placement.fastening_workpiece()
 		if is_instance_valid(workpiece):
 			if workpiece.state != InteractableObject.State.CARRIED or workpiece.support_carrier != actor \
-					or (workpiece.collision_layer & 1) == 0:
+					or (workpiece.collision_layer & PrecisionPlacement.WORKPIECE_LAYER) == 0:
 				return {"issue": "HELD WORKPIECE UNAVAILABLE"}
 			# A carried rigid body is frozen, but precision placement can write
 			# its pose before Godot flushes the transform to Jolt.
@@ -138,6 +144,10 @@ func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody
 	if exit.is_empty() or exit.rid != first.get_rid() or exit.position.distance_to(backing.position) > MAX_GAP:
 		result.issue = "NO SECONDARY MATERIAL IN CONTACT"
 		return result
+	result.exit = exit.position
+	result.exit_normal = exit.normal
+	result.back_normal = backing.normal
+	result.flat_faces = FastenerSeating.planar(exit) and FastenerSeating.planar(backing)
 	result.backing = backing.position
 	result.backing_rid = backing.rid
 	for body in [a, b]:
@@ -189,12 +199,22 @@ func install(bolt: InstalledFastener, origin: Vector3, direction: Vector3, reach
 					or not actor.placement.can_handoff_workpiece(body)):
 				return "WORKPIECE NEEDS CLEARANCE"
 			workpiece = body
+	var seating := FastenerSeating.new()
+	var seating_issue := seating.try_seat(self,target,workpiece)
+	if not seating_issue.is_empty():
+		return seating_issue
+	if seating.body != null:
+		target = probe(origin,direction,reach,actor)
+		if not target.issue.is_empty() or target.a != a or target.b != b:
+			seating.rollback(self)
+			return "SEATING BLOCKED · FINAL BORE NOT CLEAR"
 	var local_a := a.to_local(target.point)
 	var local_b := b.to_local(target.backing)
 	var normal: Vector3 = target.normal
 	var up := Vector3.RIGHT if absf(normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
 	var orientation := a.global_basis.inverse() * Basis.looking_at(-normal, up)
 	if not local_a.is_finite() or not local_b.is_finite() or not orientation.is_finite():
+		seating.rollback(self)
 		return "INVALID SURFACE"
 
 	# Stage the visual before ownership changes. A rejected handoff has no
@@ -203,6 +223,7 @@ func install(bolt: InstalledFastener, origin: Vector3, direction: Vector3, reach
 	var visual := make_bolt_visual(bolt, display_length)
 	if workpiece != null and not actor.placement.handoff_workpiece(workpiece):
 		visual.free()
+		seating.rollback(self)
 		return "WORKPIECE NEEDS CLEARANCE"
 	var group := between(a, b)
 	var new_connection := group == null
@@ -213,6 +234,8 @@ func install(bolt: InstalledFastener, origin: Vector3, direction: Vector3, reach
 		group.id = _next_group
 		group.created_revision = topology_revision + 1
 		_next_group += 1
+	last_seating_mm = seating.distance*1000
+	last_seating_degrees = rad_to_deg(seating.angle)
 	bolt.a = a
 	bolt.b = b
 	bolt.local_a = local_a
@@ -225,6 +248,7 @@ func install(bolt: InstalledFastener, origin: Vector3, direction: Vector3, reach
 	attach_visual(bolt, visual)
 	_installed[bolt.id] = bolt
 	group.bolts.append(bolt)
+	connection_revision += 1
 	if new_connection:
 		connections.append(group)
 		rebuild()
@@ -259,6 +283,7 @@ func reconcile() -> void:
 			bolt.visual.show()
 		if retained.size() != group.bolts.size():
 			group.bolts.assign(retained)
+			connection_revision += 1
 		if group.bolts.is_empty():
 			connections.erase(group)
 			topology_changed = true
@@ -369,6 +394,7 @@ func remove(bolt: InstalledFastener) -> bool:
 
 func unlink(group: FastenerConnection, bolt: InstalledFastener, broken: bool) -> void:
 	group.bolts.erase(bolt)
+	connection_revision += 1
 	_installed.erase(bolt.id)
 	bolt.state = InstalledFastener.State.FAILED if broken else InstalledFastener.State.RECOVERED
 	if broken:
@@ -605,6 +631,7 @@ func make_cylinder(parent: Node3D, radius: float, length: float, z: float, sides
 
 func rebuild(preferred_roots: Dictionary = {}) -> void:
 	topology_revision += 1
+	connection_revision += 1
 	var velocities := {}
 	for body in _roots:
 		var old: PhysicsBody3D = _roots[body]
@@ -643,6 +670,12 @@ func rebuild(preferred_roots: Dictionary = {}) -> void:
 		if velocities.has(body):
 			body.linear_velocity = velocities[body][0]
 			body.angular_velocity = velocities[body][1]
+	# Reporting one point keeps per-subshape contact manifolds in Jolt.
+	# Release only settings acquired by the old island.
+	for contact_root in _contact_roots:
+		if is_instance_valid(contact_root):
+			set_compound_contact_reporting(contact_root,0)
+	_contact_roots.clear()
 	for body in _root_masses:
 		if is_instance_valid(body):
 			body.mass = _root_masses[body]
@@ -688,6 +721,14 @@ func build_island(island: Array[PhysicsBody3D], preferred_roots: Dictionary = {}
 			break
 	if root is RigidBody3D and not anchored(root):
 		_root_masses[root] = root.mass
+	# Followers lose their solver bodies when their shapes move to the
+	# root. Preserve the same contact mode on the actual collision body.
+	if PhysicsServer3D.body_get_max_contacts_reported(root.get_rid()) == 0:
+		for member in island:
+			if member.has_meta(SUPPORT_FACE) or (member is RigidBody3D and member.max_contacts_reported > 0):
+				set_compound_contact_reporting(root,1)
+				_contact_roots.append(root)
+				break
 	for member in island:
 		_roots[member] = root
 		if member is InteractableObject:
@@ -713,6 +754,12 @@ func build_island(island: Array[PhysicsBody3D], preferred_roots: Dictionary = {}
 			root.mass += member.mass
 	if root is RigidBody3D and not root.freeze:
 		root.sleeping = false
+
+func set_compound_contact_reporting(body: PhysicsBody3D, count: int) -> void:
+	if body is RigidBody3D:
+		body.max_contacts_reported = count
+	else:
+		PhysicsServer3D.body_set_max_contacts_reported(body.get_rid(),count)
 
 func active_shapes(body: PhysicsBody3D) -> Array[CollisionShape3D]:
 	var shapes: Array[CollisionShape3D] = []

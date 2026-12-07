@@ -428,6 +428,17 @@
     "radius": 22,
     "variants": 1
   },
+  "roller_contact": {
+    "bus": "Machinery",
+    "cooldown": 0.075,
+    "db": -23,
+    "family": "rattle",
+    "frames": 4190,
+    "limit": 3,
+    "loop": false,
+    "radius": 20,
+    "variants": 3
+  },
   "rummage": {
     "bus": "Equipment",
     "cooldown": 0.075,
@@ -614,6 +625,17 @@
     "loop": false,
     "radius": 12,
     "variants": 3
+  },
+  "vehicle_motor": {
+    "bus": "Machinery",
+    "cooldown": 0,
+    "db": -19,
+    "family": "rotor and filtered air",
+    "frames": 55125,
+    "limit": 3,
+    "loop": true,
+    "radius": 22,
+    "variants": 1
   },
   "vent_bed": {
     "bus": "Ambience",

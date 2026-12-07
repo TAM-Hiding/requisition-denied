@@ -95,7 +95,7 @@ func press_against_crate(actor: OtisController, crate: InteractableObject, item:
 	await frames(28)
 	# Match the controlled starting tilt for first-pickup and re-pickup contact comparisons.
 	var local_axis := Vector3.RIGHT if axis == 0 else Vector3.UP
-	var response := PrecisionPlacement.response_factor(item.mass, placement.lift_capacity())
+	var response := PrecisionPlacement.response_factor(item.mass, placement.manipulation_capacity())
 	item.global_basis = item.global_basis * Basis(local_axis, mouse_input * 0.009 * response)
 	placement.set_rotating(true)
 	var tilted := item.global_basis.get_rotation_quaternion()

@@ -78,6 +78,9 @@ func _ready() -> void:
 	add_text(controls, CONTROL_REFERENCE)
 
 	var mechanics := page(1)
+	add_toggle(mechanics,"alignment","enabled","Allow B squaring and J mating-face assistance")
+	add_number(mechanics,"alignment","capture_degrees","Squaring capture angle (°)",Vector2(1,8),0.5)
+	add_number(mechanics,"alignment","strength","Alignment response",Vector2(0.1,2.0),0.1)
 	for key: String in INSTALLATION_LABELS:
 		add_number(mechanics, "installation", key, INSTALLATION_LABELS[key],
 			MechanicalInteractionSettings.LIMITS[key], 1.0 if key.ends_with("_degrees") else 0.01)

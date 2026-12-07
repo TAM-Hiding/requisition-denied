@@ -173,5 +173,83 @@ func run() -> void:
 	check(WorldConnections.validate(WorldConnections.capture(restored), anchored_entities).is_empty(), "A restored historical fracture is safe to resave")
 	restored.queue_free()
 	await process_frame
+	await test_bridle_record()
 	print("RD-019 world assemblies and crane: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+func test_bridle_record() -> void:
+	var world := facility()
+	await frames(6)
+	var crane: BridgeCrane = world.overhead_crane
+	var beam := world.get_node("TestWeight") as InteractableObject
+	var plate := world.get_node("Wrench") as InteractableObject
+	var system: FasteningSystem = world.fastening
+	beam.freeze = true
+	plate.freeze = true
+	beam.global_position = crane.hook_attachment().origin + Vector3.DOWN * 1.3
+	plate.global_position = beam.global_position + Vector3.UP * 0.157
+	await frames(3)
+	var ray := plate.global_position + Vector3.UP * 0.30
+	beam.freeze = false
+	plate.freeze = false
+	check(crane.attach_load(plate, plate.global_position, beam, beam.global_position).contains("same connected assembly"),
+		"Separate loose articles cannot be joined by the bridle")
+	beam.freeze = true
+	plate.freeze = true
+	var bolt := system.create_round(FasteningTool.GRADES[1])
+	var issue := system.install(bolt, ray, Vector3.DOWN, 0.6)
+	check(issue.is_empty(), "Bridle fixture installs a physical joining bolt")
+	beam.freeze = false
+	var a := plate.to_global(Vector3(-0.09, 0, 0))
+	var b := beam.to_global(Vector3(0.12, 0.1, 0))
+	issue = crane.attach_load(plate, a, beam, b, 0.05)
+	check(issue.is_empty(), "Two members of the same island accept separate sling points: " + issue)
+	if issue.is_empty():
+		await frames(90)
+		var rig := crane.rigging
+		var rows: Dictionary = JSON.parse_string(JSON.stringify(WorldConnections.capture(world), "", false, true))
+		var entities := {"records":{}}
+		for body: RigidBody3D in [beam, plate]:
+			entities.records[WorldEntities.id_for(body)] = {"where":"world", "pose":InventoryItem.transform_array(body.global_transform)}
+		check(rows.has("crane") and WorldConnections.validate(rows, entities).is_empty(), "Suspended two-member bridle round trips through JSON")
+		if rows.has("crane"):
+			var leg: Dictionary = rows.crane.strap.additional_legs[0]
+			check(leg.member == WorldEntities.id_for(beam) and is_equal_approx(leg.length, rig.second_length_m),
+				"Second member identity and paid length are stored")
+			var bad := rows.duplicate(true)
+			bad.crane.strap.additional_legs.append(leg)
+			check(not WorldConnections.validate(bad,entities).is_empty(), "Duplicate sling constraints are rejected")
+			bad = rows.duplicate(true)
+			bad.crane.strap.additional_legs[0].length = 0.17
+			check(not WorldConnections.validate(bad,entities).is_empty(), "Malformed secondary length is rejected")
+			bad = rows.duplicate(true)
+			bad.crane.strap.additional_legs[0].hook_point = [0.2,0,0]
+			check(not WorldConnections.validate(bad,entities).is_empty(), "Second leg must use its saved common hook throat")
+			var beam_pose := beam.global_transform
+			var plate_pose := plate.global_transform
+			var velocity := beam.linear_velocity
+			var spin := beam.angular_velocity
+			world.free()
+			world = facility()
+			beam = world.get_node("TestWeight")
+			plate = world.get_node("Wrench")
+			beam.global_transform = beam_pose
+			plate.global_transform = plate_pose
+			beam.linear_velocity = velocity
+			beam.angular_velocity = spin
+			crane = world.overhead_crane
+			issue = WorldConnections.restore(world, rows)
+			check(issue.is_empty() and crane._rig_target.get_ref() == plate and crane._second_target.get_ref() == beam,
+				"Fresh scene restores both attachments after creating the compound: " + issue)
+			if issue.is_empty():
+				check(beam.global_transform.is_equal_approx(beam_pose) and beam.linear_velocity.is_equal_approx(velocity)
+					and is_equal_approx(crane.rigging.second_length_m,leg.length), "Closing the restored bridle adds no initial impulse")
+				await frames(45)
+				var again := WorldConnections.capture(world)
+				check(again.has("crane") and again.crane.strap.get("additional_legs", []).size() == 1, "Both restored legs stay active and resave")
+				system = world.fastening
+				system.remove(system.connections[0].bolts[0])
+				await frames(2)
+				check(crane.rigged_body() == null, "Breaking the only joining bolt releases the incompatible bridle")
+	world.free()
+	await process_frame

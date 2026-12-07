@@ -67,6 +67,13 @@ func input_active() -> bool:
 func interaction_restricted() -> bool:
 	return actor.placement.is_supported_grab() or actor.placement.is_seating()
 
+func clear_for_seat() -> void:
+	cancel_input()
+	_support = null
+	current_speed = 0.0
+	local_motion = Vector3.ZERO
+	_step_travel = 0.0
+
 func handle_input(event: InputEvent) -> void:
 	if not input_active() or not (event is InputEventKey or event is InputEventAction) or event.is_echo():
 		return

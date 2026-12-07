@@ -1,0 +1,603 @@
+{
+  "source_commit": "39fb1765baace4d2fafcd303981dc73caea10c48",
+  "source_sha256": "6db33a291091dba09adf0da0204943b9f8cf4a7c0557ca2829dc3e18b42aa379",
+  "graphical": {
+    "delivery": {
+      "checks": 45,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 17,
+      "snapshot": {
+        "archived_world": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 1919,
+          "median_ms": 264.414,
+          "p95_ms": 509.523,
+          "sleeping_loose": 5,
+          "stock_contact_pairs": 8
+        },
+        "boot_through_menu_ms": 1076,
+        "loaded_skid_and_pile": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 2090,
+          "median_ms": 323.175,
+          "p95_ms": 428.57,
+          "sleeping_loose": 26,
+          "stock_contact_pairs": 30
+        },
+        "loose_12": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 1955,
+          "median_ms": 363.389,
+          "p95_ms": 530.57,
+          "sleeping_loose": 17,
+          "stock_contact_pairs": 20
+        },
+        "loose_request": {
+          "probes": 14,
+          "quantity": 12,
+          "wall_ms": 25.095
+        },
+        "multiple_piles": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 2111,
+          "median_ms": 282.798,
+          "p95_ms": 361.752,
+          "sleeping_loose": 30,
+          "stock_contact_pairs": 37
+        },
+        "pallet_request": {
+          "probes": 5,
+          "quantity": 8,
+          "wall_ms": 7.598
+        },
+        "publish_and_reopen_ms": 191.308
+      },
+      "stage": "delivery"
+    },
+    "unload": {
+      "checks": 49,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 138,
+      "snapshot": {
+        "boot_through_menu_ms": 866,
+        "cargo_travel_m": 0.466098368167877,
+        "occupied_loaded_transport": {
+          "active_bodies": 0,
+          "awake_loose": 2,
+          "collision_pairs": 0,
+          "draw_calls": 2623,
+          "median_ms": 375.345,
+          "p95_ms": 521.641,
+          "sleeping_loose": 29,
+          "stock_contact_pairs": 37
+        },
+        "publish_and_reopen_ms": 264.111,
+        "skid_articles": 8
+      },
+      "stage": "unload"
+    },
+    "restore": {
+      "checks": 44,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 259,
+      "snapshot": {
+        "autonomous_loaded_transport": {
+          "active_bodies": 0,
+          "awake_loose": 2,
+          "collision_pairs": 0,
+          "draw_calls": 2504,
+          "median_ms": 335.95,
+          "p95_ms": 485.29,
+          "sleeping_loose": 29,
+          "stock_contact_pairs": 35
+        },
+        "boot_through_menu_ms": 1759,
+        "deck_cargo_offset": [
+          -0.000622749328613281,
+          0.0539754033088684,
+          0.00317192077636719
+        ],
+        "skid_articles": 6
+      },
+      "stage": "restore"
+    },
+    "recovery": {
+      "checks": 42,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 377,
+      "snapshot": {
+        "boot_through_menu_ms": 1310,
+        "deck_cargo_offset": [
+          -0.000617027282714844,
+          0.0540173947811127,
+          0.00320720672607422
+        ],
+        "skid_articles": 6
+      },
+      "stage": "recovery"
+    },
+    "backup": {
+      "checks": 39,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 488,
+      "snapshot": {
+        "boot_through_menu_ms": 1214,
+        "skid_articles": 8
+      },
+      "stage": "backup"
+    }
+  },
+  "headless": {
+    "delivery": {
+      "checks": 42,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 6,
+      "snapshot": {
+        "archived_world": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 3.426,
+          "p95_ms": 10.317,
+          "sleeping_loose": 5,
+          "stock_contact_pairs": 9
+        },
+        "boot_through_menu_ms": 803,
+        "loaded_skid_and_pile": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 2.934,
+          "p95_ms": 23.115,
+          "sleeping_loose": 26,
+          "stock_contact_pairs": 31
+        },
+        "loose_12": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 2.964,
+          "p95_ms": 3.933,
+          "sleeping_loose": 17,
+          "stock_contact_pairs": 21
+        },
+        "loose_request": {
+          "probes": 14,
+          "quantity": 12,
+          "wall_ms": 4.68
+        },
+        "multiple_piles": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 3.012,
+          "p95_ms": 3.856,
+          "sleeping_loose": 30,
+          "stock_contact_pairs": 37
+        },
+        "pallet_request": {
+          "probes": 5,
+          "quantity": 8,
+          "wall_ms": 4.544
+        },
+        "publish_and_reopen_ms": 157.68
+      },
+      "stage": "delivery"
+    },
+    "unload": {
+      "checks": 46,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 73,
+      "snapshot": {
+        "boot_through_menu_ms": 1058,
+        "cargo_travel_m": 0.466098368167877,
+        "occupied_loaded_transport": {
+          "active_bodies": 0,
+          "awake_loose": 2,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 5.314,
+          "p95_ms": 10.368,
+          "sleeping_loose": 29,
+          "stock_contact_pairs": 36
+        },
+        "publish_and_reopen_ms": 305.205,
+        "skid_articles": 8
+      },
+      "stage": "unload"
+    },
+    "restore": {
+      "checks": 43,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 140,
+      "snapshot": {
+        "autonomous_loaded_transport": {
+          "active_bodies": 0,
+          "awake_loose": 2,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 8.292,
+          "p95_ms": 13.817,
+          "sleeping_loose": 29,
+          "stock_contact_pairs": 36
+        },
+        "boot_through_menu_ms": 2138,
+        "deck_cargo_offset": [
+          -0.000622749328613281,
+          0.0539754331111908,
+          0.00317192077636719
+        ],
+        "skid_articles": 6
+      },
+      "stage": "restore"
+    },
+    "recovery": {
+      "checks": 41,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 204,
+      "snapshot": {
+        "boot_through_menu_ms": 1412,
+        "deck_cargo_offset": [
+          -0.000616550445556641,
+          0.0540078580379486,
+          0.00321578979492188
+        ],
+        "skid_articles": 6
+      },
+      "stage": "recovery"
+    },
+    "backup": {
+      "checks": 38,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 261,
+      "snapshot": {
+        "boot_through_menu_ms": 1619,
+        "skid_articles": 8
+      },
+      "stage": "backup"
+    }
+  },
+  "witness": {
+    "battery": "RD-SCRAP-56",
+    "bolts": 25,
+    "charge": 179.891733282349,
+    "cluster": "RD-SCRAP-57",
+    "deck": "RD-SCRAP-52",
+    "extra": [
+      "RD-SCRAP-43",
+      "RD-SCRAP-44",
+      "RD-SCRAP-45",
+      "RD-SCRAP-46"
+    ],
+    "finishes": {
+      "RD-SCRAP-22": [
+        7.01953125,
+        62.8330078125,
+        33.6513671875
+      ],
+      "RD-SCRAP-23": [
+        53.8701171875,
+        55.3818359375,
+        39.177734375
+      ],
+      "RD-SCRAP-24": [
+        31.0693359375,
+        35.458984375,
+        23.0400390625
+      ],
+      "RD-SCRAP-25": [
+        33.240234375,
+        7.7978515625,
+        3.654296875
+      ],
+      "RD-SCRAP-26": [
+        41.85546875,
+        49.8828125,
+        39.89453125
+      ],
+      "RD-SCRAP-27": [
+        31.810546875,
+        0.2314453125,
+        19.82421875
+      ],
+      "RD-SCRAP-28": [
+        22.3544921875,
+        32.0126953125,
+        38.8291015625
+      ],
+      "RD-SCRAP-29": [
+        3.8193359375,
+        17.7529296875,
+        41.4345703125
+      ],
+      "RD-SCRAP-30": [
+        50.6767578125,
+        43.44140625,
+        61.4599609375
+      ],
+      "RD-SCRAP-31": [
+        40.298828125,
+        53.05859375,
+        11.0908203125
+      ],
+      "RD-SCRAP-32": [
+        4.201171875,
+        0.654296875,
+        28.25390625
+      ],
+      "RD-SCRAP-33": [
+        15.0068359375,
+        58.1953125,
+        7.4033203125
+      ],
+      "RD-SCRAP-35": [
+        53.7685546875,
+        4.7236328125,
+        44.857421875
+      ],
+      "RD-SCRAP-36": [
+        1.806640625,
+        17.8759765625,
+        59.2939453125
+      ],
+      "RD-SCRAP-37": [
+        45.5322265625,
+        16.072265625,
+        59.08203125
+      ],
+      "RD-SCRAP-38": [
+        51.97265625,
+        2.5380859375,
+        0.6435546875
+      ],
+      "RD-SCRAP-39": [
+        54.7587890625,
+        51.2294921875,
+        59.4111328125
+      ],
+      "RD-SCRAP-40": [
+        51.9599609375,
+        63.740234375,
+        34.310546875
+      ],
+      "RD-SCRAP-41": [
+        7.69921875,
+        61.6240234375,
+        60.7900390625
+      ],
+      "RD-SCRAP-42": [
+        12.798828125,
+        52.5517578125,
+        35.57421875
+      ],
+      "RD-SCRAP-43": [
+        12.7646484375,
+        58.7177734375,
+        3.0
+      ],
+      "RD-SCRAP-44": [
+        19.3359375,
+        34.7265625,
+        19.8466796875
+      ],
+      "RD-SCRAP-45": [
+        36.998046875,
+        40.99609375,
+        53.9013671875
+      ],
+      "RD-SCRAP-46": [
+        61.3623046875,
+        9.2734375,
+        58.146484375
+      ]
+    },
+    "loose": [
+      "RD-SCRAP-22",
+      "RD-SCRAP-23",
+      "RD-SCRAP-24",
+      "RD-SCRAP-25",
+      "RD-SCRAP-26",
+      "RD-SCRAP-27",
+      "RD-SCRAP-28",
+      "RD-SCRAP-29",
+      "RD-SCRAP-30",
+      "RD-SCRAP-31",
+      "RD-SCRAP-32",
+      "RD-SCRAP-33"
+    ],
+    "original_bolts": 13.0,
+    "packed": [
+      "RD-SCRAP-35",
+      "RD-SCRAP-36",
+      "RD-SCRAP-37",
+      "RD-SCRAP-38",
+      "RD-SCRAP-39",
+      "RD-SCRAP-40",
+      "RD-SCRAP-41",
+      "RD-SCRAP-42"
+    ],
+    "seat": "RD-SCRAP-55",
+    "skid": "RD-SCRAP-34"
+  },
+  "post_review_headless": {
+    "delivery": {
+      "checks": 42,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 7,
+      "snapshot": {
+        "archived_world": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 2.982,
+          "p95_ms": 6.82,
+          "sleeping_loose": 5,
+          "stock_contact_pairs": 8
+        },
+        "boot_through_menu_ms": 692,
+        "loaded_skid_and_pile": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 3.233,
+          "p95_ms": 4.127,
+          "sleeping_loose": 26,
+          "stock_contact_pairs": 32
+        },
+        "loose_12": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 2.711,
+          "p95_ms": 3.869,
+          "sleeping_loose": 17,
+          "stock_contact_pairs": 20
+        },
+        "loose_request": {
+          "probes": 14,
+          "quantity": 12,
+          "wall_ms": 3.346
+        },
+        "multiple_piles": {
+          "active_bodies": 0,
+          "awake_loose": 1,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 4.186,
+          "p95_ms": 19.797,
+          "sleeping_loose": 30,
+          "stock_contact_pairs": 35
+        },
+        "pallet_request": {
+          "probes": 5,
+          "quantity": 8,
+          "wall_ms": 2.928
+        },
+        "publish_and_reopen_ms": 94.74
+      },
+      "stage": "delivery"
+    },
+    "unload": {
+      "checks": 46,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 74,
+      "snapshot": {
+        "boot_through_menu_ms": 819,
+        "cargo_travel_m": 0.466098368167877,
+        "occupied_loaded_transport": {
+          "active_bodies": 0,
+          "awake_loose": 2,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 4.224,
+          "p95_ms": 8.66,
+          "sleeping_loose": 29,
+          "stock_contact_pairs": 35
+        },
+        "publish_and_reopen_ms": 180.3,
+        "skid_articles": 8
+      },
+      "stage": "unload"
+    },
+    "restore": {
+      "checks": 43,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 141,
+      "snapshot": {
+        "autonomous_loaded_transport": {
+          "active_bodies": 0,
+          "awake_loose": 2,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 3.988,
+          "p95_ms": 5.164,
+          "sleeping_loose": 29,
+          "stock_contact_pairs": 36
+        },
+        "boot_through_menu_ms": 870,
+        "deck_cargo_offset": [
+          -0.000622749328613281,
+          0.0539754331111908,
+          0.00317192077636719
+        ],
+        "skid_articles": 6
+      },
+      "stage": "restore"
+    },
+    "recovery": {
+      "checks": 41,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 205,
+      "snapshot": {
+        "boot_through_menu_ms": 824,
+        "deck_cargo_offset": [
+          -0.000616550445556641,
+          0.0540078580379486,
+          0.00321578979492188
+        ],
+        "skid_articles": 6
+      },
+      "stage": "recovery"
+    },
+    "backup": {
+      "checks": 39,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 262,
+      "snapshot": {
+        "boot_through_menu_ms": 717,
+        "congestion": {
+          "feedback": "DELIVERY AREA TOO CONGESTED",
+          "probes": 4,
+          "wall_ms": 2.997
+        },
+        "skid_articles": 8
+      },
+      "stage": "backup"
+    }
+  }
+}

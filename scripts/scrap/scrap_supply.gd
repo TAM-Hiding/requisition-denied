@@ -3,63 +3,187 @@ extends Node3D
 
 const INDUSTRIAL_PAD := Vector3(0, 0, 9.5)
 const INDUSTRIAL_PAD_WIDTH := 9.60
-const INDUSTRIAL_PAD_DEPTH := 1.24
-const DELIVERY_MASK := 1 | 2 | 16
+const INDUSTRIAL_PAD_DEPTH := 1.40
+const MAX_QUANTITY := 12
+const RACK_SIZE := Vector2(1.64,0.62)
 const PROVENANCE := &"rd009_development_scrap"
 const STOCK_SHADER := preload("res://data/materials/stock_steel.gdshader")
 var catalog := ScrapCatalog.entries()
+var vehicle_catalog := VehicleCatalog.entries()
+var reference_building := false
 var delivery := Vector3(-4.65, 0.18, 4.88)
 var industrial_delivery_hall: Node3D
 var next_id := 1
+var _vehicle_profiles := {}
+
+func delivery_modes(index: int, vehicle := false) -> PackedStringArray:
+	var entries := vehicle_catalog if vehicle else catalog
+	if index < 0 or index >= entries.size():
+		return []
+	var entry := entries[index]
+	var modes := PackedStringArray(["single"])
+	if vehicle or not entry.get("industrial",false):
+		modes.append("loose")
+		if not vehicle and DeliverySkid.supports(entry):
+			modes.append("pallet")
+	return modes
 
 func dispense(index: int) -> InteractableObject:
-	if index < 0 or index >= catalog.size():
-		return null
-	var entry := catalog[index]
-	var industrial: bool = entry.get("industrial", false)
-	var pose := Transform3D(Basis.IDENTITY, delivery)
-	if industrial:
-		if not is_instance_valid(industrial_delivery_hall) or industrial_pad_occupied():
+	var request := request_delivery(index)
+	return request.parts[0] if request.ok else null
+
+func dispense_vehicle(index: int) -> InteractableObject:
+	var request := request_delivery(index,1,"single",true)
+	return request.parts[0] if request.ok else null
+
+func rejected(reason: String, probes := 0) -> Dictionary:
+	return {"ok":false,"error":reason,"parts":[],"pallet":null,"probes":probes}
+
+func fits_world_limit(count: int) -> bool:
+	if next_id+count > WorldEntitySchema.MAX_ID:
+		return false
+	var authored: Dictionary = get_parent().get_meta(WorldEntities.AUTHORED,{})
+	if next_id+count+authored.size() <= WorldEntitySchema.MAX_ENTITIES:
+		return true
+	# Serial numbers are never recycled. Count remaining live articles only
+	# when a world is old enough to have approached the file format's limit.
+	return WorldEntities.bodies(get_parent()).size()+count <= WorldEntitySchema.MAX_ENTITIES
+
+func busy() -> bool:
+	return reference_building or get_meta(&"last_dispense_frame",-1) == Engine.get_physics_frames()
+
+func search(hall: bool) -> DeliverySearch:
+	if hall:
+		if not is_instance_valid(industrial_delivery_hall):
 			return null
-		var center := INDUSTRIAL_PAD + Vector3.UP * (float(entry.size.y) * 0.5 + 0.05)
-		pose = industrial_delivery_hall.global_transform * Transform3D(Basis.IDENTITY, center)
-	var space := get_world_3d().direct_space_state
-	for component: Array in entry.shapes:
-		var query := PhysicsShapeQueryParameters3D.new()
-		query.shape = component[0]
-		query.transform = pose * component[2]
-		query.collision_mask = DELIVERY_MASK
-		query.margin = 0.005
-		if not space.intersect_shape(query, 1).is_empty():
-			return null
-	# Reserve the pad until the next physics frame can see the new shapes.
-	if get_meta(&"last_dispense_frame", -1) == Engine.get_physics_frames():
-		return null
-	set_meta(&"last_dispense_frame", Engine.get_physics_frames())
-	return create_article(entry, next_id, pose)
+		var at := industrial_delivery_hall.global_transform.translated_local(INDUSTRIAL_PAD)
+		return DeliverySearch.new(get_world_3d(),at,Vector2(INDUSTRIAL_PAD_WIDTH,INDUSTRIAL_PAD_DEPTH))
+	return DeliverySearch.new(get_world_3d(),Transform3D(Basis.IDENTITY,Vector3(delivery.x,0,delivery.z)),RACK_SIZE)
+
+func request_delivery(index: int, quantity := 1, mode := "single", vehicle := false) -> Dictionary:
+	if busy():
+		return rejected("REQUEST ALREADY PROCESSING")
+	if mode not in delivery_modes(index,vehicle) or quantity < 1 or quantity > MAX_QUANTITY or (mode == "single" and quantity != 1):
+		return rejected("UNSUPPORTED DELIVERY OR QUANTITY")
+	if not fits_world_limit(quantity+int(mode == "pallet")):
+		return rejected("FACILITY ARTICLE LIMIT REACHED")
+	var entry := vehicle_catalog[index] if vehicle else catalog[index]
+	var hall: bool = vehicle or mode != "single" or entry.get("industrial",false)
+	var finder := search(hall)
+	if finder == null:
+		return rejected("DELIVERY AREA UNAVAILABLE")
+	if finder.congested:
+		return rejected("DELIVERY AREA TOO CONGESTED",finder.probes)
+	var rows: Array[Dictionary] = []
+	if mode == "pallet":
+		rows = plan_pallet(finder,entry,quantity)
+	else:
+		var profile := contact_profile(entry)
+		var bounds: AABB = profile.bounds
+		var y := -bounds.position.y + (0.025 if vehicle or mode == "loose" else 0.05)
+		if not hall:
+			y = maxf(delivery.y,-bounds.position.y+0.005)
+		for i in quantity:
+			var headings: Array = [0.0,PI/2.0,PI/12.0,-PI/12.0]
+			if mode == "loose" and i % 3:
+				headings.push_front(deg_to_rad(5.0 if i%3 == 1 else -5.0))
+			var site := finder.find_site(bounds,y,headings,profile.shapes)
+			if site.is_empty():
+				break
+			rows.append({"entry":entry,"pose":site.pose})
+	if rows.size() != quantity + int(mode == "pallet"):
+		return rejected("BULK DELIVERY REQUIRES ADDITIONAL CLEARANCE" if mode != "single" else "DELIVERY AREA FULL",finder.probes)
+	# No physics tick or input callback runs between preflight and commit.
+	set_meta(&"last_dispense_frame",Engine.get_physics_frames())
+	var parts: Array[InteractableObject] = []
+	var pallet: InteractableObject
+	for row in rows:
+		var body := create_article(row.entry,next_id,row.pose)
+		if mode != "single":
+			body.lock_rotation = false
+		if mode == "pallet" and pallet == null:
+			pallet = body
+		else:
+			parts.append(body)
+	return {"ok":true,"error":"","parts":parts,"pallet":pallet,"probes":finder.probes}
+
+func plan_pallet(finder: DeliverySearch, entry: Dictionary, quantity: int) -> Array[Dictionary]:
+	var rows := DeliverySkid.plan(entry,quantity)
+	if rows.is_empty():
+		return []
+	var envelope: AABB
+	for row: Dictionary in rows:
+		var bounds: AABB = row.pose*contact_profile(row.entry).bounds
+		envelope = envelope.merge(bounds) if envelope.has_volume() else bounds
+	var site := finder.find_site(envelope,0.0,[0.0,PI/2.0])
+	if site.is_empty():
+		return []
+	for row: Dictionary in rows:
+		row.pose = site.pose*row.pose
+	return rows
+
+func contact_profile(entry: Dictionary) -> Dictionary:
+	if not entry.has("module_kind"):
+		return {"bounds":AABB(-entry.size*0.5,entry.size),"shapes":entry.shapes}
+	if not _vehicle_profiles.has(entry.recipe):
+		# Sample the module's real chassis, axle and casing once per recipe.
+		var module := VehicleModule.new()
+		module.configure(entry)
+		var bounds: AABB
+		for child in module.get_children():
+			if child is CollisionShape3D:
+				var own: AABB = child.transform*child.shape.get_debug_mesh().get_aabb()
+				bounds = bounds.merge(own) if bounds.has_volume() else own
+		module.free()
+		# Keep the volume between the hub, yoke and flange clear of other cargo.
+		_vehicle_profiles[entry.recipe] = {"bounds":bounds,"shapes":[]}
+	return _vehicle_profiles[entry.recipe]
+
+func reserve_reference(member_count: int) -> Dictionary:
+	if busy():
+		return rejected("REQUEST ALREADY PROCESSING")
+	if not fits_world_limit(member_count):
+		return rejected("FACILITY ARTICLE LIMIT REACHED")
+	var finder := search(true)
+	if finder == null:
+		return rejected("DELIVERY AREA UNAVAILABLE")
+	if finder.congested:
+		return rejected("DELIVERY AREA TOO CONGESTED",finder.probes)
+	var bounds := AABB(Vector3(-0.50,0.003,-0.69),Vector3(1.0,1.22,1.38))
+	var site := finder.find_site(bounds,0.0,[0.0,PI/2.0])
+	if site.is_empty():
+		return rejected("MOVE VEHICLE OR STOCK TO CLEAR REFERENCE JIG",finder.probes)
+	set_meta(&"last_dispense_frame",Engine.get_physics_frames())
+	return {"ok":true,"pose":site.pose}
 
 ## Rebuild directly from the same stock recipe without dispensing at an occupied pad.
 func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> InteractableObject:
-	var part := InteractableObject.new()
+	var part: InteractableObject = VehicleModule.new() if entry.has("module_kind") else InteractableObject.new()
 	part.name = "Scrap_%d" % serial
 	part.definition = ObjectDefinition.new()
 	part.definition.object_id = StringName("RD-SCRAP-%d" % serial)
 	part.definition.display_name = entry.title
 	part.definition.mass_kg = entry.mass
 	part.definition.properties["inventory_icon"] = entry.icon
-	part.definition.properties[&"center_of_mass_local"] = entry.center_of_mass
+	part.definition.properties[&"center_of_mass_local"] = entry.get("center_of_mass", Vector3.ZERO)
 	part.definition.mobility = ObjectDefinition.Mobility.MOVABLE
 	part.definition.description = "%s %s." % [
 		entry.get("description", "Rigid steel development stock."), dimensions(entry.size)]
 	# Report one point to retain the individual exterior manifolds of the
 	# compound section in Jolt. No contact monitor or event callbacks are needed.
-	if entry.category in ["Round tubing", "Square tubing", "Angle iron"]:
+	if entry.category in ["Round tubing", "Square tubing", "Angle iron"] or entry.recipe == DeliverySkid.ID:
 		part.max_contacts_reported = 1
+	# A plate is one box when loose. Its thin upper face needs separate
+	# contacts when combined with other shapes on a fabricated chassis.
+	if entry.category == "Flat plate":
+		part.set_meta(FasteningSystem.SUPPORT_FACE,true)
 	part.set_meta(PROVENANCE, true)
 	part.set_meta(&"stock_recipe", entry.recipe)
 	next_id = maxi(next_id, serial + 1)
 	var origin := pattern_origin(part.definition.object_id)
-	for component: Array in entry.shapes:
+	if part is VehicleModule:
+		part.configure(entry)
+	for component: Array in entry.get("shapes", []):
 		var collision := CollisionShape3D.new()
 		collision.name = "CollisionShape3D" if part.get_child_count() == 0 else "StockCollider"
 		collision.shape = component[0]
@@ -67,6 +191,8 @@ func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> Intera
 		part.add_child(collision, true)
 		if component[1] != null:
 			add_model(part, component[1], component[2], origin)
+	if entry.recipe == DeliverySkid.ID:
+		DeliverySkid.mark_lift_points(part)
 	if entry.has("mesh"):
 		add_model(part, entry.mesh, Transform3D.IDENTITY, origin)
 	# Use the same world parent as authored loose parts.
@@ -76,19 +202,6 @@ func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> Intera
 		# Industrial articles are free bodies on delivery, including roll around bar stock.
 		part.lock_rotation = false
 	return part
-
-func industrial_pad_occupied() -> bool:
-	# Reserve the floor footprint too, including stock thinner than the delivery gap.
-	var occupancy := BoxShape3D.new()
-	occupancy.size = Vector3(INDUSTRIAL_PAD_WIDTH, 0.90, INDUSTRIAL_PAD_DEPTH)
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = occupancy
-	var center := INDUSTRIAL_PAD + Vector3.UP * 0.455
-	query.transform = industrial_delivery_hall.global_transform * Transform3D(Basis.IDENTITY, center)
-	query.collision_mask = DELIVERY_MASK
-	query.margin = 0.001
-	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
-
 
 static func pattern_origin(id: StringName) -> Vector3:
 	# Keep each coordinate small enough for stable interpolation on the

@@ -37,7 +37,11 @@ func run() -> void:
 	var pad := hall.to_global(ScrapSupply.INDUSTRIAL_PAD)
 	actor.global_position = pad + Vector3.UP * 0.025
 	await frames(4)
-	check(supply.dispense(27) == null, "A person occupying the hall pad blocks industrial delivery")
+	var beside_otis := supply.dispense(27)
+	check(beside_otis != null and absf(beside_otis.global_position.z-pad.z)>0.28,
+		"A long bar can arrive in a separate lane while Otis occupies the middle of the hall pad")
+	if beside_otis != null:
+		beside_otis.queue_free()
 	actor.global_position = Vector3(-4.8, 0.02, 4.05)
 	await frames(4)
 	var rack := facility.get_node("DevelopmentScrapRack") as InteractableObject
@@ -83,7 +87,11 @@ func run() -> void:
 			and props.local_center.length() < 0.0001 and props.world_center().is_equal_approx(part.global_position),
 			"Standard mass properties report a centered, liftable body")
 		await frames(36)
-		check(supply.dispense(index) == null, "The delivery pad detects even thin stock after it settles")
+		var neighbor := supply.dispense(index)
+		check(neighbor != null and neighbor.global_position.distance_to(part.global_position)>0.10,
+			"The delivery reserves a separate position around settled stock including the thin flat bar")
+		if neighbor != null:
+			neighbor.queue_free()
 		var state := PhysicsServer3D.body_get_direct_state(part.get_rid())
 		var inverse_inertia := state.inverse_inertia
 		check(inverse_inertia.is_finite() and inverse_inertia.x > 0.0 and inverse_inertia.y > 0.0 and inverse_inertia.z > 0.0,

@@ -1,0 +1,9037 @@
+{"sha256":"2369ad74a83f1fe6abd1cb99b11e3791324fc7c2d014746e3c7721c0da19093e","world":
+{
+	"administration": {
+		"brightness": 0.82,
+		"elapsed": 54751,
+		"events": [],
+		"inspections": {},
+		"messages": [
+			{
+				"body": "Otis, your presence in the Facility has been recorded. Proceed with your assigned work. Orientation is considered complete upon receipt of this notice.",
+				"event_id": "",
+				"id": "MSG-001",
+				"read": false,
+				"sender": "Facility Administration",
+				"subject": "Personnel Orientation",
+				"time_ms": 0.0
+			},
+			{
+				"body": "Issued equipment remains Facility property. Returning a wrench to the wrong drawer counts as an unauthorized departmental transfer.",
+				"event_id": "",
+				"id": "MSG-002",
+				"read": false,
+				"sender": "Maintenance Administration",
+				"subject": "Equipment Allocation Procedures",
+				"time_ms": 0.0
+			},
+			{
+				"body": "Keep powered barrier paths clear. A barrier that has stopped moving may resume without further administrative notice.",
+				"event_id": "",
+				"id": "MSG-003",
+				"read": false,
+				"sender": "Security Administration",
+				"subject": "Barrier Operating Requirements",
+				"time_ms": 0.0
+			}
+		],
+		"requests": []
+	},
+	"connections": {
+		"bolts": [
+			{
+				"a": "RD-SCRAP-2",
+				"b": "RD-SCRAP-1",
+				"back": [
+					-0.1400001049041748,
+					0.016999980434775352,
+					0.0
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 0,
+				"group": 1,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.008999992161989212,
+						0.0
+					]
+				],
+				"id": 41,
+				"length": 0.02777574419975281,
+				"load": 0.0,
+				"root": "RD-SCRAP-2",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-9",
+				"b": "RD-SCRAP-8",
+				"back": [
+					-0.3509998321533203,
+					0.017000000923871994,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 2,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.017000000923871994,
+						0.009000003337860107,
+						0.07999992370605469
+					]
+				],
+				"id": 42,
+				"length": 0.04599998354911804,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-9",
+				"b": "RD-SCRAP-10",
+				"back": [
+					0.0,
+					0.21000000834465027,
+					0.03800010681152344
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 3,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.2800000011920929,
+						0.009000003337860107,
+						0.03800010681152344
+					]
+				],
+				"id": 43,
+				"length": 0.02799997687339783,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-9",
+				"b": "RD-SCRAP-11",
+				"back": [
+					0.0,
+					0.21000000834465027,
+					0.03800010681152344
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 4,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.2800000011920929,
+						0.009000003337860107,
+						0.03800010681152344
+					]
+				],
+				"id": 44,
+				"length": 0.02799997687339783,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-12",
+				"b": "RD-SCRAP-8",
+				"back": [
+					0.07999992370605469,
+					0.017000000923871994,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 5,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.017000000923871994,
+						0.009000003337860107,
+						0.07999992370605469
+					]
+				],
+				"id": 45,
+				"length": 0.04599998354911804,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-13",
+				"b": "RD-SCRAP-8",
+				"back": [
+					0.5110006332397461,
+					0.017000000923871994,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 6,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.017000000923871994,
+						0.009000003337860107,
+						0.07999992370605469
+					]
+				],
+				"id": 46,
+				"length": 0.04599998354911804,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-13",
+				"b": "RD-SCRAP-14",
+				"back": [
+					0.0,
+					0.21000000834465027,
+					0.03800010681152344
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 7,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.2800000011920929,
+						0.009000003337860107,
+						0.03800010681152344
+					]
+				],
+				"id": 47,
+				"length": 0.02799997687339783,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-13",
+				"b": "RD-SCRAP-15",
+				"back": [
+					0.0,
+					0.21000000834465027,
+					0.03800010681152344
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 8,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.2800000011920929,
+						0.009000003337860107,
+						0.03800010681152344
+					]
+				],
+				"id": 48,
+				"length": 0.02799997687339783,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-16",
+				"b": "RD-SCRAP-12",
+				"back": [
+					-0.17499999701976776,
+					0.009000003337860107,
+					-0.15799999237060547
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 9,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.17499999701976776,
+						0.008000016212463379,
+						-0.15799999237060547
+					]
+				],
+				"id": 49,
+				"length": 0.04400003910064697,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-18",
+				"b": "RD-SCRAP-9",
+				"back": [
+					0.25699999928474426,
+					0.009000003337860107,
+					0.0
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 11,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.10799999535083771,
+						0.007999986410140991,
+						0.0
+					]
+				],
+				"id": 51,
+				"length": 0.02600000262260437,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-19",
+				"b": "RD-SCRAP-12",
+				"back": [
+					-0.2290000021457672,
+					0.009000003337860107,
+					-0.06299972534179688
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 12,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.05500000715255737,
+						0.007999986410140991,
+						-0.03299999237060547
+					]
+				],
+				"id": 52,
+				"length": 0.04400000929832459,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-20",
+				"b": "RD-SCRAP-12",
+				"back": [
+					0.33899998664855957,
+					0.009000003337860107,
+					-0.06299972534179688
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 13,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.054999977350234985,
+						0.007999986410140991,
+						-0.03299999237060547
+					]
+				],
+				"id": 53,
+				"length": 0.04400000929832459,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-17",
+				"b": "RD-SCRAP-9",
+				"back": [
+					-0.2980000376701355,
+					0.009000003337860107,
+					9.5367431640625e-07
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 14,
+				"head": [
+					[
+						-8.556220564059913e-06,
+						9.313225746154785e-10,
+						1.0
+					],
+					[
+						1.0000001192092896,
+						4.826166133398146e-10,
+						8.556220564059913e-06
+					],
+					[
+						-3.397673253857647e-10,
+						1.0,
+						-6.984919309616089e-10
+					],
+					[
+						-0.12900003790855408,
+						0.008000016212463379,
+						9.5367431640625e-07
+					]
+				],
+				"id": 50,
+				"length": 0.02600001193583011,
+				"load": 0.0,
+				"root": "RD-SCRAP-9",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-48",
+				"b": "RD-SCRAP-47",
+				"back": [
+					-0.3509998321533203,
+					0.01699995994567871,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 15,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.01699995994567871,
+						0.009000003337860107,
+						0.07999992370605469
+					]
+				],
+				"id": 54,
+				"length": 0.04599998354911804,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-48",
+				"b": "RD-SCRAP-49",
+				"back": [
+					0.0,
+					0.21000000834465027,
+					0.03800010681152344
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 16,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.2799999713897705,
+						0.009000003337860107,
+						0.03800010681152344
+					]
+				],
+				"id": 55,
+				"length": 0.02799997687339783,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-48",
+				"b": "RD-SCRAP-50",
+				"back": [
+					0.0,
+					0.21000000834465027,
+					0.03800010681152344
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 17,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.2799999713897705,
+						0.009000003337860107,
+						0.03800010681152344
+					]
+				],
+				"id": 56,
+				"length": 0.02799997687339783,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-51",
+				"b": "RD-SCRAP-47",
+				"back": [
+					0.07999992370605469,
+					0.01699995994567871,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 18,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.01699995994567871,
+						0.009000003337860107,
+						0.07999992370605469
+					]
+				],
+				"id": 57,
+				"length": 0.04599998354911804,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-52",
+				"b": "RD-SCRAP-47",
+				"back": [
+					0.5110006332397461,
+					0.01699995994567871,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 19,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.01699995994567871,
+						0.009000003337860107,
+						0.07999992370605469
+					]
+				],
+				"id": 58,
+				"length": 0.04599998354911804,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-52",
+				"b": "RD-SCRAP-53",
+				"back": [
+					0.0,
+					0.21000000834465027,
+					0.03800010681152344
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 20,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.2799999713897705,
+						0.009000003337860107,
+						0.03800010681152344
+					]
+				],
+				"id": 59,
+				"length": 0.02799997687339783,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-52",
+				"b": "RD-SCRAP-54",
+				"back": [
+					0.0,
+					0.21000000834465027,
+					0.03800010681152344
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 21,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.2799999713897705,
+						0.009000003337860107,
+						0.03800010681152344
+					]
+				],
+				"id": 60,
+				"length": 0.02799997687339783,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-55",
+				"b": "RD-SCRAP-51",
+				"back": [
+					-0.17499995231628418,
+					0.009000003337860107,
+					-0.15799999237060547
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 22,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.17499995231628418,
+						0.008000016212463379,
+						-0.15799999237060547
+					]
+				],
+				"id": 61,
+				"length": 0.04400003910064697,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-56",
+				"b": "RD-SCRAP-48",
+				"back": [
+					-0.2980000972747803,
+					0.009000003337860107,
+					0.0
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 23,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.12900018692016602,
+						0.008000016212463379,
+						0.0
+					]
+				],
+				"id": 62,
+				"length": 0.02600003242492676,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-57",
+				"b": "RD-SCRAP-48",
+				"back": [
+					0.2569999694824219,
+					0.009000003337860107,
+					0.0
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 24,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.10800004005432129,
+						0.007999986410140991,
+						0.0
+					]
+				],
+				"id": 63,
+				"length": 0.02600000262260437,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-58",
+				"b": "RD-SCRAP-51",
+				"back": [
+					-0.22900009155273438,
+					0.009000003337860107,
+					-0.06299972534179688
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 25,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.05499982833862305,
+						0.007999986410140991,
+						-0.03299999237060547
+					]
+				],
+				"id": 64,
+				"length": 0.04400000929832459,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-59",
+				"b": "RD-SCRAP-51",
+				"back": [
+					0.33899998664855957,
+					0.009000003337860107,
+					-0.06299972534179688
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 26,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.05500006675720215,
+						0.007999986410140991,
+						-0.03299999237060547
+					]
+				],
+				"id": 65,
+				"length": 0.04400000929832459,
+				"load": 0.0,
+				"root": "RD-SCRAP-48",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-60",
+				"b": "RD-SCRAP-62",
+				"back": [
+					0.0,
+					0.26999998092651367,
+					0.0
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 28,
+				"head": [
+					[
+						0.0,
+						1.0,
+						7.54978870531886e-08
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						7.54978870531886e-08,
+						-1.0
+					],
+					[
+						0.2850000858306885,
+						0.0,
+						-0.009000003337860107
+					]
+				],
+				"id": 67,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-63",
+				"b": "RD-SCRAP-64",
+				"back": [
+					0.0,
+					0.26999998092651367,
+					0.0
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 29,
+				"head": [
+					[
+						0.0,
+						1.0,
+						7.54978870531886e-08
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						7.54978870531886e-08,
+						-1.0
+					],
+					[
+						-0.2849999666213989,
+						0.0,
+						-0.009000003337860107
+					]
+				],
+				"id": 68,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-63",
+				"b": "RD-SCRAP-65",
+				"back": [
+					0.0,
+					0.26999998092651367,
+					0.0
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 30,
+				"head": [
+					[
+						0.0,
+						1.0,
+						7.54978870531886e-08
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						7.54978870531886e-08,
+						-1.0
+					],
+					[
+						0.2850000858306885,
+						0.0,
+						-0.009000003337860107
+					]
+				],
+				"id": 69,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-60",
+				"b": "RD-SCRAP-77",
+				"back": [
+					0.0,
+					0.26999998092651367,
+					0.0
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 31,
+				"head": [
+					[
+						0.0,
+						1.0,
+						7.54978870531886e-08
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						7.54978870531886e-08,
+						-1.0
+					],
+					[
+						-0.2849999666213989,
+						0.0,
+						-0.009000003337860107
+					]
+				],
+				"id": 70,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-66",
+				"b": "RD-SCRAP-60",
+				"back": [
+					-0.23500001430511475,
+					0.0,
+					-0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 32,
+				"head": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.43000030517578125,
+						0.0,
+						0.009000003337860107
+					]
+				],
+				"id": 71,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-66",
+				"b": "RD-SCRAP-63",
+				"back": [
+					-0.23500001430511475,
+					0.0,
+					-0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 33,
+				"head": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.43000030517578125,
+						0.0,
+						0.009000003337860107
+					]
+				],
+				"id": 72,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-67",
+				"b": "RD-SCRAP-60",
+				"back": [
+					0.2349998950958252,
+					0.0,
+					-0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 35,
+				"head": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.43000030517578125,
+						0.0,
+						0.009000003337860107
+					]
+				],
+				"id": 74,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-67",
+				"b": "RD-SCRAP-63",
+				"back": [
+					0.2349998950958252,
+					0.0,
+					-0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 36,
+				"head": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.43000030517578125,
+						0.0,
+						0.009000003337860107
+					]
+				],
+				"id": 75,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-66",
+				"b": "RD-SCRAP-68",
+				"back": [
+					-0.23500001430511475,
+					0.0,
+					-0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 38,
+				"head": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.009000003337860107
+					]
+				],
+				"id": 77,
+				"length": 0.04600001335144043,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-67",
+				"b": "RD-SCRAP-68",
+				"back": [
+					0.2349998950958252,
+					0.0,
+					-0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 39,
+				"head": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.009000003337860107
+					]
+				],
+				"id": 78,
+				"length": 0.04600001335144043,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-69",
+				"b": "RD-SCRAP-66",
+				"back": [
+					-0.36999988555908203,
+					0.0,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 40,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.23500001430511475,
+						0.009000003337860107,
+						0.06000041961669922
+					]
+				],
+				"id": 79,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-69",
+				"b": "RD-SCRAP-67",
+				"back": [
+					-0.36999988555908203,
+					0.0,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 41,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.2349998950958252,
+						0.009000003337860107,
+						0.06000041961669922
+					]
+				],
+				"id": 80,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-70",
+				"b": "RD-SCRAP-66",
+				"back": [
+					0.06000041961669922,
+					0.0,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 42,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.23500001430511475,
+						0.009000003337860107,
+						0.06000041961669922
+					]
+				],
+				"id": 81,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-70",
+				"b": "RD-SCRAP-67",
+				"back": [
+					0.06000041961669922,
+					0.0,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 43,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.2349998950958252,
+						0.009000003337860107,
+						0.06000041961669922
+					]
+				],
+				"id": 82,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-71",
+				"b": "RD-SCRAP-66",
+				"back": [
+					0.48999977111816406,
+					0.0,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 46,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.23500001430511475,
+						0.009000003337860107,
+						0.05999946594238281
+					]
+				],
+				"id": 85,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-71",
+				"b": "RD-SCRAP-67",
+				"back": [
+					0.48999977111816406,
+					0.0,
+					0.009000003337860107
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 47,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.2349998950958252,
+						0.009000003337860107,
+						0.05999946594238281
+					]
+				],
+				"id": 86,
+				"length": 0.028000006675720217,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-72",
+				"b": "RD-SCRAP-71",
+				"back": [
+					-0.1809999942779541,
+					-0.009000003337860107,
+					-0.17100048065185547
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 49,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.1809999942779541,
+						0.008000016212463379,
+						-0.026000022888183594
+					]
+				],
+				"id": 88,
+				"length": 0.044000039100646975,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-73",
+				"b": "RD-SCRAP-70",
+				"back": [
+					-0.17499995231628418,
+					0.009000003337860107,
+					-0.15799999237060547
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 50,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.17499995231628418,
+						0.007999956607818604,
+						-0.15799999237060547
+					]
+				],
+				"id": 89,
+				"length": 0.02599991321563721,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-74",
+				"b": "RD-SCRAP-69",
+				"back": [
+					0.247999906539917,
+					0.009000003337860107,
+					0.03800010681152344
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 51,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.10799980163574219,
+						0.008000016212463379,
+						0.03800010681152344
+					]
+				],
+				"id": 90,
+				"length": 0.025999972820281984,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-75",
+				"b": "RD-SCRAP-70",
+				"back": [
+					-0.2369999885559082,
+					0.009000003337860107,
+					-0.03299999237060547
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 52,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.05500006675720215,
+						0.008000016212463379,
+						-0.03299999237060547
+					]
+				],
+				"id": 91,
+				"length": 0.025999972820281984,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			},
+			{
+				"a": "RD-SCRAP-76",
+				"b": "RD-SCRAP-70",
+				"back": [
+					0.3470001220703125,
+					0.009000003337860107,
+					-0.03299999237060547
+				],
+				"broken": false,
+				"gone_a": false,
+				"gone_b": false,
+				"grade": 1,
+				"group": 53,
+				"head": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.05500006675720215,
+						0.008000016212463379,
+						-0.03299999237060547
+					]
+				],
+				"id": 92,
+				"length": 0.025999972820281984,
+				"load": 0.0,
+				"root": "RD-SCRAP-69",
+				"source": ""
+			}
+		],
+		"crane": {
+			"angular": [
+				0.0,
+				0.0,
+				0.0
+			],
+			"bridge": [
+				9.657370567321776,
+				0.0,
+				0
+			],
+			"events": [
+				{
+					"axis": "bridge",
+					"components": [
+						"bridge_drive_a",
+						"bridge_drive_b",
+						"trolley_drive_a"
+					],
+					"fault": "Repeated high-speed bridge travel into the negative end stop.",
+					"side": -1,
+					"speed": 1.45
+				}
+			],
+			"hoist": [
+				4.286361789703369,
+				4.286361789703369,
+				0.0,
+				false
+			],
+			"hook": [
+				[
+					1.0,
+					0.0,
+					0.0
+				],
+				[
+					0.0,
+					1.0,
+					0.0
+				],
+				[
+					0.0,
+					0.0,
+					1.0
+				],
+				[
+					0.26444125175476074,
+					4.281798839569092,
+					15.856470108032227
+				]
+			],
+			"impacts": 0,
+			"linear": [
+				-0.0025187998544424772,
+				-1.6137957572937012e-05,
+				0.0024798898957669735
+			],
+			"parts": {
+				"bridge_drive_a": {
+					"condition": 2,
+					"fault": "Repeated high-speed bridge travel into the negative end stop."
+				},
+				"bridge_drive_b": {
+					"condition": 1,
+					"fault": "Repeated high-speed bridge travel into the negative end stop."
+				},
+				"bridge_roller_a": {
+					"condition": 0,
+					"fault": ""
+				},
+				"bridge_roller_b": {
+					"condition": 0,
+					"fault": ""
+				},
+				"hoist_brake": {
+					"condition": 0,
+					"fault": ""
+				},
+				"hoist_motor": {
+					"condition": 0,
+					"fault": ""
+				},
+				"trolley_drive_a": {
+					"condition": 1,
+					"fault": "Repeated high-speed bridge travel into the negative end stop."
+				},
+				"trolley_drive_b": {
+					"condition": 0,
+					"fault": ""
+				}
+			},
+			"strap": {
+				"additional_legs": [
+					{
+						"hook_point": [
+							0.0,
+							-0.3399999141693115,
+							0.0
+						],
+						"length": 2.4272250461578366,
+						"member": "RD-SCRAP-20",
+						"point": [
+							9.5367431640625e-07,
+							0.08500000834465027,
+							0.0
+						],
+						"root_point": [
+							0.28400325775146484,
+							0.10199975967407227,
+							0.4010000228881836
+						]
+					}
+				],
+				"free_center": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"free_center_mode": 0,
+				"free_lock": false,
+				"hook_point": [
+					0.0,
+					-0.3399999141693115,
+					0.0
+				],
+				"length": 2.4025011348724363,
+				"member": "RD-SCRAP-19",
+				"point": [
+					0.0,
+					0.0849999487400055,
+					0.0
+				],
+				"root": "RD-SCRAP-9",
+				"root_point": [
+					-0.2839994430541992,
+					0.10199975967407227,
+					0.4010000228881836
+				]
+			},
+			"trolley": [
+				0.26343804597854614,
+				0.0,
+				0
+			]
+		},
+		"next_bolt": 93,
+		"next_group": 54
+	},
+	"entities": {
+		"authored": {
+			"RD-CRATE-001": "object",
+			"RD-FIX-BASE": "component",
+			"RD-FIX-BATTERY": "component",
+			"RD-GEN-001": "component",
+			"RD-GEN-CORE": "component",
+			"RD-GEN-PANEL": "component",
+			"RD-LOAD-001": "object",
+			"RD-OC01-REMOTE": "object",
+			"RD-RAM-CONTROLS": "object",
+			"RD-SCRAP-RACK": "object",
+			"RD-TERM-001": "object",
+			"RD-UNI-BOLT": "gun",
+			"RD-WEIGHT-001": "object",
+			"RD-WRENCH-001": "object",
+			"RD016-BELT": "belt",
+			"RD016-DEEP": "pouch",
+			"RD016-GAUGE": "object",
+			"RD016-HAMMER": "object",
+			"RD016-P1": "pouch",
+			"RD016-P2": "pouch",
+			"RD016-PLUG": "object",
+			"RD016-SPARE1": "pouch",
+			"RD016-SPARE2": "pouch",
+			"RD016-SPAREW": "pouch",
+			"RD016-UHOL": "socket",
+			"RD016-UNI": "gun",
+			"RD016-WHOL": "pouch",
+			"RD016-WRENCH": "object",
+			"RD016B-BIN": "container",
+			"RD016B-COVER": "object",
+			"RD016B-FITTINGS": "object",
+			"RD016B-GAUGE": "object",
+			"RD016B-LOCKER": "container",
+			"RD016B-PARTS": "container",
+			"RD016B-SEARCH-POUCH": "pouch",
+			"RD016B-SHIM": "object",
+			"RD016B-SPACER": "object",
+			"RD017-CRATE": "container",
+			"RD017-SHIMS": "object",
+			"RD017-TOOLS": "container",
+			"RD018-AURORA": "object",
+			"oc01_service_bridge_drive_a": "object",
+			"oc01_service_bridge_drive_b": "object",
+			"oc01_service_bridge_roller_a": "object",
+			"oc01_service_bridge_roller_b": "object",
+			"oc01_service_hoist_brake": "object",
+			"oc01_service_hoist_motor": "object",
+			"oc01_service_trolley_drive_a": "object",
+			"oc01_service_trolley_drive_b": "object"
+		},
+		"bindings": {
+			"2": "RD016-UHOL",
+			"3": "RD016-WHOL",
+			"4": "RD016-P2",
+			"8": "RD016-WHOL",
+			"9": "RD016-UHOL"
+		},
+		"hand_origin": "RD016-WHOL",
+		"next_scrap_id": 79,
+		"records": {
+			"RD-CRATE-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Sealed",
+				"definition": "RD-CRATE-001",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 35.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-2.5,
+						0.6499999761581421,
+						-0.5
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-FIX-BASE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD-FIX-BASE",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 70.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-4.599999904632568,
+						0.3100000023841858,
+						-2.700000047683716
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-FIX-BATTERY": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "RD-FIX-BATTERY",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 2.0,
+				"mobility": -1,
+				"owner": "mount:battery_socket",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-4.599999904632568,
+						0.4300000071525574,
+						-2.2699999809265137
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "mechanical"
+			},
+			"RD-GEN-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "RD-GEN-001",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 240.0,
+				"mobility": -1,
+				"owner": "mount:floor_anchors",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.700000047683716,
+						0.7999999523162842,
+						-2.5
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "mechanical"
+			},
+			"RD-GEN-CORE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "RD-GEN-CORE",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 12.0,
+				"mobility": -1,
+				"owner": "mount:power_module",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						3.2100000381469727,
+						0.8399999737739563,
+						-1.6700000762939453
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "mechanical"
+			},
+			"RD-GEN-PANEL": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "RD-GEN-PANEL",
+				"frozen": true,
+				"kind": "component",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 4.0,
+				"mobility": -1,
+				"owner": "mount:access_panel",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						3.2100000381469727,
+						0.8399999737739563,
+						-1.5274999141693115
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "mechanical"
+			},
+			"RD-LOAD-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD-LOAD-001",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.10000000149011612,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.700000047683716,
+						0.0,
+						1.399999976158142
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-OC01-REMOTE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD-OC01-REMOTE",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.6499999761581421,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-2.25,
+						1.0674999952316284,
+						6.779999732971191
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-RAM-CONTROLS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD-RAM-CONTROLS",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 45.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-5.340000152587891,
+						0.0,
+						0.7200000286102295
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-SCRAP-1": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "steel_rod_1400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 9.979999542236328,
+				"mobility": -1,
+				"pose": [
+					[
+						-0.8414216637611389,
+						-0.0074081397615373135,
+						0.5403288006782532
+					],
+					[
+						0.020217077806591988,
+						-0.9996351003646851,
+						0.017777523025870323
+					],
+					[
+						0.5399996638298035,
+						0.025882255285978317,
+						0.8412674069404602
+					],
+					[
+						-2.201565742492676,
+						0.027880555018782616,
+						14.664332389831543
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-10": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_1_left",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.0053231604397296906,
+					0.0023561613634228706,
+					-0.004887246526777744
+				],
+				"mass": 6.400000095367432,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.4210835099220276,
+						1.3359572887420654,
+						15.337339401245117
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-11": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_1_right",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.005859582684934139,
+					0.0023151447530835867,
+					-0.005374356638640165
+				],
+				"mass": 6.400000095367432,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.7963007688522339,
+						1.3134634494781494,
+						15.752435684204102
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-12": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_750mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0028765916358679533,
+					-0.012984655797481537,
+					-0.0026751577388495207
+				],
+				"mass": 45.56999969482422,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.26290953159332275,
+						1.4370582103729248,
+						15.863533020019531
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-13": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_750mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.005295424722135067,
+					-0.02664007991552353,
+					-0.004879934713244438
+				],
+				"mass": 45.56999969482422,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						-0.05071210861206055,
+						1.3366113901138306,
+						16.141586303710938
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-14": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_1_right",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.010160625912249088,
+					-0.024954577907919884,
+					-0.009296617470681667
+				],
+				"mass": 6.400000095367432,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						-0.20616304874420166,
+						1.1350719928741455,
+						15.893437385559082
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-15": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_1_left",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.01069682091474533,
+					-0.024996891617774963,
+					-0.009783522225916386
+				],
+				"mass": 6.400000095367432,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.16900813579559326,
+						1.112587571144104,
+						16.308542251586914
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-16": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_seat",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.00247819721698761,
+					-0.013113778084516525,
+					-0.0023134853690862656
+				],
+				"mass": 11.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.2604186236858368,
+						1.453572154045105,
+						15.866684913635254
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-17": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"charge_wh": 179.7490019855422,
+				"condition": "Intact",
+				"definition": "veh_battery_1",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					-0.00010237807873636484,
+					0.0005539394915103912,
+					3.816490061581135e-05
+				],
+				"mass": 8.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.46080437302589417,
+						1.560801386833191,
+						15.463364601135254
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-18": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_cluster",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.00020213794778101146,
+					0.0005305735394358635,
+					-0.0002383575338171795
+				],
+				"mass": 5.5,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.673869788646698,
+						1.5480320453643799,
+						15.699078559875488
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-19": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_eye",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.0020377561450004578,
+					-0.012142648920416832,
+					-0.0019129551947116852
+				],
+				"mass": 1.399999976158142,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.09195214509963989,
+						1.4719728231430054,
+						15.63681697845459
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-2": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_500mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 30.3799991607666,
+				"mobility": -1,
+				"pose": [
+					[
+						-0.8414219617843628,
+						-0.007408123929053545,
+						0.5403279662132263
+					],
+					[
+						0.02021714486181736,
+						-0.9996376037597656,
+						0.01777755655348301
+					],
+					[
+						0.5400003790855408,
+						0.025882313027977943,
+						0.8412667512893677
+					],
+					[
+						-2.083245038986206,
+						0.0031524337828159332,
+						14.589155197143555
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-20": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_eye",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.002581727458164096,
+					-0.012184128165245056,
+					-0.0024069203063845634
+				],
+				"mass": 1.399999976158142,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.4725373387336731,
+						1.4491623640060425,
+						16.057846069335938
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-21": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "solid_block_130mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0028271637856960297,
+					-0.013582511804997921,
+					-0.002630644477903843
+				],
+				"mass": 11.279999732971191,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.12960109114646912,
+						1.3757396936416626,
+						16.175838470458984
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-22": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						3.0,
+						0.03750000149011612,
+						11.199999809265137
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-23": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961903095245361,
+						-0.0009967338992282748,
+						-0.08720029890537262
+					],
+					[
+						0.0010426618391647935,
+						0.9999993443489075,
+						0.00048114871606230736
+					],
+					[
+						0.08719976246356964,
+						-0.0005702361231669784,
+						0.9961906671524048
+					],
+					[
+						0.38624346256256104,
+						0.03733533248305321,
+						15.02757740020752
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-24": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961976408958435,
+						-0.0010041047353297472,
+						0.08711604028940201
+					],
+					[
+						0.0009506223723292351,
+						0.9999993443489075,
+						0.0006554049905389547
+					],
+					[
+						-0.08711663633584976,
+						-0.0005700985202565789,
+						0.9961979389190674
+					],
+					[
+						-0.3861604630947113,
+						0.03733415901660919,
+						15.027580261230469
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-25": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9999995231628418,
+						-0.0010039242915809155,
+						-1.301862812397303e-05
+					],
+					[
+						0.0010039315093308687,
+						0.9999993443489075,
+						0.0005722034838981926
+					],
+					[
+						1.244417126144981e-05,
+						-0.0005722162895835936,
+						0.9999998211860657
+					],
+					[
+						0.7725412845611572,
+						0.03733416646718979,
+						15.013677597045898
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-26": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961903095245361,
+						-0.0009968550875782967,
+						-0.0872003361582756
+					],
+					[
+						0.0010427800007164478,
+						0.9999993443489075,
+						0.00048110983334481716
+					],
+					[
+						0.08719979971647263,
+						-0.0005702077178284526,
+						0.9961906671524048
+					],
+					[
+						-0.7724630832672119,
+						0.037335313856601715,
+						15.699666976928711
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-27": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961976408958435,
+						-0.001004001940600574,
+						0.0871160700917244
+					],
+					[
+						0.000950580055359751,
+						0.9999993443489075,
+						0.0006547090015374124
+					],
+					[
+						-0.08711666613817215,
+						-0.0005694088176824152,
+						0.9961979389190674
+					],
+					[
+						-0.772396445274353,
+						0.037334177643060684,
+						15.867691993713379
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-28": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9999995231628418,
+						-0.0010041928617283702,
+						-1.301986412727274e-05
+					],
+					[
+						0.0010042000794783235,
+						0.9999993443489075,
+						0.0005730594275519252
+					],
+					[
+						1.2444394087651744e-05,
+						-0.0005730722332373261,
+						0.9999998211860657
+					],
+					[
+						-0.7724587917327881,
+						0.037334125488996506,
+						15.528176307678223
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-29": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961903095245361,
+						-0.0009967403020709753,
+						-0.08720025420188904
+					],
+					[
+						0.0010426370427012444,
+						0.9999993443489075,
+						0.0004807938530575484
+					],
+					[
+						0.08719971776008606,
+						-0.0005698803579434752,
+						0.9961906671524048
+					],
+					[
+						-0.7724631428718567,
+						0.0373353436589241,
+						16.035701751708984
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-3": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "angle_iron_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 7.170000076293945,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.06499999761581421,
+						18.200000762939453
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-30": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961976408958435,
+						-0.0010041968198493123,
+						0.08711604028940201
+					],
+					[
+						0.0009507137583568692,
+						0.9999993443489075,
+						0.000655417621601373
+					],
+					[
+						-0.08711663633584976,
+						-0.0005701031186617911,
+						0.9961979389190674
+					],
+					[
+						-0.7723963856697083,
+						0.037334147840738297,
+						15.363625526428223
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-31": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9999995231628418,
+						-0.0010043155634775758,
+						-1.3023310202697758e-05
+					],
+					[
+						0.001004322781227529,
+						0.9999993443489075,
+						0.000570426054764539
+					],
+					[
+						1.245041403308278e-05,
+						-0.00057043886044994,
+						0.9999998211860657
+					],
+					[
+						-0.7724587321281433,
+						0.037334125488996506,
+						16.214162826538086
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-32": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961903095245361,
+						-0.0009968818631023169,
+						-0.08720030635595322
+					],
+					[
+						0.0010428947862237692,
+						0.9999993443489075,
+						0.00048211286775767803
+					],
+					[
+						0.08719976991415024,
+						-0.0005712169222533703,
+						0.9961906671524048
+					],
+					[
+						-0.7724631428718567,
+						0.03733530640602112,
+						15.195600509643555
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-33": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_320mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.390000104904175,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961976408958435,
+						-0.0010039483895525336,
+						0.08711608499288559
+					],
+					[
+						0.0009504842455498874,
+						0.9999993443489075,
+						0.0006551891565322876
+					],
+					[
+						-0.08711668103933334,
+						-0.0005698954919353127,
+						0.9961979389190674
+					],
+					[
+						-0.7723963260650635,
+						0.03733418881893158,
+						16.37175178527832
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-34": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "fabrication_stock_skid",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 110.8499984741211,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						-4.556348812911892e-06,
+						-2.2171336411247466e-07
+					],
+					[
+						4.5563479034171905e-06,
+						1.0,
+						-5.54875259695109e-06
+					],
+					[
+						2.2173865943386772e-07,
+						5.548751687456388e-06,
+						1.0
+					],
+					[
+						2.000006675720215,
+						0.10998893529176712,
+						15.699991226196289
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-35": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "square_tube_400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.004145099315792322,
+					7.4832746577158105e-06,
+					2.2132588128442876e-05
+				],
+				"mass": 11.760000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						4.096659183502197,
+						0.43888556957244873,
+						16.136131286621094
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-36": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "square_tube_400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 11.760000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						3.0,
+						0.044999994337558746,
+						12.199999809265137
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-37": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "square_tube_400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 11.760000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						-1.4303105672297534e-05,
+						3.1582414521835744e-05
+					],
+					[
+						1.4306023331300821e-05,
+						1.0,
+						-9.240063081961125e-05
+					],
+					[
+						-3.158109029754996e-05,
+						9.240108192898333e-05,
+						1.0
+					],
+					[
+						2.0000054836273193,
+						0.22497642040252686,
+						15.64953899383545
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-38": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "square_tube_400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 11.760000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						-4.194101620669244e-06,
+						-7.692749204579741e-05
+					],
+					[
+						4.193452241452178e-06,
+						1.0,
+						-8.43757970869774e-06
+					],
+					[
+						7.692752114962786e-05,
+						8.437257747573312e-06,
+						1.0
+					],
+					[
+						2.000011682510376,
+						0.22498908638954163,
+						15.750457763671875
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-39": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "square_tube_400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 11.760000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						-1.1671391803247388e-05,
+						-2.4180330001399852e-05
+					],
+					[
+						1.1670502317429055e-05,
+						1.0,
+						-3.676472988445312e-05
+					],
+					[
+						2.418075928289909e-05,
+						3.6764446122106165e-05,
+						1.0
+					],
+					[
+						1.9999995231628418,
+						0.22498638927936554,
+						15.851470947265625
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-4": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "industrial_flat_20ft",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 92.62000274658203,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.004762502387166023,
+						19.5
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-40": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "square_tube_400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 11.760000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						-4.488338618102716e-06,
+						1.564548171018032e-07
+					],
+					[
+						4.488339527597418e-06,
+						1.0,
+						-5.599327778327279e-06
+					],
+					[
+						-1.5642969231066672e-07,
+						5.5993286878219806e-06,
+						1.0
+					],
+					[
+						2.0000052452087402,
+						0.22499029338359833,
+						15.952486991882324
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-41": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "square_tube_400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 11.760000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9999997615814209,
+						0.0007210676558315754,
+						6.051684249541722e-05
+					],
+					[
+						-0.0007211774354800582,
+						0.9999980330467224,
+						0.0018339147791266441
+					],
+					[
+						-5.9194349887548015e-05,
+						-0.00183395785279572,
+						0.9999983310699463
+					],
+					[
+						1.999910593032837,
+						0.3147393763065338,
+						15.649701118469238
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-42": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "square_tube_400mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 11.760000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						-0.0001295374968321994,
+						-0.00013674524961970747
+					],
+					[
+						0.00012943671026732773,
+						0.9999997019767761,
+						-0.0007368330261670053
+					],
+					[
+						0.00013684065197594464,
+						0.0007368153310380876,
+						0.9999997019767761
+					],
+					[
+						2.0000483989715576,
+						0.31485864520072937,
+						15.750391960144043
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-43": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_280mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 17.010000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.1637500524520874,
+						0.008999992161989212,
+						15.699999809265137
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-44": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_280mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 17.010000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961947202682495,
+						0.0,
+						-0.08715575933456421
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.08715575933456421,
+						0.0,
+						0.9961947202682495
+					],
+					[
+						-1.1591986417770386,
+						0.008999992161989212,
+						15.699999809265137
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-45": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_280mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 17.010000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9961947202682495,
+						0.0,
+						0.08715575933456421
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-0.08715575933456421,
+						0.0,
+						0.9961947202682495
+					],
+					[
+						-1.1591986417770386,
+						0.008999992161989212,
+						16.168615341186523
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-46": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_280mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 17.010000228881836,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-1.1637500524520874,
+						0.008999992161989212,
+						15.220000267028809
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-47": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_1250mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0041450876742601395,
+					6.2222638916864526e-06,
+					2.2739937776350416e-05
+				],
+				"mass": 13.25,
+				"mobility": -1,
+				"pose": [
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						4.104176998138428,
+						0.36649781465530396,
+						15.702255249023438
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-48": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_750mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.004145033657550812,
+					2.5045935103662487e-07,
+					2.2495403754874133e-05
+				],
+				"mass": 45.56999969482422,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998707175254822,
+						0.00023864056856837124,
+						0.016076181083917618
+					],
+					[
+						-0.00022316539252642542,
+						0.9999995231628418,
+						-0.0009644025703892112
+					],
+					[
+						-0.016076404601335526,
+						0.0009606903186067939,
+						0.9998703002929688
+					],
+					[
+						4.111095905303955,
+						0.3840837776660919,
+						15.271262168884277
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-49": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_1_left",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.004145038314163685,
+					1.8491539321985329e-07,
+					2.5565532268956304e-05
+				],
+				"mass": 6.400000095367432,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						3.8311960697174072,
+						0.16501741111278534,
+						15.267000198364258
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-5": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "industrial_round_20ft",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 218.22999572753906,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-4.110651306615426e-19,
+						0.02857554703950882,
+						20.799999237060547
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-50": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_1_right",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.0041450392454862595,
+					3.223623536996456e-07,
+					2.549431155784987e-05
+				],
+				"mass": 6.400000095367432,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						4.391121864318848,
+						0.16515041887760162,
+						15.275982856750488
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-51": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_750mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.004145087208598852,
+					6.2219996834755875e-06,
+					2.249052340630442e-05
+				],
+				"mass": 45.56999969482422,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						4.1041717529296875,
+						0.3844979405403137,
+						15.70223617553711
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-52": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_750mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.004145140293985605,
+					1.2192760550533421e-05,
+					2.248564487672411e-05
+				],
+				"mass": 45.56999969482422,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						4.097254276275635,
+						0.3849118947982788,
+						16.133153915405273
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-53": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_1_right",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.004145144950598478,
+					1.2126780347898602e-05,
+					2.555577884777449e-05
+				],
+				"mass": 6.400000095367432,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						3.817338705062866,
+						0.16584520041942596,
+						16.128860473632813
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-54": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_1_left",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.004145145881921053,
+					1.2264716133358888e-05,
+					2.5484543584752828e-05
+				],
+				"mass": 6.400000095367432,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						4.377264976501465,
+						0.165979266166687,
+						16.13787841796875
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-55": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_seat",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.004145086742937565,
+					6.22177503828425e-06,
+					2.2254960640566424e-05
+				],
+				"mass": 11.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						4.104176998138428,
+						0.40149831771850586,
+						15.70221996307373
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-56": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"charge_wh": 179.88954809716458,
+				"condition": "Intact",
+				"definition": "veh_battery_1",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.004145032726228237,
+					2.0865660133040365e-07,
+					2.228134144388605e-05
+				],
+				"mass": 8.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						3.942129611968994,
+						0.40104347467422485,
+						15.26852798461914
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-57": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_cluster",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.004145033657550812,
+					2.873195228403347e-07,
+					2.22408925765194e-05
+				],
+				"mass": 5.5,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						4.26009464263916,
+						0.40111929178237915,
+						15.273673057556152
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-58": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_eye",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.004145082551985979,
+					5.735877948609414e-06,
+					2.2291420464171097e-05
+				],
+				"mass": 1.399999976158142,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						3.8206980228424072,
+						0.40140193700790405,
+						15.667627334594727
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-59": {
+				"angular_velocity": [
+					-1.3856290024705231e-05,
+					1.2390430015329912e-07,
+					2.3182764152807067e-08
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_eye",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.004145083483308554,
+					5.876021077710902e-06,
+					2.221917748101987e-05
+				],
+				"mass": 1.399999976158142,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998708367347717,
+						0.0002386405976722017,
+						0.016076181083917618
+					],
+					[
+						-0.00022316590184345841,
+						0.9999996423721313,
+						-0.0009644026285968721
+					],
+					[
+						-0.016076406463980675,
+						0.0009606904350221157,
+						0.9998704195022583
+					],
+					[
+						4.388623237609863,
+						0.401537150144577,
+						15.676791191101074
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-6": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "industrial_w12x50_30ft",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 676.1199951171875,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-1.4351265731349372e-09,
+						0.1537652611732483,
+						22.13829803466797
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-60": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_650mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					-0.00035934356856159866,
+					-4.184838644505362e-07,
+					-0.011297669261693954
+				],
+				"mass": 6.889999866485596,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.017529712989926338,
+						-0.002547412645071745,
+						0.9998431205749512
+					],
+					[
+						-0.0005487582529895008,
+						-0.9999966025352478,
+						-0.0025381827726960182
+					],
+					[
+						1.9916938543319702,
+						0.5056746006011963,
+						10.748330116271973
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-61": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_2_left",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 14.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						5.7646109780762345e-05,
+						-2.304196980787432e-12
+					],
+					[
+						-5.7646109780762345e-05,
+						1.0,
+						1.534883602594822e-13
+					],
+					[
+						2.3042056544048117e-12,
+						-1.5335554549335273e-13,
+						1.0
+					],
+					[
+						3.8000168800354004,
+						0.21399466693401337,
+						10.199999809265137
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-62": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_2_right",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					-0.00041495359619148076,
+					-3.344103447489033e-07,
+					-0.014078453183174133
+				],
+				"mass": 14.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						2.2764971256256104,
+						0.22653189301490784,
+						10.742626190185547
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-63": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_650mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.008036050014197826,
+					-6.503758527287573e-07,
+					-0.011444862000644207
+				],
+				"mass": 6.889999866485596,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.017529712989926338,
+						-0.002547412645071745,
+						0.9998431205749512
+					],
+					[
+						-0.0005487582529895008,
+						-0.9999966025352478,
+						-0.0025381827726960182
+					],
+					[
+						2.0067694187164307,
+						0.5034838914871216,
+						11.608196258544922
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-64": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_2_right",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.008077994920313358,
+					-7.34148898118292e-07,
+					-0.008661244995892048
+				],
+				"mass": 14.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						1.7216602563858032,
+						0.2246285080909729,
+						11.612483978271484
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-65": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_2_left",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.00798043143004179,
+					-5.66302105653449e-07,
+					-0.014225644059479237
+				],
+				"mass": 14.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						2.2915725708007813,
+						0.22434115409851074,
+						11.60249137878418
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-66": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_1250mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0038790153339505196,
+					-6.036394211150764e-07,
+					-0.009077263064682484
+				],
+				"mass": 13.25,
+				"mobility": -1,
+				"pose": [
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						1.764277696609497,
+						0.5226976871490479,
+						11.182428359985352
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-67": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_1250mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0037985658273100853,
+					-4.6523948071808263e-07,
+					-0.013665450736880302
+				],
+				"mass": 13.25,
+				"mobility": -1,
+				"pose": [
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						2.2342052459716797,
+						0.5224606990814209,
+						11.174188613891602
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-68": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_650mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0038383486680686474,
+					-5.344297164810996e-07,
+					-0.011371266096830368
+				],
+				"mass": 6.889999866485596,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.017529712989926338,
+						-0.002547412645071745,
+						0.9998431205749512
+					],
+					[
+						-0.0005487582529895008,
+						-0.9999966025352478,
+						-0.0025381827726960182
+					],
+					[
+						1.9992316961288452,
+						0.5045792460441589,
+						11.178262710571289
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-69": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_750mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					-0.0003584601217880845,
+					-4.1850327647807717e-07,
+					-0.011297852732241154
+				],
+				"mass": 45.56999969482422,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						1.9917136430740356,
+						0.5416744947433472,
+						10.748421669006348
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-7": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "industrial_casting_5t",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 5000.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.3999999761581421,
+						23.400001525878906
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-70": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_750mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0038392324931919575,
+					-5.3444915693035e-07,
+					-0.011371448636054993
+				],
+				"mass": 45.56999969482422,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						1.999251365661621,
+						0.5405791401863098,
+						11.178354263305664
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-71": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_750mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.008036933839321136,
+					-6.503952931780077e-07,
+					-0.011445045471191406
+				],
+				"mass": 45.56999969482422,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						2.006789207458496,
+						0.5394837856292725,
+						11.608287811279297
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-72": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"charge_wh": 719.998222222217,
+				"condition": "Intact",
+				"definition": "veh_battery_2",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.006113382987678051,
+					-5.972665917397535e-07,
+					-0.011411240324378014
+				],
+				"mass": 24.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						-0.0005487590096890926,
+						-0.9999966025352478,
+						-0.0025382263120263815
+					],
+					[
+						-0.017529712989926338,
+						0.002547456184402108,
+						-0.9998431205749512
+					],
+					[
+						2.003326416015625,
+						0.5229856371879578,
+						11.411274909973145
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-73": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_seat",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.00383965577930212,
+					-5.344584792510432e-07,
+					-0.011371535249054432
+				],
+				"mass": 11.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						1.9992607831954956,
+						0.5575790405273438,
+						11.178398132324219
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-74": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_cluster",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					-0.00038200398557819426,
+					-3.772869945350976e-07,
+					-0.012664633803069592
+				],
+				"mass": 5.5,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						2.1317014694213867,
+						0.558603823184967,
+						10.746010780334473
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-75": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_eye",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.003889629617333412,
+					-6.204429610079387e-07,
+					-0.008521001785993576
+				],
+				"mass": 1.399999976158142,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						1.707305669784546,
+						0.557726263999939,
+						11.183516502380371
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-76": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_eye",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					0.003789672628045082,
+					-4.484737701204722e-07,
+					-0.014222070574760437
+				],
+				"mass": 1.399999976158142,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						2.2912158966064453,
+						0.5574318170547485,
+						11.17327880859375
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-77": {
+				"angular_velocity": [
+					2.747629253008199e-07,
+					0.009763604961335659,
+					2.8969566301384475e-07
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "veh_wheel_2_left",
+				"frozen": false,
+				"kind": "vehicle_module",
+				"linear_velocity": [
+					-0.0003173898730892688,
+					-5.022570803703275e-07,
+					-0.00851405318826437
+				],
+				"mass": 14.0,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9998462200164795,
+						-0.0005041785771027207,
+						-0.017531050369143486
+					],
+					[
+						0.0005487574962899089,
+						0.9999966025352478,
+						0.0025381390005350113
+					],
+					[
+						0.017529712989926338,
+						-0.002547368872910738,
+						0.9998431205749512
+					],
+					[
+						1.7065846920013428,
+						0.22681924700737,
+						10.752618789672852
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-78": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "solid_block_130mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0029929433949291706,
+					-5.265194999992673e-07,
+					-0.010661163367331028
+				],
+				"mass": 11.279999732971191,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.005277156829834,
+						0.5911806225776672,
+						11.610068321228027
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-8": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_bar_1250mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.003298657713457942,
+					-0.01284770853817463,
+					-0.0030583194456994534
+				],
+				"mass": 13.25,
+				"mobility": -1,
+				"pose": [
+					[
+						-0.7276661396026611,
+						-0.233045756816864,
+						0.6451295614242554
+					],
+					[
+						0.6700304746627808,
+						-0.04016086831688881,
+						0.7412462830543518
+					],
+					[
+						-0.14683553576469421,
+						0.9716363549232483,
+						0.18537162244319916
+					],
+					[
+						0.2655542492866516,
+						1.4195630550384521,
+						15.860193252563477
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-9": {
+				"angular_velocity": [
+					0.021903270855545998,
+					-1.4868150174152106e-05,
+					0.02412189170718193
+				],
+				"base_mobility": 1,
+				"condition": "Intact",
+				"definition": "flat_plate_750mm",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.00045797694474458694,
+					0.0006708237342536449,
+					-0.0004705791943706572
+				],
+				"mass": 45.56999969482422,
+				"mobility": -1,
+				"pose": [
+					[
+						0.6700305342674255,
+						-0.0401608869433403,
+						0.7412463426589966
+					],
+					[
+						-0.14683550596237183,
+						0.9716361165046692,
+						0.18537160754203796
+					],
+					[
+						-0.7276663780212402,
+						-0.23304590582847595,
+						0.6451288461685181
+					],
+					[
+						0.5765369534492493,
+						1.5374959707260132,
+						15.58548355102539
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "stock",
+				"where": "world"
+			},
+			"RD-SCRAP-RACK": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD-SCRAP-RACK",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 80.0,
+				"mobility": -1,
+				"pose": [
+					[
+						-1.0,
+						0.0,
+						8.742277657347586e-08
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-8.742277657347586e-08,
+						0.0,
+						-1.0
+					],
+					[
+						-4.800000190734863,
+						1.2200000286102295,
+						5.760000228881836
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-TERM-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Operational",
+				"definition": "RD-TERM-001",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 78.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						1.600000023841858,
+						-5.800000190734863
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-UNI-BOLT": {
+				"ammo": {
+					"grade": 0,
+					"reserve": [],
+					"rounds": [
+						{
+							"grade": 0,
+							"id": 1
+						},
+						{
+							"grade": 0,
+							"id": 2
+						},
+						{
+							"grade": 0,
+							"id": 3
+						},
+						{
+							"grade": 0,
+							"id": 4
+						},
+						{
+							"grade": 0,
+							"id": 5
+						},
+						{
+							"grade": 0,
+							"id": 6
+						},
+						{
+							"grade": 0,
+							"id": 7
+						},
+						{
+							"grade": 0,
+							"id": 8
+						},
+						{
+							"grade": 0,
+							"id": 9
+						},
+						{
+							"grade": 0,
+							"id": 10
+						},
+						{
+							"grade": 0,
+							"id": 11
+						},
+						{
+							"grade": 0,
+							"id": 12
+						},
+						{
+							"grade": 0,
+							"id": 13
+						},
+						{
+							"grade": 0,
+							"id": 14
+						},
+						{
+							"grade": 0,
+							"id": 15
+						},
+						{
+							"grade": 0,
+							"id": 16
+						},
+						{
+							"grade": 0,
+							"id": 17
+						},
+						{
+							"grade": 0,
+							"id": 18
+						},
+						{
+							"grade": 0,
+							"id": 19
+						},
+						{
+							"grade": 0,
+							"id": 20
+						}
+					]
+				},
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD-UNI-BOLT",
+				"frozen": false,
+				"kind": "gun",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.8500000238418579,
+						0.10999999195337296,
+						1.850000023841858
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-WEIGHT-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD-WEIGHT-001",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 8.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						4.400000095367432,
+						0.11499999463558197,
+						2.0999999046325684
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD-WRENCH-001": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD-WRENCH-001",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.6000000238418579,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.0,
+						0.03999999910593033,
+						-1.25
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD016-BELT": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 6,
+				"condition": "Intact",
+				"definition": "RD016-BELT",
+				"frozen": true,
+				"kind": "belt",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 1.340000033378601,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.8,
+				"where": "worn"
+			},
+			"RD016-DEEP": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 2,
+				"condition": "Intact",
+				"definition": "RD016-DEEP",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-6.330989837646484,
+						1.0490000247955322,
+						19.93000030517578
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.4,
+				"where": "world"
+			},
+			"RD016-GAUGE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016-GAUGE",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.013500001281499863,
+						0.020500000566244125,
+						-0.05450000613927841
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.3499999940395355,
+				"mobility": -1,
+				"order": 1,
+				"owner": "RD017-TOOLS",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016-HAMMER": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016-HAMMER",
+				"frozen": true,
+				"internal_pose": [
+					[
+						-4.371138828673793e-08,
+						0.0,
+						-1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						1.0,
+						0.0,
+						-4.371138828673793e-08
+					],
+					[
+						-0.04999999701976776,
+						0.029000001028180122,
+						-0.004499994218349457
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.8999999761581421,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016-P2",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016-P1": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cell": 3,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016-P1",
+				"direction": 0,
+				"frozen": true,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.27000001072883606,
+				"mobility": -1,
+				"owner": "RD016-BELT",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "mount"
+			},
+			"RD016-P2": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 2,
+				"condition": "Intact",
+				"definition": "RD016-P2",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 1.2999999523162842,
+				"mobility": -1,
+				"pose": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-1.0,
+						0.0,
+						0.0
+					],
+					[
+						-8.75,
+						1.3657201528549194,
+						14.399999618530273
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.4,
+				"where": "world"
+			},
+			"RD016-PLUG": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016-PLUG",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 24.399999618530273,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-7.859999656677246,
+						1.024999976158142,
+						19.75
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "world"
+			},
+			"RD016-SPARE1": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016-SPARE1",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.27000001072883606,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-6.369999885559082,
+						1.0140000581741333,
+						19.380001068115234
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "world"
+			},
+			"RD016-SPARE2": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 2,
+				"condition": "Intact",
+				"definition": "RD016-SPARE2",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-5.909999847412109,
+						1.0190000534057617,
+						19.82000160217285
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.4,
+				"where": "world"
+			},
+			"RD016-SPAREW": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016-SPAREW",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.27000001072883606,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-7.5,
+						1.0090000629425049,
+						19.829999923706055
+					]
+				],
+				"reversible": false,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "world"
+			},
+			"RD016-UHOL": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 2,
+				"condition": "Intact",
+				"definition": "RD016-UHOL",
+				"frozen": true,
+				"kind": "socket",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.4000000953674316,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"reversible": false,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.4,
+				"where": "chassis"
+			},
+			"RD016-UNI": {
+				"ammo": {
+					"grade": 0,
+					"reserve": [],
+					"rounds": [
+						{
+							"grade": 0,
+							"id": 21
+						},
+						{
+							"grade": 0,
+							"id": 22
+						},
+						{
+							"grade": 0,
+							"id": 23
+						},
+						{
+							"grade": 0,
+							"id": 24
+						},
+						{
+							"grade": 0,
+							"id": 25
+						},
+						{
+							"grade": 0,
+							"id": 26
+						},
+						{
+							"grade": 0,
+							"id": 27
+						},
+						{
+							"grade": 0,
+							"id": 28
+						},
+						{
+							"grade": 0,
+							"id": 29
+						},
+						{
+							"grade": 0,
+							"id": 30
+						},
+						{
+							"grade": 0,
+							"id": 31
+						},
+						{
+							"grade": 0,
+							"id": 32
+						},
+						{
+							"grade": 0,
+							"id": 33
+						},
+						{
+							"grade": 0,
+							"id": 34
+						},
+						{
+							"grade": 0,
+							"id": 35
+						},
+						{
+							"grade": 0,
+							"id": 36
+						},
+						{
+							"grade": 0,
+							"id": 37
+						},
+						{
+							"grade": 0,
+							"id": 38
+						},
+						{
+							"grade": 0,
+							"id": 39
+						},
+						{
+							"grade": 0,
+							"id": 40
+						}
+					]
+				},
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016-UNI",
+				"frozen": true,
+				"internal_pose": [
+					[
+						-4.371138828673793e-08,
+						0.0,
+						-1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						1.0,
+						0.0,
+						-4.371138828673793e-08
+					],
+					[
+						0.012999996542930603,
+						0.11299999803304672,
+						-0.004499994218349457
+					]
+				],
+				"kind": "gun",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 3.0,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016-UHOL",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016-WHOL": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cell": 2,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016-WHOL",
+				"direction": 0,
+				"frozen": true,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.27000001072883606,
+				"mobility": -1,
+				"owner": "RD016-BELT",
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"reversible": false,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "mount"
+			},
+			"RD016-WRENCH": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Witness mark 019",
+				"definition": "RD016-WRENCH",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 1.0,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "hand"
+			},
+			"RD016B-BIN": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-BIN",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.9399999976158142,
+				"mobility": -1,
+				"opened": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-6.199999809265137,
+						0.5130000114440918,
+						19.75
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.7,
+				"where": "world"
+			},
+			"RD016B-COVER": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-COVER",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.02800000086426735,
+						0.05000000074505806,
+						0.0
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 1,
+				"owner": "RD016B-LOCKER",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016B-FITTINGS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-FITTINGS",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.09999999403953552,
+						0.027000000700354576,
+						-0.043000005185604095
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 2,
+				"owner": "RD017-TOOLS",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016B-GAUGE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-GAUGE",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.019999999552965164,
+						0.0
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016B-LOCKER",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016B-LOCKER": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-LOCKER",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 1.6799999475479126,
+				"mobility": -1,
+				"opened": false,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-6.829999923706055,
+						0.5720000267028809,
+						19.73000144958496
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 1.2,
+				"where": "world"
+			},
+			"RD016B-PARTS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-PARTS",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.699999988079071,
+				"mobility": -1,
+				"opened": false,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-7.559999942779541,
+						0.5370000004768372,
+						19.760000228881836
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.7,
+				"where": "world"
+			},
+			"RD016B-SEARCH-POUCH": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"cells": 1,
+				"condition": "Intact",
+				"definition": "RD016B-SEARCH-POUCH",
+				"frozen": false,
+				"kind": "pouch",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.5099999904632568,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-7.239999771118164,
+						0.5139999985694885,
+						19.829999923706055
+					]
+				],
+				"reversible": true,
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 0.27,
+				"where": "world"
+			},
+			"RD016B-SHIM": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-SHIM",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.04699999839067459,
+						0.012000000104308128,
+						-0.026500001549720764
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016B-SEARCH-POUCH",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD016B-SPACER": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD016B-SPACER",
+				"frozen": true,
+				"internal_pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						-0.09949999302625656,
+						0.020999999716877937,
+						-0.07249999791383743
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD016B-BIN",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD017-CRATE": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD017-CRATE",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 1.649999976158142,
+				"mobility": -1,
+				"opened": false,
+				"pose": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-1.0,
+						0.0,
+						0.0
+					],
+					[
+						-8.75,
+						0.8748199939727783,
+						15.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 1.65,
+				"where": "world"
+			},
+			"RD017-SHIMS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD017-SHIMS",
+				"frozen": true,
+				"internal_pose": [
+					[
+						-4.371138828673793e-08,
+						0.0,
+						-1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						1.0,
+						0.0,
+						-4.371138828673793e-08
+					],
+					[
+						-0.10499999672174454,
+						0.014000000432133675,
+						0.02500000037252903
+					]
+				],
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.23999999463558197,
+				"mobility": -1,
+				"order": 0,
+				"owner": "RD017-TOOLS",
+				"packed": true,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						0.0,
+						0.0
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"where": "storage"
+			},
+			"RD017-TOOLS": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 2,
+				"condition": "Intact",
+				"definition": "RD017-TOOLS",
+				"frozen": false,
+				"kind": "container",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 2.0299999713897705,
+				"mobility": -1,
+				"opened": false,
+				"pose": [
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						-1.0,
+						0.0,
+						0.0
+					],
+					[
+						-8.75,
+						0.8498200178146362,
+						14.399999618530273
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": true,
+				"source": "authored",
+				"tare": 1.2,
+				"where": "world"
+			},
+			"RD018-AURORA": {
+				"angular_velocity": [
+					0.0033997686114162207,
+					-0.032229918986558914,
+					-0.01700541004538536
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "RD018-AURORA",
+				"frozen": false,
+				"kind": "object",
+				"linear_velocity": [
+					-0.2213563174009323,
+					0.019926931709051132,
+					-1.6055388450622559
+				],
+				"mass": 3.200000047683716,
+				"mobility": -1,
+				"pose": [
+					[
+						0.9661469459533691,
+						0.012195787392556667,
+						0.2577040195465088
+					],
+					[
+						-0.011860492639243603,
+						0.9999256134033203,
+						-0.002855607308447361
+					],
+					[
+						-0.2577196955680847,
+						-0.0002975607058033347,
+						0.9662196636199951
+					],
+					[
+						-1.0756443738937378,
+						1.8339025974273682,
+						-0.43427592515945435
+					]
+				],
+				"rotation_locked": false,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_bridge_drive_a": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_bridge_drive_a",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.1100001335144043,
+						1.375,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_bridge_drive_b": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_bridge_drive_b",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.430000066757202,
+						1.375,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_bridge_roller_a": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_bridge_roller_a",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.4700000286102295,
+						1.375,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_bridge_roller_b": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_bridge_roller_b",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.790000081062317,
+						1.375,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_hoist_brake": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_hoist_brake",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.430000066757202,
+						1.565000057220459,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_hoist_motor": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_hoist_motor",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						2.1100001335144043,
+						1.565000057220459,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_trolley_drive_a": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_trolley_drive_a",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.4700000286102295,
+						1.565000057220459,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			},
+			"oc01_service_trolley_drive_b": {
+				"angular_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"base_mobility": 0,
+				"condition": "Intact",
+				"definition": "oc01_service_trolley_drive_b",
+				"frozen": true,
+				"kind": "object",
+				"linear_velocity": [
+					0.0,
+					0.0,
+					0.0
+				],
+				"mass": 0.4000000059604645,
+				"mobility": -1,
+				"pose": [
+					[
+						1.0,
+						0.0,
+						0.0
+					],
+					[
+						0.0,
+						1.0,
+						0.0
+					],
+					[
+						0.0,
+						0.0,
+						1.0
+					],
+					[
+						1.790000081062317,
+						1.565000057220459,
+						6.394999980926514
+					]
+				],
+				"rotation_locked": true,
+				"sleeping": false,
+				"source": "authored",
+				"where": "world"
+			}
+		},
+		"removed": []
+	},
+	"environment": {
+		"aurora": {
+			"assigned": true,
+			"attention": [
+				0.0,
+				1.6510156393051147,
+				-4.099999904632568
+			],
+			"contact": 0.0,
+			"dwell": 0.6517018636067431,
+			"following": true,
+			"goal": [
+				-1.4642795324325562,
+				1.8710156679153442,
+				-3.223423957824707
+			],
+			"id": "RD018-AURORA",
+			"last_line": "",
+			"layout_id": "",
+			"mode": "Follow",
+			"optic": 0.0,
+			"pose": [
+				[
+					0.9661469459533691,
+					0.012195787392556667,
+					0.2577040195465088
+				],
+				[
+					-0.011860492639243603,
+					0.9999256134033203,
+					-0.002855607308447361
+				],
+				[
+					-0.2577196955680847,
+					-0.0002975607058033347,
+					0.9662196636199951
+				],
+				[
+					-1.0756443738937378,
+					1.8339025974273682,
+					-0.43427592515945435
+				]
+			],
+			"priority": 0,
+			"recent": [],
+			"room": "RD-001",
+			"side": -1.0,
+			"speech": 0.0,
+			"target": "Otis",
+			"waiting": false
+		},
+		"cleared_bench": false,
+		"doors": {
+			"38f33e02505932a9643f49bc0aebf5ff": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"4d1333f194677c65863d7bb13d289439": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"7fed36cef6807bf57499cc4039c6eeab": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"99067a5f1e59612450e2360676c29aec": {
+				"left": {
+					"angle": 2.0071287155151367,
+					"moving": false,
+					"target": 2.007128639793479
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"a709570c27ca8fd8abe0f94100335019": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			},
+			"f018779e760c924be572373ae77ef9ee": {
+				"left": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				},
+				"right": {
+					"angle": 0.0,
+					"moving": false,
+					"target": 0.0
+				}
+			}
+		},
+		"grid": true,
+		"layout": {
+			"coordinate_space": "engineering_test_hall_local",
+			"records": [
+				{
+					"id": "99067a5f1e59612450e2360676c29aec",
+					"name": "Lockers",
+					"position": [
+						-8.75,
+						0.0,
+						8.5
+					],
+					"properties": {},
+					"size": [
+						1.2000000476837158,
+						1.909999966621399,
+						0.4699999988079071
+					],
+					"type": "lockers",
+					"yaw": -1.5707963267948952
+				},
+				{
+					"id": "4d1333f194677c65863d7bb13d289439",
+					"name": "Lockers",
+					"position": [
+						-8.75,
+						0.0,
+						7.25
+					],
+					"properties": {},
+					"size": [
+						1.2000000476837158,
+						1.909999966621399,
+						0.4699999988079071
+					],
+					"type": "lockers",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "a709570c27ca8fd8abe0f94100335019",
+					"name": "Storage Cabinet",
+					"position": [
+						-8.75,
+						0.0,
+						17.25
+					],
+					"properties": {},
+					"size": [
+						1.100000023841858,
+						1.5800000429153442,
+						0.5400000214576721
+					],
+					"type": "storage_cabinet",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "7fed36cef6807bf57499cc4039c6eeab",
+					"name": "Storage Cabinet",
+					"position": [
+						-8.75,
+						0.0,
+						5.0
+					],
+					"properties": {},
+					"size": [
+						1.100000023841858,
+						1.5800000429153442,
+						0.5400000214576721
+					],
+					"type": "storage_cabinet",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "f018779e760c924be572373ae77ef9ee",
+					"name": "Storage Cabinet",
+					"position": [
+						-7.75,
+						0.0,
+						24.0
+					],
+					"properties": {},
+					"size": [
+						1.100000023841858,
+						1.5800000429153442,
+						0.5400000214576721
+					],
+					"type": "storage_cabinet",
+					"yaw": -1.1102230246251563e-16
+				},
+				{
+					"id": "38f33e02505932a9643f49bc0aebf5ff",
+					"name": "Storage Cabinet",
+					"position": [
+						-8.75,
+						0.0,
+						13.25
+					],
+					"properties": {},
+					"size": [
+						1.100000023841858,
+						1.5800000429153442,
+						0.5400000214576721
+					],
+					"type": "storage_cabinet",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "11ea59cfc37870656ecc9b94187bd97f",
+					"name": "Long Fabrication Table",
+					"position": [
+						0.0,
+						0.0,
+						23.5
+					],
+					"properties": {},
+					"size": [
+						6.0960001945495605,
+						0.9200000166893004,
+						1.52400004863739
+					],
+					"type": "fabrication_table_long",
+					"yaw": -3.1415926535897927
+				},
+				{
+					"id": "0de0e6a47c0f311845588d205bbd78e3",
+					"name": "Material Storage Rack",
+					"position": [
+						-8.5,
+						0.0,
+						21.25
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 1.5707963267948963
+				},
+				{
+					"id": "2eaa981b0cdcd410a8c87cdc9de35978",
+					"name": "Material Storage Rack",
+					"position": [
+						4.75,
+						0.0,
+						23.75
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "af7c459404622ba1f5f2ac80596cd6e5",
+					"name": "Material Storage Rack",
+					"position": [
+						8.75,
+						0.0,
+						21.75
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 1.5707963267948963
+				},
+				{
+					"id": "48a0725cc900bdd5885c3cc59f9f3bba",
+					"name": "Engine Lathe",
+					"position": [
+						-4.75,
+						0.0,
+						23.75
+					],
+					"properties": {},
+					"size": [
+						2.950000047683716,
+						1.4199999570846558,
+						1.0399999618530271
+					],
+					"type": "engine_lathe",
+					"yaw": -3.1415926535897927
+				},
+				{
+					"id": "db52a041ea8717380c34d01def65f71a",
+					"name": "Horizontal Stock Rack",
+					"position": [
+						7.420000076293945,
+						0.0,
+						2.2799999713897705
+					],
+					"properties": {},
+					"size": [
+						3.650000095367432,
+						2.450000047683716,
+						3.049999952316284
+					],
+					"type": "horizontal_stock_rack",
+					"yaw": 3.141592653589793
+				},
+				{
+					"id": "193dbaa3a4b1d730e1e56c34d745ccbe",
+					"name": "Horizontal Bandsaw",
+					"position": [
+						8.25,
+						0.0,
+						4.75
+					],
+					"properties": {},
+					"size": [
+						1.6399999856948853,
+						1.0299999713897705,
+						0.7699999809265137
+					],
+					"type": "horizontal_bandsaw",
+					"yaw": 0.0
+				},
+				{
+					"id": "e0245a6aed43eff84ef9cd66ddc2fa3c",
+					"name": "Horizontal Stock Rack",
+					"position": [
+						7.420000076293945,
+						0.0,
+						8.399999618530273
+					],
+					"properties": {},
+					"size": [
+						3.650000095367432,
+						2.450000047683716,
+						3.049999952316284
+					],
+					"type": "horizontal_stock_rack",
+					"yaw": 3.141592653589793
+				},
+				{
+					"id": "6cb16f75c0c0274b46894a1a3a29bb92",
+					"name": "Floor Drill Press",
+					"position": [
+						-3.25,
+						0.0,
+						18.75
+					],
+					"properties": {},
+					"size": [
+						0.7400000095367432,
+						1.940000057220459,
+						0.8199999928474426
+					],
+					"type": "drill_press",
+					"yaw": 5.55111512312579e-16
+				},
+				{
+					"id": "71a8cf94cfdca2654c2f22405a0de1b3",
+					"name": "Medium Fabrication Table",
+					"position": [
+						3.75,
+						0.0,
+						17.5
+					],
+					"properties": {},
+					"size": [
+						3.0480000972747803,
+						0.9200000166893004,
+						1.52400004863739
+					],
+					"type": "fabrication_table_medium",
+					"yaw": -1.5707963267948957
+				},
+				{
+					"id": "436a8873c1e542d89a7208157d47b61b",
+					"name": "Small Fabrication Table",
+					"position": [
+						-7.25,
+						0.0,
+						19.0
+					],
+					"properties": {},
+					"size": [
+						1.8287999629974363,
+						0.9200000166893004,
+						1.52400004863739
+					],
+					"type": "fabrication_table_small",
+					"yaw": 0.0
+				},
+				{
+					"id": "70b0d8f2df6d59b53c6b456b93e07ae1",
+					"name": "Workbench",
+					"position": [
+						3.5,
+						0.0,
+						15.5
+					],
+					"properties": {},
+					"size": [
+						1.850000023841858,
+						0.9399999976158142,
+						0.7799999713897705
+					],
+					"type": "workbench",
+					"yaw": -3.1415926535897927
+				},
+				{
+					"id": "33d93fbd6ba4207fe37cf534cdd94b8c",
+					"name": "Workbench",
+					"position": [
+						1.5,
+						0.0,
+						15.5
+					],
+					"properties": {},
+					"size": [
+						1.850000023841858,
+						0.9399999976158142,
+						0.7799999713897705
+					],
+					"type": "workbench",
+					"yaw": 0.0
+				},
+				{
+					"id": "e4f6e9c354583ec0dad3db31e482bb5d",
+					"name": "Material Storage Rack",
+					"position": [
+						7.25,
+						0.0,
+						0.5
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "e21fb4e484fb7e086d7ffd305c28b1b7",
+					"name": "Material Storage Rack",
+					"position": [
+						4.5,
+						0.0,
+						0.5
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "87fe30cfcabda33ca651dddfb0825d24",
+					"name": "Material Storage Rack",
+					"position": [
+						-7.25,
+						0.0,
+						0.5
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "da57e145ede9df63d286168f94c1ffd7",
+					"name": "Material Storage Rack",
+					"position": [
+						-4.5,
+						0.0,
+						0.5
+					],
+					"properties": {},
+					"size": [
+						2.640000104904175,
+						2.049999952316284,
+						0.7799999713897705
+					],
+					"type": "material_storage_rack",
+					"yaw": 0.0
+				},
+				{
+					"id": "58488eabc2717f8a0d96214ee0524b3b",
+					"name": "Milling Machine",
+					"position": [
+						-8.25,
+						0.0,
+						15.25
+					],
+					"properties": {},
+					"size": [
+						1.6200000047683716,
+						2.200000047683716,
+						1.3200000524520874
+					],
+					"type": "milling_machine",
+					"yaw": -1.5707963267948952
+				},
+				{
+					"id": "001984df9d48bf4f879d23b872f80ff9",
+					"name": "Personnel Door Marker",
+					"position": [
+						-9.0,
+						0.0,
+						2.75
+					],
+					"properties": {},
+					"size": [
+						0.959999978542328,
+						2.109999895095825,
+						0.2199999988079071
+					],
+					"type": "personnel_door_marker",
+					"yaw": -1.5707963267948963
+				},
+				{
+					"id": "9898c08d10762bd5f4bfb296bf4f4c4f",
+					"name": "Personnel Door Marker",
+					"position": [
+						7.0,
+						0.0,
+						24.25
+					],
+					"properties": {},
+					"size": [
+						0.959999978542328,
+						2.109999895095825,
+						0.2199999988079071
+					],
+					"type": "personnel_door_marker",
+					"yaw": 0.0
+				},
+				{
+					"id": "rd014c-bandsaw_infeed_stand",
+					"name": "Infeed Roller Stand",
+					"position": [
+						8.25,
+						0.0,
+						3.990000009536743
+					],
+					"properties": {},
+					"size": [
+						0.5899999737739563,
+						0.6694999933242798,
+						0.6000000238418579
+					],
+					"type": "bandsaw_infeed_stand",
+					"yaw": 0.0
+				},
+				{
+					"id": "rd014c-bandsaw_outfeed_support",
+					"name": "Outfeed Support",
+					"position": [
+						8.25,
+						0.0,
+						6.550000190734863
+					],
+					"properties": {},
+					"size": [
+						0.5899999737739563,
+						0.6694999933242798,
+						0.9200000166893004
+					],
+					"type": "bandsaw_outfeed_support",
+					"yaw": 0.0
+				}
+			],
+			"schema_version": 1.0,
+			"units": {
+				"position": "m",
+				"size": "m",
+				"yaw": "rad"
+			}
+		},
+		"otis": {
+			"build": [
+				72.3384814336896,
+				3.8714875280857086,
+				17.64072071760893,
+				1450.0,
+				81.73808127641678,
+				1.0
+			],
+			"build_revision": 2,
+			"id": "ICF-01",
+			"pitch": -0.18000000715255737,
+			"pose": [
+				[
+					0.9998462200164795,
+					-0.0005041785771027207,
+					-0.017531050369143486
+				],
+				[
+					0.0005487575544975698,
+					0.9999966621398926,
+					0.002538139233365655
+				],
+				[
+					0.01752970926463604,
+					-0.0025473693385720253,
+					0.9998431205749512
+				],
+				[
+					1.9994583129882813,
+					0.917577862739563,
+					11.179311752319336
+				]
+			],
+			"posture": 0,
+			"room": "ENG-02"
+		},
+		"selection": "",
+		"step": 0.25
+	},
+	"format": "requisition-denied.facility",
+	"machinery": {
+		"gate": {
+			"load_active": false,
+			"qualifying_seconds": 0.0,
+			"travel": 0.0
+		},
+		"generator_disabled": false,
+		"integrity": {
+			"RD-FIX-BASE": 0,
+			"RD-FIX-BATTERY": 0,
+			"RD-GEN-001": 0,
+			"RD-GEN-CORE": 0,
+			"RD-GEN-PANEL": 0
+		},
+		"mounts": {
+			"access_panel": "RD-GEN-PANEL",
+			"battery_socket": "RD-FIX-BATTERY",
+			"floor_anchors": "RD-GEN-001",
+			"power_module": "RD-GEN-CORE"
+		},
+		"panel": {
+			"bend": 5,
+			"bolts": [
+				{
+					"balance": 0.0,
+					"condition": 0,
+					"effort": 0.0,
+					"elapsed": 0.0,
+					"phase": 0.0,
+					"stress": 0.0
+				},
+				{
+					"balance": 1.0,
+					"condition": 3,
+					"effort": 0.0,
+					"elapsed": 3.483333333333326,
+					"phase": 2.9608333333333325,
+					"stress": 1.0
+				}
+			],
+			"configuration": 3,
+			"initial_bend": 6
+		},
+		"plant": {
+			"coolant": true,
+			"extractor": false
+		},
+		"ram": {
+			"drive": 0,
+			"force_index": 2,
+			"travel": 0.0
+		}
+	},
+	"room": "ENG-02",
+	"saved_unix_usec": 1796618948642188,
+	"saved_utc": "2026-12-07T04:49:08",
+	"vehicles": {
+		"assignments": [
+			{
+				"cluster": "RD-SCRAP-18",
+				"mode": "follow",
+				"paused": true,
+				"target": [
+					0.0,
+					0.0,
+					0.0
+				]
+			}
+		],
+		"camera": "exterior",
+		"occupied_cluster": "RD-SCRAP-74",
+		"seat": "RD-SCRAP-73"
+	},
+	"version": 1
+}
+}

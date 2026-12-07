@@ -102,6 +102,12 @@ func run() -> void:
 	actor.camera.look_at(angle.global_position + Vector3.DOWN * 0.05)
 	check(placement.begin_world(angle), "A released stock article with 10 mm of overlap can be grabbed")
 	var embedded := angle.global_transform
+	var slight := clearance.withdraw_overlap(embedded,Vector3.UP * 0.001)
+	check(absf(slight.origin.y - embedded.origin.y - 0.001) < 0.00002 and not clearance.release_clear(slight)
+		and clearance.overlap_depth(slight) < clearance.overlap_depth(embedded),
+		"One millimetre of input reduces a ten-millimetre embed by exactly one millimetre")
+	placement.cancel()
+	check(placement.is_grabbing() and angle.freeze,"Escape keeps an overlapping article recoverable without a dynamic impulse")
 	placement.update_preview(1.0/60.0)
 	check(angle.global_transform.is_equal_approx(embedded) and not placement.confirm(), "Recovery waits for operator movement")
 	actor.global_position.y += 0.03

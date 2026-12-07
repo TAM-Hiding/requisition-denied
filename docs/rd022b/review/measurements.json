@@ -1,0 +1,481 @@
+{
+  "accepted_build": "b8b7feaf4df2a11d2979669fb289fe0ad2021557",
+  "archive_sha256": "d8ba53639408717a5cca2e7b7feb3b837f5e67b0494f02d2a5048f0496ccab9a",
+  "graphical": {
+    "backup": {
+      "checks": 33,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 488,
+      "snapshot": {
+        "boot_ms": 1068
+      },
+      "stage": "backup"
+    },
+    "recovery": {
+      "checks": 33,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 377,
+      "snapshot": {
+        "boot_ms": 975
+      },
+      "stage": "recovery"
+    },
+    "restore": {
+      "checks": 38,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 259,
+      "snapshot": {
+        "boot_ms": 642,
+        "suspended_drift_m": 0.0723923593759537,
+        "suspended_peak_mps": 0.0102226100862026
+      },
+      "stage": "restore"
+    },
+    "operate": {
+      "checks": 46,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 138,
+      "snapshot": {
+        "boot_ms": 1090,
+        "go_remaining_m": 0.479598075151443,
+        "lift_m": 1.15880161523819,
+        "loaded": {
+          "angle_deg": 0.747557961438107,
+          "braked_mps": 0.00186602352187037,
+          "local_m": [
+            0.925697982311249,
+            -0.00042913417564705,
+            -0.182922855019569
+          ],
+          "peak_mps": 1.24583268165588,
+          "peak_w": 1200.0,
+          "wheel_contacts": 4
+        },
+        "tension_n": [
+          1520.09777069092,
+          1467.15431213379
+        ]
+      },
+      "stage": "operate"
+    },
+    "construct": {
+      "checks": 45,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 17,
+      "snapshot": {
+        "bolt_install_us": [
+          13875,
+          12254,
+          13465,
+          14038,
+          13694,
+          14430,
+          14544,
+          14419,
+          14332,
+          16652,
+          15310,
+          15068,
+          14906,
+          16041,
+          15250,
+          15144,
+          15926,
+          15671,
+          15127,
+          15274,
+          35946,
+          27686,
+          16786,
+          17096,
+          16720,
+          17906,
+          17810
+        ],
+        "boot_ms": 668,
+        "grip": {
+          "active_save_blocked": true,
+          "blocked_height": 0.45488663110882,
+          "detached_deck": true,
+          "detached_member": true,
+          "grip": true,
+          "old_wheel": "RD-SCRAP-61",
+          "released": true,
+          "wheel_pairs": true,
+          "withdrawn_z": 0.949957847595215
+        },
+        "manual_publish_reopen_ms": 240.999
+      },
+      "stage": "construct"
+    }
+  },
+  "headless": {
+    "backup": {
+      "checks": 32,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 319,
+      "snapshot": {
+        "boot_ms": 913,
+        "removed_deck_on_frame": {
+          "active_bodies": 0,
+          "awake_loose": 5,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 4.562,
+          "p95_ms": 6.081,
+          "sleeping_loose": 30,
+          "stock_contact_pairs": 45
+        },
+        "three_autonomous_carts": {
+          "active_bodies": 0,
+          "awake_loose": 4,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 4.078,
+          "p95_ms": 5.183,
+          "sleeping_loose": 29,
+          "stock_contact_pairs": 41
+        }
+      },
+      "stage": "backup"
+    },
+    "recovery": {
+      "checks": 32,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 262,
+      "snapshot": {
+        "boot_ms": 621
+      },
+      "stage": "recovery"
+    },
+    "restore": {
+      "checks": 37,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 198,
+      "snapshot": {
+        "boot_ms": 806,
+        "custom_suspended": {
+          "active_bodies": 0,
+          "awake_loose": 3,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 3.638,
+          "p95_ms": 5.482,
+          "sleeping_loose": 30,
+          "stock_contact_pairs": 40
+        },
+        "suspended_drift_m": 0.0724153891205788,
+        "suspended_peak_mps": 0.0102256238460541
+      },
+      "stage": "restore"
+    },
+    "operate": {
+      "checks": 42,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 131,
+      "snapshot": {
+        "boot_ms": 745,
+        "go_remaining_m": 0.479602843523026,
+        "lift_m": 1.15880388021469,
+        "loaded": {
+          "angle_deg": 0.688702434803519,
+          "braked_mps": 0.00173254357650876,
+          "local_m": [
+            0.902961373329163,
+            -0.000431494729127735,
+            -0.144531309604645
+          ],
+          "peak_mps": 1.24500405788422,
+          "peak_w": 1200.0,
+          "wheel_contacts": 4
+        },
+        "tension_n": [
+          1520.10990142822,
+          1467.04765319824
+        ]
+      },
+      "stage": "operate"
+    },
+    "construct": {
+      "checks": 43,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 64,
+      "snapshot": {
+        "bolt_install_us": [
+          15019,
+          15605,
+          12998,
+          10963,
+          16308,
+          14554,
+          15497,
+          16429,
+          14293,
+          16515,
+          19956,
+          17778,
+          19208,
+          15685,
+          21740,
+          20835,
+          25919,
+          18196,
+          16846,
+          16514,
+          16520,
+          17078,
+          18751,
+          19381,
+          17607,
+          18184,
+          24944
+        ],
+        "boot_ms": 570,
+        "custom_complete": {
+          "active_bodies": 0,
+          "awake_loose": 3,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 4.218,
+          "p95_ms": 9.708,
+          "sleeping_loose": 30,
+          "stock_contact_pairs": 39
+        },
+        "grip": {
+          "active_save_blocked": true,
+          "blocked_height": 0.45488663110882,
+          "blocked_z": 0.622786521911621,
+          "detached_deck": true,
+          "detached_member": true,
+          "grip": true,
+          "old_wheel": "RD-SCRAP-61",
+          "released": true,
+          "wheel_pairs": true,
+          "withdrawn_z": 0.949957847595215
+        },
+        "manual_publish_reopen_ms": 291.885
+      },
+      "stage": "construct"
+    },
+    "benchmark": {
+      "checks": 9,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 7,
+      "snapshot": {
+        "boot_ms": 518,
+        "legacy_bulk_and_suspended": {
+          "active_bodies": 0,
+          "awake_loose": 2,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 2.693,
+          "p95_ms": 3.631,
+          "sleeping_loose": 29,
+          "stock_contact_pairs": 37
+        }
+      },
+      "stage": "benchmark"
+    }
+  },
+  "accepted_build_replay": {
+    "operate": {
+      "checks": 42,
+      "desktop": false,
+      "display": "headless",
+      "failures": [
+        "Physical autonomous approach"
+      ],
+      "pid": 136,
+      "snapshot": {
+        "boot_ms": 602,
+        "go_remaining_m": 1.30000507831573,
+        "lift_m": 1.1478562951088,
+        "loaded": {
+          "angle_deg": 0.873124852830709,
+          "braked_mps": 0.00168430898338556,
+          "local_m": [
+            0.907373070716858,
+            0.000152451262692921,
+            0.00306783267296851
+          ],
+          "peak_mps": 1.24736797809601,
+          "peak_w": 1200.0,
+          "wheel_contacts": 4
+        },
+        "tension_n": [
+          1516.60640716553,
+          1466.94042205811
+        ]
+      },
+      "stage": "operate"
+    },
+    "construct": {
+      "checks": 43,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 69,
+      "snapshot": {
+        "bolt_install_us": [
+          12149,
+          10204,
+          10791,
+          10621,
+          12028,
+          11990,
+          12966,
+          12093,
+          11728,
+          14327,
+          12581,
+          15818,
+          15288,
+          17115,
+          17830,
+          16636,
+          19303,
+          16912,
+          15032,
+          16135,
+          19182,
+          17121,
+          16332,
+          15097,
+          17869,
+          18699,
+          23203
+        ],
+        "boot_ms": 794,
+        "custom_complete": {
+          "active_bodies": 0,
+          "awake_loose": 3,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 3.794,
+          "p95_ms": 5.69,
+          "sleeping_loose": 30,
+          "stock_contact_pairs": 38
+        },
+        "grip": {
+          "active_save_blocked": true,
+          "blocked_height": 0.45488663110882,
+          "blocked_z": 0.622786521911621,
+          "detached_deck": true,
+          "detached_member": true,
+          "grip": true,
+          "old_wheel": "RD-SCRAP-61",
+          "released": true,
+          "wheel_pairs": true,
+          "withdrawn_z": 0.949957847595215
+        },
+        "manual_publish_reopen_ms": 275.138
+      },
+      "stage": "construct"
+    },
+    "benchmark": {
+      "checks": 9,
+      "desktop": false,
+      "display": "headless",
+      "failures": [],
+      "pid": 12,
+      "snapshot": {
+        "boot_ms": 651,
+        "legacy_bulk_and_suspended": {
+          "active_bodies": 0,
+          "awake_loose": 2,
+          "collision_pairs": 0,
+          "draw_calls": 0,
+          "median_ms": 2.435,
+          "p95_ms": 5.429,
+          "sleeping_loose": 29,
+          "stock_contact_pairs": 35
+        }
+      },
+      "stage": "benchmark"
+    }
+  },
+  "witness": {
+    "batteries": [
+      "RD-SCRAP-72"
+    ],
+    "cargo": "RD-SCRAP-78",
+    "charge": 719.484532466634,
+    "cluster": "RD-SCRAP-74",
+    "count": 46.0,
+    "deck": "RD-SCRAP-71",
+    "eyes": [
+      "RD-SCRAP-75",
+      "RD-SCRAP-76"
+    ],
+    "members": [
+      "RD-SCRAP-60",
+      "RD-SCRAP-62",
+      "RD-SCRAP-63",
+      "RD-SCRAP-64",
+      "RD-SCRAP-65",
+      "RD-SCRAP-66",
+      "RD-SCRAP-67",
+      "RD-SCRAP-68",
+      "RD-SCRAP-69",
+      "RD-SCRAP-70",
+      "RD-SCRAP-71",
+      "RD-SCRAP-72",
+      "RD-SCRAP-73",
+      "RD-SCRAP-74",
+      "RD-SCRAP-75",
+      "RD-SCRAP-76",
+      "RD-SCRAP-77"
+    ],
+    "old_wheel": "RD-SCRAP-61",
+    "seat": "RD-SCRAP-73",
+    "sling_lengths": [
+      2.4032967376709,
+      2.42863886833191
+    ],
+    "suspended_pose": [
+      [
+        0.993810415267944,
+        -0.0397905260324478,
+        -0.103718496859074
+      ],
+      [
+        0.0502739772200584,
+        0.993665456771851,
+        0.100506000220776
+      ],
+      [
+        0.0990623012185097,
+        -0.105098254978657,
+        0.989515542984009
+      ],
+      [
+        2.73862648010254,
+        1.64322483539581,
+        9.10459423065186
+      ]
+    ],
+    "suspended_root": "RD-SCRAP-69"
+  }
+}

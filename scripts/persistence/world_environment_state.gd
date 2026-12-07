@@ -16,7 +16,7 @@ static func actor_pose(actor: OtisController) -> Transform3D:
 			pose.basis = rigid
 	return pose
 
-static func capture(facility: Node3D) -> Dictionary:
+static func capture(facility: Node3D, operator_room := "") -> Dictionary:
 	var actor: OtisController = facility.get_node("Otis")
 	var probe: AuroraProbe = facility.aurora
 	var editor: LayoutEditor = facility.get_node("InteractionUI").layout_editor
@@ -36,10 +36,11 @@ static func capture(facility: Node3D) -> Dictionary:
 	for attribute in AndroidChassis.NOMINAL.size():
 		build.append(actor.chassis.base(attribute))
 	return {
+		"cleared_bench": facility.cleared_bench,
 		"layout": JSON.parse_string(LayoutStorage.encode(editor.workspace.records())),
 		"doors": hinges, "selection": editor.workspace.active_id, "grid": editor.snap_enabled, "step": editor.snap_step,
-		"otis": {"id": "ICF-01", "room": _room(facility, actor), "pose": InventoryItem.transform_array(actor_pose(actor)),
-			"posture": int(actor.locomotion.posture), "pitch": actor.camera.rotation.x, "build": build},
+		"otis": {"id": "ICF-01", "room": operator_room if not operator_room.is_empty() else _room(facility, actor), "pose": InventoryItem.transform_array(actor_pose(actor)),
+			"posture": int(actor.locomotion.posture), "pitch": actor.camera.rotation.x, "build_revision": AndroidChassis.BUILD_REVISION, "build": build},
 		"aurora": {"id": "RD018-AURORA", "room": _room(facility, probe), "pose": InventoryItem.transform_array(probe.global_transform),
 			"mode": probe.behavior, "target": probe.target_name, "layout_id": probe.target_layout_id,
 			"goal": InventoryItem.vector_array(probe.desired_position), "attention": InventoryItem.vector_array(probe.attention),
@@ -50,7 +51,9 @@ static func capture(facility: Node3D) -> Dictionary:
 			"recent": probe.recent_targets.duplicate(), "side": probe.follow_side}
 	}
 
-static func validate(data: Dictionary) -> String:
+static func validate(data: Dictionary, seated := false) -> String:
+	if data.has("cleared_bench") and not data.cleared_bench is bool:
+		return "Invalid service bench position selection."
 	var layout := LayoutStorage.decode_data(data.get("layout"))
 	if not layout.ok:
 		return "Facility layout: %s" % layout.error
@@ -83,17 +86,12 @@ static func validate(data: Dictionary) -> String:
 			return WorldPersistence.invalid_field("environment", str(item.get("id", key)), "pose", item.get("pose"), "finite coordinates and a rigid orientation")
 	var o: Dictionary = data.otis
 	var stance: Transform3D = InventoryItem.parse_pose(o.pose)
-	if stance.basis.y.dot(Vector3.UP) < 0.99999:
+	if not seated and stance.basis.y.dot(Vector3.UP) < 0.99999:
 		return "Invalid Otis upright axis."
 	if o.get("id") != "ICF-01" or not _integer(o.get("posture"), 0, 2) or not _range(o.get("pitch"), -1.501, 1.501):
 		return "Invalid Otis identity, posture or camera pitch."
-	if not o.get("build") is Array or o.build.size() != AndroidChassis.NOMINAL.size():
-		return "Invalid Otis chassis attributes."
-	for i in o.build.size():
-		var nominal: float = AndroidChassis.NOMINAL[i]
-		var spread: float = nominal * AndroidChassis.TOLERANCE[i] + 0.00001
-		if not _range(o.build[i], nominal - spread, nominal + spread):
-			return "Invalid Otis manufacturing value."
+	if AndroidChassis.decode_build(o.get("build"), o.get("build_revision", 1)).is_empty():
+		return "Invalid Otis manufacturing value or build revision."
 	var a: Dictionary = data.aurora
 	if a.get("id") != "RD018-AURORA" or a.get("mode") not in MODES or not a.get("target") is String or not a.get("layout_id") is String:
 		return "Invalid Aurora identity or activity."
@@ -115,6 +113,7 @@ static func validate(data: Dictionary) -> String:
 	return ""
 
 static func restore_layout(facility: Node3D, data: Dictionary) -> String:
+	facility.set_service_bench_clearance(data.get("cleared_bench", false))
 	var editor: LayoutEditor = facility.get_node("InteractionUI").layout_editor
 	var workspace := editor.workspace
 	var layout := LayoutStorage.decode_data(data.get("layout"))
@@ -144,7 +143,7 @@ static func restore_layout(facility: Node3D, data: Dictionary) -> String:
 		editor.refresh_list()
 	return ""
 
-static func restore(facility: Node3D, data: Dictionary) -> String:
+static func restore(facility: Node3D, data: Dictionary, seated := false) -> String:
 	var actor: OtisController = facility.get_node("Otis")
 	var probe: AuroraProbe = facility.aurora
 	var o: Dictionary = data.otis
@@ -158,7 +157,9 @@ static func restore(facility: Node3D, data: Dictionary) -> String:
 	var collider := actor.locomotion.collider
 	# Aurora has yet to move from her bootstrap position.
 	var excludes: Array[RID] = [actor.get_rid(), probe.get_rid()]
-	var point: Variant = _safe_point(facility, o.room, actor_pose, collider.shape, collider.transform, excludes, false)
+	# An occupied seat deliberately overlaps the vehicle. Its verified seat
+	# datum is restored immediately after the actor and before physics resumes.
+	var point: Variant = actor_pose.origin if seated else _safe_point(facility, o.room, actor_pose, collider.shape, collider.transform, excludes, false)
 	if point == null:
 		return "No clear restoration point for Otis in " + o.room
 	if not actor_pose.origin.is_equal_approx(point):
@@ -168,7 +169,7 @@ static func restore(facility: Node3D, data: Dictionary) -> String:
 	actor.velocity = Vector3.ZERO
 	actor.camera.rotation.x = o.pitch
 	actor.camera.position = [actor.locomotion.tuning.standing_eye, actor.locomotion.tuning.crouch_eye, actor.locomotion.tuning.prone_eye][posture]
-	actor.chassis._base = PackedFloat64Array(o.build)
+	actor.chassis._base = AndroidChassis.decode_build(o.build, o.get("build_revision", 1))
 	facility.fastening.sync_body_transform(actor)
 	excludes = [probe.get_rid()]
 	var hull := SphereShape3D.new()

@@ -6,6 +6,7 @@ extends RefCounted
 const CATALOGS := ["c50231eb9b66d44609c5d0cc71ba0f1dc45c56e235ff7470803b7b4d75b7ab57",
 	"64be9cd460e57a72825e99964875c5968c1abea2ec25df649eb5dde05f7865a7"]
 const SATCHEL := "@satchel"
+const MAX_ENTITIES := 20000
 const MAX_ID := 2147483646
 static var _recipes := {}
 
@@ -28,8 +29,11 @@ static func integer(value: Variant, low: int, high: int) -> bool:
 
 static func recipes() -> Dictionary:
 	if _recipes.is_empty():
+		_recipes[DeliverySkid.ID] = {"kind":"object"}
 		for entry in ScrapCatalog.entries():
-			_recipes[entry.recipe] = true
+			_recipes[entry.recipe] = {"kind":"object"}
+		for entry: Dictionary in VehicleCatalog.entries():
+			_recipes[entry.recipe] = {"kind":"vehicle_module", "capacity_wh":float(entry.get("capacity_wh", 0.0))}
 	return _recipes
 
 static func stock_serial(id: String) -> int:
@@ -45,7 +49,7 @@ static func validate(data: Dictionary) -> String:
 		return "Invalid world entity manifest."
 	var records: Dictionary = data.records
 	var authored: Dictionary = data.authored
-	if records.size() > 20000 or authored.size() > 100 or data.removed.size() > authored.size():
+	if records.size() > MAX_ENTITIES or authored.size() > 100 or data.removed.size() > authored.size():
 		return "World entity manifest exceeds its limits."
 	var signature := PackedStringArray()
 	for id in authored:
@@ -75,13 +79,23 @@ static func validate(data: Dictionary) -> String:
 		var row: Dictionary = records[id]
 		if not row.get("kind") is String or not row.get("definition") is String or not row.get("source") is String:
 			return "Invalid entity definition: " + id
+		if row.has("park_after_stop") and (row.definition != "veh_cluster" or not row.park_after_stop is bool or not row.has("parking_brake") or (row.park_after_stop and row.parking_brake)):
+			return "Invalid pending Park request on " + id
+		if row.has("parking_brake") and (row.definition != "veh_cluster" or not row.parking_brake is bool):
+			return "Invalid parking brake on " + id
 		if authored.has(id):
 			if row.get("source") != "authored" or row.get("definition") != id or row.get("kind") != authored[id]:
 				return "Unsupported authored definition: " + id
 		else:
 			var serial := stock_serial(id)
-			if row.get("source") != "stock" or serial == 0 or serial >= int(data.next_scrap_id) or row.get("kind") != "object" or not recipes().has(row.get("definition")):
+			var recipe: Dictionary = recipes().get(row.definition, {})
+			if row.source != "stock" or serial == 0 or serial >= int(data.next_scrap_id) or recipe.is_empty() or row.kind != recipe.kind:
 				return "Unsupported generated definition or serial: " + id
+			if row.kind == "vehicle_module" and recipe.capacity_wh > 0:
+				if not WorldPersistence.number(row.get("charge_wh"), 0, recipe.capacity_wh):
+					return WorldPersistence.invalid_field("vehicles", id, "charge_wh", row.get("charge_wh"), "charge within the battery's rated Wh capacity")
+			elif row.has("charge_wh"):
+				return "Charge recorded on a component without a battery: " + id
 		var issue := validate_row(id, row, records, slots, orders, rounds)
 		if not issue.is_empty():
 			return issue
