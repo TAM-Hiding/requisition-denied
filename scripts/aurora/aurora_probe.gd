@@ -65,6 +65,7 @@ var previous_actor := Vector3.ZERO
 var idle_seconds := 0.0
 var crane_moving := false
 var hammer_at := -20.0
+var cart_interest_after := 0.0
 var follow_side := 1.0
 var resume_follow := false
 var last_actor_room := ""
@@ -123,6 +124,7 @@ func query_actions() -> Array[StringName]:
 	return actions
 
 func command(action: StringName) -> void:
+	cart_interest_after = age + 6.0
 	if action == &"resume_independent_activity":
 		waiting = false
 		following = false
@@ -186,6 +188,25 @@ func investigate(title: String, point: Vector3, priority: int) -> void:
 	recent_targets.append(title)
 	if recent_targets.size() > 3:
 		recent_targets.pop_front()
+
+func consider_seen_cart(point: Vector3) -> bool:
+	if waiting or age < cart_interest_after or interest_priority > 1 or age < recover_until:
+		return false
+	if following and global_position.distance_to(actor.global_position) > 5.5:
+		return false
+	investigate("moving cart", point, 1)
+	cart_interest_after = age + 35.0
+	return true
+
+func track_seen_cart(point: Vector3) -> void:
+	if waiting or age >= dwell_until or age < recover_until:
+		return
+	var offset := desired_position - attention
+	attention = point
+	desired_position = point + offset
+	desired_position.y = clampf(desired_position.y, 1.15, 2.8)
+	if desired_position.distance_to(global_position) > 0.5:
+		behavior = "Investigate"
 
 func notice(kind: String, point: Vector3) -> void:
 	if waiting or global_position.distance_to(point) > 11 or room(global_position) != room(point):

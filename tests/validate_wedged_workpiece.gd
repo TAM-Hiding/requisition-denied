@@ -254,6 +254,27 @@ func press_under_support(rear: InteractableObject,battery: InteractableObject,la
 	var free:=p.is_grabbing() and p.confirm()
 	check(free and not battery.fastened,label+" battery withdraws and releases separately: "+p.last_grab_feedback)
 
+	# Inject the overlap that can appear between two solver ticks as a deck
+	# moves into the preview. The original real fixed/rigged assembly stays
+	# intact while the operator confirms and abandons the trapped battery.
+	actor.camera.look_at(battery.global_position - Vector3.UP * .055)
+	check(p.begin_world(battery), label + " battery can be gripped again")
+	if not p.is_grabbing(): return
+	var clear_pose := battery.global_transform
+	battery.global_position = rear.global_position
+	check(not p.confirm(), label + " actual deck intersection blocks placement")
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape, true)
+	check(not p.is_active() and not battery.freeze and battery.support_carrier == null
+		and battery.linear_velocity.is_zero_approx(), label + " Escape releases trapped battery without a kick")
+	# Return the injected fixture to its previous clear location before the next hoist.
+	battery.global_transform = clear_pose
+	system.sync_body_transform(battery)
+	battery.sleeping = false
+
 func photograph(body: InteractableObject, battery: InteractableObject, origin: Vector3, stage: String) -> void:
 	if DisplayServer.get_name()=="headless" or metrics.has(stage): return
 	var camera := Camera3D.new()

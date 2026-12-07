@@ -298,6 +298,8 @@ func _physics_process(delta: float) -> void:
 		target = null
 		if debug_visible:
 			debug_label.text = inspect_assembly(operation.seat, delta)
+			if get_parent().aurora != null:
+				debug_label.text += "\n" + get_parent().aurora.diagnostics()
 		crosshair.hide()
 		wrench_meter.hide()
 		prompt.text = ""
@@ -483,7 +485,7 @@ func _physics_process(delta: float) -> void:
 	if debug_visible and get_parent().aurora != null:
 		debug_label.text += "\n" + get_parent().aurora.diagnostics()
 		if OS.is_debug_build():
-			debug_label.text += "\nF6  Save Facility state"
+			debug_label.text += "\nF6  Save Facility state   ·   F9  Audition Aurora"
 	var held := otis.equipment.held_item()
 	debug_label.text += "\nMOBILITY  %s\nSTATE  %s\nEQUIPPED  %s\nSTORED  %d\nMOVING  %s" % [
 		target.mobility_name() if target != null else "—",
@@ -653,11 +655,27 @@ func apply_hammer_contact(expected: PhysicsBody3D) -> void:
 		show_feedback("Impact")
 
 func _input(event: InputEvent) -> void:
-	if application_focused and debug_visible and OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F6:
-		show_feedback(get_parent().save_world())
+	if application_focused and debug_visible and OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_F6:
+				show_feedback(get_parent().save_world())
+				get_viewport().set_input_as_handled()
+				return
+			KEY_F9:
+				var probe: AuroraProbe = get_parent().aurora
+				if is_instance_valid(probe) and probe.get("cognition").audition_voice():
+					show_feedback("Auditioning Aurora’s selected voice")
+				else:
+					show_feedback("Stand nearby and wait for Aurora’s current line to finish")
+				get_viewport().set_input_as_handled()
+				return
+	if not application_focused:
 		get_viewport().set_input_as_handled()
 		return
-	if not application_focused:
+	if event.is_action_pressed("ui_cancel") and otis.placement.is_grabbing():
+		cancel_hold()
+		otis.placement.cancel()
+		otis.placement.report_grab("Grip released.")
 		get_viewport().set_input_as_handled()
 		return
 	var operation := vehicle_operation()

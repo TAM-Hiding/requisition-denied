@@ -34,6 +34,33 @@ class WorkerContract(unittest.TestCase):
         with self.assertRaises(ValueError):
             llm.build_prompt(dict(record, observation_id='x"}]'))
 
+    def test_context_requires_the_underlying_observation(self):
+        ordinary, _ = llm.perspective_for("crane_failure", ["The crane made a noise."], "")
+        witnessed, _ = llm.perspective_for("crane_failure", ["I previously observed maintenance at this crane."], "")
+        self.assertNotIn("the crane after that maintenance", ordinary)
+        self.assertIn("the crane after that maintenance", witnessed)
+        for category in ("mechanical_noise", "unobserved", "stale"):
+            self.assertNotIn("spoken", llm.grammar("obs-4", {"category": category, "facts": []}))
+
+    def test_optional_failure_receipts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            req = Path(directory) / "request"
+            res = Path(directory) / "response"
+            request = {"observation_id": "obs-1", "category": "maintenance_complete", "facts": []}
+            response = {"observation_id": "obs-1", "mood": "neutral", "speak": True, "dialogue": "No harm done."}
+            with mock.patch("sys.argv", ["llm.py", "--request", str(req), "--response", str(res), "--failure-receipt"]):
+                for payload, error, run_value, run_error in (
+                    ([], "invalid", None, None),
+                    (request, "unavailable", None, ValueError("profile missing")),
+                    (request, "timeout", None, TimeoutError()),
+                    (request, "invalid", ("malformed", {}), None),
+                    (request, "unsupported", (json.dumps(response), {}), None),
+                ):
+                    req.write_text(json.dumps(payload))
+                    with self.subTest(error=error), mock.patch.object(llm, "run", return_value=run_value, side_effect=run_error):
+                        self.assertEqual(llm.main(), 2)
+                        self.assertEqual(json.loads(res.read_text()), {"error": error})
+
     def test_profile_removal(self):
         with tempfile.TemporaryDirectory() as directory, mock.patch.dict(os.environ, RD_AURORA_AI_HOME=directory):
             root = Path(directory)

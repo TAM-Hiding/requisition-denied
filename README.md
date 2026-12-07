@@ -1,5 +1,7 @@
 # Requisition Denied
 
+[Release a trapped workpiece, set Aurora’s conversation frequency and audition her offline voices](docs/rd023a/README.md).
+
 [Install Aurora’s optional offline dialogue and voice, or run the Engineering Test Hall playtest](docs/rd023/README.md).
 
 [Park or tow a vehicle, drive at the revised speed, and align angle iron](docs/rd022c/README.md).

@@ -24,6 +24,7 @@ var scrap_supply: ScrapSupply
 var show_scrap_cleanup := true
 var lighting_choice := OptionButton.new()
 var aurora_profile := OptionButton.new()
+var aurora_frequency := OptionButton.new()
 var aurora_voice := OptionButton.new()
 var removal_choice := OptionButton.new()
 var cleanup_pending := false
@@ -148,28 +149,21 @@ func build_aurora_page(parent: Container) -> void:
 	add_toggle(parent, "aurora", "enhanced", "Generate contextual remarks with a local language model")
 	add_toggle(parent, "aurora", "voice", "Speak Aurora’s remarks")
 	add_toggle(parent, "aurora", "subtitles", "Show Aurora subtitles")
-	var row := HBoxContainer.new()
-	parent.add_child(row)
-	var label := Label.new()
-	label.text = "Local model profile"
-	label.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(label)
-	aurora_profile.add_item("Small · 0.6B")
-	aurora_profile.add_item("Medium · 1.7B")
-	row.add_child(aurora_profile)
-	aurora_profile.item_selected.connect(func(index: int) -> void:
-		update_field("aurora", "profile", MechanicalInteractionSettings.AURORA_PROFILES[index]))
-	var voice_row := HBoxContainer.new()
-	parent.add_child(voice_row)
-	var voice_label := Label.new()
-	voice_label.text = "Speaking voice"
-	voice_label.size_flags_horizontal = SIZE_EXPAND_FILL
-	voice_row.add_child(voice_label)
-	aurora_voice.add_item("LJSpeech · neural")
-	aurora_voice.add_item("SLT · compact")
-	voice_row.add_child(aurora_voice)
-	aurora_voice.item_selected.connect(func(index: int) -> void:
-		update_field("aurora", "voice_profile", MechanicalInteractionSettings.AURORA_VOICES[index]))
+	add_aurora_choice(parent, aurora_frequency, "Dialogue frequency", "frequency",
+		MechanicalInteractionSettings.AURORA_FREQUENCIES, ["Quiet", "Normal", "Talkative"])
+	add_aurora_choice(parent, aurora_profile, "Local model profile", "profile",
+		MechanicalInteractionSettings.AURORA_PROFILES, ["Small · 0.6B", "Medium · 1.7B"])
+	add_aurora_choice(parent, aurora_voice, "Speaking voice", "voice_profile",
+		MechanicalInteractionSettings.AURORA_VOICES, ["LJSpeech · US", "Cori · UK", "Kristin · US", "SLT · compact"])
+	if show_scrap_cleanup and OS.is_debug_build():
+		add_button(parent, "AUDITION SELECTED VOICE", audition_aurora)
+	var advanced := VBoxContainer.new()
+	var expand := CheckButton.new()
+	expand.text = "Advanced dialogue timing"
+	parent.add_child(expand)
+	parent.add_child(advanced)
+	advanced.hide()
+	expand.toggled.connect(advanced.set_visible)
 	var labels := {
 		"minimum_interval": "Minimum time between remarks (s)",
 		"opportunity_percent": "Chance to consider an observation (%)",
@@ -177,8 +171,8 @@ func build_aurora_page(parent: Container) -> void:
 		"max_consecutive": "Remarks before a quiet interval",
 	}
 	for key: String in labels:
-		add_number(parent, "aurora", key, labels[key], MechanicalInteractionSettings.AURORA_LIMITS[key], 1)
-	add_text(parent, "Install optional language assets using the RD-023 setup guide. Voice also works with authored lines.")
+		add_number(advanced, "aurora", key, labels[key], MechanicalInteractionSettings.AURORA_LIMITS[key], 1)
+	add_text(parent, "Voice also works with authored dialogue. The playtest guide lists the optional downloads.")
 	if show_scrap_cleanup:
 		add_button(parent, "SAVE AURORA SETTINGS", save)
 		add_button(parent, "CLEAR GENERATED VOICE CACHE", func() -> void:
@@ -188,6 +182,26 @@ func build_aurora_page(parent: Container) -> void:
 					message.text = "Requested voice cache cleanup."
 				else:
 					message.text = "Voice worker busy or unavailable. Try again after the current line.")
+
+func add_aurora_choice(parent: Container, choice: OptionButton, caption: String, key: String,
+		values: Array, titles: Array) -> void:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = caption
+	label.size_flags_horizontal = SIZE_EXPAND_FILL
+	parent.add_child(row)
+	row.add_child(label)
+	row.add_child(choice)
+	for title: String in titles:
+		choice.add_item(title)
+	choice.item_selected.connect(func(index: int) -> void: update_field("aurora", key, values[index]))
+
+func audition_aurora() -> void:
+	var probe: AuroraProbe = get_tree().current_scene.get("aurora")
+	if is_instance_valid(probe) and probe.get("cognition").audition_voice():
+		message.text = "Voice audition requested at Aurora’s position."
+	else:
+		message.text = "Voice audition unavailable. Bring Aurora nearby and wait for the current line to finish."
 
 func page(index: int) -> VBoxContainer:
 	var column := VBoxContainer.new()
@@ -240,6 +254,7 @@ func add_button(parent: Container, caption: String, callback: Callable) -> void:
 	button.pressed.connect(callback)
 
 func refresh() -> void:
+	aurora_frequency.select(MechanicalInteractionSettings.AURORA_FREQUENCIES.find(settings.values.aurora.frequency))
 	aurora_voice.select(MechanicalInteractionSettings.AURORA_VOICES.find(settings.values.aurora.voice_profile))
 	aurora_profile.select(MechanicalInteractionSettings.AURORA_PROFILES.find(settings.values.aurora.profile))
 	lighting_choice.select(FacilityLighting.MODES.find(settings.values.lighting))

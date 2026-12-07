@@ -7,6 +7,7 @@ import sys
 import tempfile
 
 import voice
+import voice_neural
 
 
 def run():
@@ -49,7 +50,7 @@ def run():
         check(not stale.exists(), "interrupted temporary synthesis cleaned up")
         check(keep.exists() and outside.exists() and link.is_symlink(), "foreign and symlink entries preserved")
         check(request("clear")["cache_bytes"] == 0, "clear evicts managed PCM")
-        for profile in ("slt","ljspeech"):
+        for profile in voice.VOICES:
             available = request("status", profile)
             if not available["ok"]:
                 print(f"Skipping optional {profile} synthesis ({available['error']})")
@@ -65,6 +66,14 @@ def run():
             path.write_bytes(b"interrupted")
             third = request("synth", profile, line)
             check(not third["cached"] and voice.valid_pcm(path), "bad PCM regenerated")
+            if profile in voice_neural.PROFILES:
+                command = voice_neural.ACKNOWLEDGEMENTS[0]
+                prepared = voice_neural.prepared_path(voice_neural.install_path(profile), profile, command)
+                ack = request("synth", profile, command)
+                check(ack.get("prepared", False) == voice.valid_pcm(prepared), "Older installs synthesize missing prepared commands")
+                check(voice.valid_pcm(Path(ack["path"])), "First acknowledgement is valid mono PCM")
+                if ack.get("prepared"):
+                    check(Path(ack["path"]).read_bytes() == prepared.read_bytes(), "Bundled command keeps exact speaker PCM")
     print(f"Aurora speech worker: {checks} checks passed")
 
 

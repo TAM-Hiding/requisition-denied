@@ -80,7 +80,14 @@ func run() -> void:
 	print("FLOOR 95 kg · push %.3f m · pull %.3f m · vertical %.3f m"%[original.z-away.z, heavy.global_position.z-away.z,absf(heavy.global_position.y-original.y)])
 	check(original.z-away.z > 0.12 and heavy.global_position.z-away.z > 0.12 and absf(heavy.global_position.y-original.y)<0.035,
 		"Deliberate push and pull move stock along floor with gravity and friction")
-	actor.placement.cancel()
+	var escape := InputEventKey.new()
+	escape.physical_keycode = KEY_ESCAPE
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	root.push_input(escape, true)
+	check(not actor.placement.is_active() and heavy.state == InteractableObject.State.WORLD
+		and not heavy.freeze and is_inf(heavy.move_force_newtons) and heavy.move_speed_scale == 1.0,
+		"Escape abandons a floor-supported drag and restores the ordinary force controls")
 	heavy.mass = 400
 	aim(heavy)
 	check(not actor.placement.begin_world(heavy) and not heavy.freeze and actor.placement.last_grab_feedback.contains("crane"),

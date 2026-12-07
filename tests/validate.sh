@@ -40,6 +40,11 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_
 run_check --headless --fixed-fps 60 --path . --script tests/validate_aurora.gd
 run_check --headless --path . --script tests/validate_aurora_settings.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_aurora_dialogue.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_grab_cancel.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_aurora_cadence.gd
+run_check --headless --path . --script tests/validate_aurora_audition.gd
+python3 tests/validate_aurora_legacy_saves.py
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd023a/save_during_inference.gd
 python3 tests/validate_aurora_memory_restart.py
 python3 tools/aurora_ai/voice_checks.py
 python3 tools/aurora_ai/llm_checks.py

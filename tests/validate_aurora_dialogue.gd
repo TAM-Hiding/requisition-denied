@@ -44,6 +44,25 @@ func run() -> void:
 	check(not AuroraDialogue.grounded("The generator isn't running.", {"category":"generator_started"}), "A negative assertion cannot reverse an observed state")
 	check(not AuroraDialogue.grounded("The wheel delivery broke the fastener.", {"category":"fastener_broken", "activity":"wheel delivery"}),
 		"Activity context cannot supply a cause for a sheared fastener")
+	check(not AuroraDialogue.grounded("The chassis is not actually moving.", {"category":"vehicle_moving"}), "A qualifying adverb cannot conceal negated motion")
+	check(not AuroraDialogue.grounded("The load is not really rising.", {"category":"crane_lifting"}), "A qualifying adverb cannot reverse a witnessed lift")
+	check(not AuroraDialogue.grounded("That chassis was upright before.", {"category":"vehicle_overturned"}), "Present tilt supplies no evidence of an earlier upright pose")
+	var service := {"category":"maintenance_complete", "facts":["Maintenance work was completed at the crane service panel."]}
+	var impact := {"category":"crane_failure", "facts":["The crane made a noise."]}
+	check(AuroraDialogue.grounded("That repair is worth remembering.", service), "Approval can use a witnessed repair as its subject")
+	check(not AuroraDialogue.grounded("That repair is worth remembering.", impact), "Approval cannot turn an impact into a repair")
+	check(not AuroraDialogue.grounded("I might reconsider the crane after that maintenance.", impact), "An earlier service needs its own observation")
+	impact.facts.append("I previously observed maintenance at this crane.")
+	check(AuroraDialogue.grounded("I might reconsider the crane after that maintenance.", impact), "Skepticism can refer to witnessed service at the same crane")
+	check(not AuroraDialogue.grounded("I might reconsider the broken cable.", impact), "An opinion cannot diagnose an unseen cable")
+	check(AuroraDialogue.repeats("I should make a note.", [{"text":"That repair is worth remembering."}]), "Immediate rewording of the same aside is suppressed")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 74
+	var history := []
+	for attempt in range(3):
+		var remark := AuroraDialogue.fallback(service, rng, history)
+		check(not remark.is_empty() and not AuroraDialogue.repeats(remark, history), "Recurring service offers distinct authored perspectives")
+		history.append({"text":remark})
 	var facility := preload("res://scenes/facility.tscn").instantiate()
 	root.add_child(facility)
 	current_scene = facility

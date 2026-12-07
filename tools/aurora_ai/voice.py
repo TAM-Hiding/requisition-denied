@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import sys
 import tempfile
@@ -16,7 +17,7 @@ import wave
 
 import voice_neural
 
-VOICES = (voice_neural.VOICE, "slt")
+VOICES = (*voice_neural.PROFILES, "slt")
 CACHE_BYTES = 8 * 1024 * 1024
 CACHE_FILES = 96
 MAX_AUDIO_BYTES = 2 * 1024 * 1024
@@ -115,10 +116,10 @@ def run(args):
         if args.action == "clear":
             return result
         start = time.monotonic()
-        if args.voice == voice_neural.VOICE:
+        if args.voice in voice_neural.PROFILES:
             engine_name = "Piper / Sherpa-ONNX"
-            version = voice_neural.REVISION
-            size = voice_neural.status()
+            version = voice_neural.revision(args.voice)
+            size = voice_neural.status(args.voice)
         else:
             engine_name = "CMU Flite"
             engine, library, voice, version, size = load_voice(args.voice)
@@ -137,8 +138,14 @@ def run(args):
             with tempfile.NamedTemporaryFile(prefix=".aurora-flite-", suffix=".part", dir=cache, delete=False) as output:
                 temp_path = Path(output.name)
             try:
-                if args.voice == voice_neural.VOICE:
-                    voice_neural.render(text, temp_path)
+                if args.voice in voice_neural.PROFILES:
+                    root = voice_neural.install_path(args.voice)
+                    prepared = voice_neural.prepared_path(root, args.voice, text)
+                    if text in voice_neural.ACKNOWLEDGEMENTS and valid_pcm(prepared):
+                        shutil.copyfile(prepared, temp_path)
+                        result["prepared"] = True
+                    else:
+                        voice_neural.render(voice_neural.load_engine(args.voice, root), text, temp_path)
                 else:
                     engine.flite_text_to_speech(text.encode(), voice, os.fsencode(temp_path))
                 if not valid_pcm(temp_path):
@@ -165,7 +172,7 @@ def main():
         if ctypes.CDLL(None).prctl(1, signal.SIGKILL, 0, 0, 0) or os.getppid() != args.parent_pid:
             return 70
     os.nice(5)
-    signal.alarm(12 if args.voice == voice_neural.VOICE else 5)
+    signal.alarm(12 if args.voice in voice_neural.PROFILES else 5)
     try:
         result = run(args)
     except (OSError, RuntimeError, ValueError, AttributeError, ImportError) as error:

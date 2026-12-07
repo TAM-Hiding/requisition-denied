@@ -48,15 +48,19 @@ def string_list(value, count, width):
 
 
 def build_prompt(data):
+    if not isinstance(data, dict):
+        raise ValueError("expected observation object")
     key = data.get("observation_id")
     if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,100}", key):
         raise ValueError("invalid observation ID")
     context = {"category": clean(data["category"], 56), "facts": string_list(data["facts"], 6, 110),
                "activity": clean(data.get("activity", ""), 100), "recent": string_list(data.get("recent", []), 4, 100)}
     payload = json.dumps(context, ensure_ascii=True, separators=(",", ":"))
-    quiet = context["category"] in {"stale", "unobserved", "mechanical_noise", "stock_dispensed", "container_opened"} or any("previously" in f or "repeatedly" in f for f in context["facts"])
+    quiet = context["category"] in {"stale", "unobserved", "mechanical_noise", "stock_dispensed", "container_opened", "idle"}
+    if context["category"] == "investigation" and any("previously" in f for f in context["facts"]):
+        quiet = True
     question = ("Does this evidence warrant breaking silence? If not, write SILENCE." if quiet else
-                "Write one understated personal remark about the specific mechanical change. Stick to what you can perceive.")
+                "What do you make of this change? Choose a different angle from your recent remarks. SILENCE is also an option.")
     return key, ("<|im_start|>system\n" + PERSONALITY + "<|im_end|>\n<|im_start|>user\n"
                  + payload + "\n" + question + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n")
 
@@ -68,33 +72,81 @@ LEADS = {
     "vehicle_overturned": ("The wheels", "That chassis", "I preferred it"),
     "vehicle_seen": ("That chassis", "The wheels", "I wonder"),
     "vehicle_moving": ("The chassis", "Those wheels", "It moves"),
-    "crane_failure": ("The crane", "That impact", "I heard"),
+    "crane_failure": ("Perhaps", "I have to wonder", "I heard"),
     "crane_moving": ("The crane", "The trolley", "There goes"),
     "crane_lifting": ("The load", "That hook", "Up it goes"),
-    "maintenance_complete": ("The service panel", "The crane", "That work"),
+    "maintenance_complete": ("My impression", "I think", "I could"),
     "generator_started": ("The generator", "That sound", "It runs"),
     "contact": ("My chassis", "I felt", "I was"),
     "panel_removed": ("That panel", "The cover", "I can"),
 }
 
 
-def grammar(key, category):
-    # Defer the silence choice until the model has started its dialogue field.
-    # An explicit sentinel avoids small models mistaking an empty JSON template
-    # for a completed answer. The wire adapter maps only this sentinel to "".
-    def literal(fragment):
-        return json.dumps(fragment)
-    beginning = literal('{"dialogue":"')
-    end = literal(',"observation_id":' + json.dumps(key) + '}')
+# The model can compose a short opinion about an observed referent, or take
+# the open continuation branch. Closed predicates describe Aurora's reaction,
+# never a new mechanical condition. Game-side evidence checks still apply.
+EXPRESSIONS = json.loads((HERE.parents[1] / "data/aurora/expressions.json").read_text())
+
+
+def perspective_for(category, facts, activity):
+    event = EXPRESSIONS["events"].get(category, {"style":"curiosity", "subjects":["that"]})
+    style, subjects = event["style"], list(event["subjects"])
+    for variation in EXPRESSIONS["additional_context"]:
+        if variation["category"] != category:
+            continue
+        if "fact_contains" in variation and not any(variation["fact_contains"] in fact for fact in facts):
+            continue
+        if variation.get("activity_contains", "") not in activity:
+            continue
+        style = variation.get("style", style)
+        if "subjects" in variation:
+            subjects = list(variation["subjects"])
+        if "add_subject" in variation:
+            subjects.append(variation["add_subject"])
+    return subjects, EXPRESSIONS["perspectives"][style]
+
+
+def grammar(key, data):
+    literal = json.dumps
+
+    def alternatives(values):
+        return " | ".join(literal(word) for word in values)
+
+    category = data["category"]
+    recent = string_list(data.get("recent", []), 4, 100)
+    facts = string_list(data["facts"], 6, 110)
+    activity = clean(data.get("activity", ""), 100)
+    subjects, perspective = perspective_for(category, facts, activity)
+
+    # Recent speech only discourages the same opening. It is never evidence.
+    def unused(options):
+        return [x for x in options if not any(line.lower().startswith(x.lower()+" ") for line in recent)] or options
+
+    starts, opinions = perspective["openers"], perspective["assessments"]
+    subjects_head = [s[0].upper()+s[1:] for s in subjects]
+    openers = unused(list(LEADS.get(category, ("I wonder", "That", "Well", "The"))))
+    start = literal('{"dialogue":"')
+    end = literal(',"observation_id":'+json.dumps(key)+'}')
     quiet = literal('SILENCE","speak":false,"mood":"neutral"')
     spoken = literal('","speak":true,"mood":')
-    moods = " | ".join(literal(json.dumps(m)) for m in sorted(MOODS))
-    leads = " | ".join(literal(word) for word in LEADS.get(category, ("That", "I", "Well", "The")))
-    return (f"root ::= {beginning} (quiet | spoken) {end}\n"
-            f"quiet ::= {quiet}\nspoken ::= opening chars [.!] {spoken} mood\n"
-            f"opening ::= {leads}\n"
-            """chars ::= [A-Za-z0-9 ,':–—’-]*\n"""
+    moods = alternatives([json.dumps(m) for m in sorted(MOODS)])
+    if category in {"mechanical_noise", "unobserved", "stale"}:
+        # The sensor did not identify a subject. Authored audible reactions are
+        # handled upstream and never require the model to infer a hidden fault.
+        return f"root ::= {start} {quiet} {end}\n"
+    # Free wording and compositional opinions share an explicit silence path.
+    return (f"root ::= {start} (quiet | spoken) {end}\n"
+            f"quiet ::= {quiet}\nspoken ::= (opinion | free) [.!] {spoken} mood\n"
+            'opinion ::= head " " referent | subject (" looks " | " seems " | " is ") assessment\n'
+            f"head ::= {alternatives(unused(starts))}\nreferent ::= {alternatives(subjects)}\n"
+            f"subject ::= {alternatives(unused(subjects_head))}\nassessment ::= {alternatives(opinions)}\n"
+            f"free ::= ({alternatives(openers)}) (\" \" word | \",\"){{1,10}}\n"
+            "word ::= [A-Za-z'’-]+\n"
             f"mood ::= {moods}\n")
+
+
+class UnsupportedRemark(ValueError):
+    """The model proposed an outcome the supplied facts cannot establish."""
 
 
 def validate(output, key):
@@ -112,7 +164,7 @@ def validate(output, key):
         if re.search(r"([a-z])\1{3,}", lower):
             raise ValueError("degenerate repeated letters")
         if any(phrase in lower for phrase in ("silence", "not a problem", "no harm", "end of a potential", "end of the construction")):
-            raise ValueError("metacommentary or unsupported outcome")
+            raise UnsupportedRemark("metacommentary or unsupported outcome")
     return output
 
 
@@ -132,7 +184,7 @@ def run(profile, data, seed=23, threads=2):
     args = [str(binary), "-m", str(model), "--no-conversation", "--no-display-prompt", "--simple-io",
             "--no-warmup", "--no-escape", "-ngl", "0", "-t", str(threads), "-tb", str(threads),
             "-c", "1024", "-n", "96", "--seed", str(seed), "--temp", "0.65", "--top-p", "0.85",
-            "--grammar", grammar(key, data["category"]), "-p", prompt]
+            "--grammar", grammar(key, data), "-p", prompt]
     parent = os.getpid()
     env = {"PATH": os.defpath, "LD_LIBRARY_PATH": str(binary.parent), "LC_ALL": "C"}
     started = time.monotonic()
@@ -142,7 +194,7 @@ def run(profile, data, seed=23, threads=2):
                               capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=25, preexec_fn=lambda: child_guard(parent))
     except subprocess.TimeoutExpired:
-        raise ValueError("local inference exceeded the 25-second deadline") from None
+        raise TimeoutError("local inference exceeded the 25-second deadline") from None
     if proc.returncode:
         raise ValueError("local inference exited " + str(proc.returncode))
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -177,6 +229,7 @@ def main():
     ap.add_argument("--response", type=Path)
     ap.add_argument("--threads", type=int, choices=(1, 2, 3, 4), default=2)
     ap.add_argument("--consume-request", action="store_true", help="unlink the game-owned input after opening it")
+    ap.add_argument("--failure-receipt", action="store_true", help="publish a bounded failure class for the game scheduler")
     ap.add_argument("--parent-pid", type=int, help="terminate when the launching game exits")
     args = ap.parse_args()
     if args.parent_pid is not None:
@@ -196,6 +249,7 @@ def main():
         return 0 if ready else 1
     if not args.request or not args.response:
         ap.error("--request and --response are required")
+    failure = "invalid"
     try:
         with args.request.open("rb") as stream:
             if args.consume_request:
@@ -204,11 +258,25 @@ def main():
         if len(source) > 8192:
             raise ValueError("request too large")
         data = json.loads(source)
+        # Malformed requests are input errors. Provisioning and loader errors
+        # between this point and the JSON validator are runtime availability.
+        build_prompt(data)
+        failure = "unavailable"
         raw, _ = run(args.profile, data, threads=args.threads)
+        failure = "invalid"
         atomic_json(args.response, validate(json.loads(raw), data["observation_id"]))
         return 0
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:
-        print("Aurora inference unavailable: " + str(error), file=sys.stderr)
+        if isinstance(error, TimeoutError):
+            failure = "timeout"
+        elif isinstance(error, UnsupportedRemark):
+            failure = "unsupported"
+        if args.failure_receipt:
+            try:
+                atomic_json(args.response, {"error":failure})
+            except OSError:
+                pass
+        print("Aurora local inference: " + failure, file=sys.stderr)
         return 2
 
 

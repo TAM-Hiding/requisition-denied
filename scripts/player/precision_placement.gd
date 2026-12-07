@@ -266,12 +266,19 @@ func begin_world(target: InteractableObject) -> bool:
 	report_grab(" ".join(details))
 	return true
 
+func _grab_graph_current() -> bool:
+	return _grab_system == _grab.fastening_system and (
+		not is_instance_valid(_grab_system) or _grab_revision == _grab_system.topology_revision)
+
 func refresh_assembly_grab() -> bool:
-	if not is_instance_valid(_grab_system) or _grab_revision == _grab_system.topology_revision:
+	if _grab_graph_current():
 		return true
-	_grab_revision = _grab_system.topology_revision
-	if _grab.assembly_root() == _grab and (_supported or _clearance.configure(_grab)):
-		return true
+	_grab_system = _grab.fastening_system
+	_grab_revision = _grab_system.topology_revision if is_instance_valid(_grab_system) else -1
+	if _grab.assembly_root() == _grab:
+		if _supported or _clearance.configure(_grab):
+			return true
+		_clearance = null
 	cancel()
 	report_grab("Assembly topology changed. Aim again to move the new group.")
 	return false
@@ -291,7 +298,7 @@ func fastening_workpiece() -> InteractableObject:
 	return _grab if is_grabbing() and not _grab.fastened and not _supported and not is_seating() else null
 
 func can_handoff_workpiece(item: InteractableObject) -> bool:
-	return fastening_workpiece() == item and _clearance.release_clear(item.global_transform)
+	return is_instance_valid(item) and fastening_workpiece() == item and refresh_assembly_grab() and _clearance.release_clear(item.global_transform)
 
 func handoff_workpiece(item: InteractableObject) -> bool:
 	if not can_handoff_workpiece(item):
@@ -299,46 +306,64 @@ func handoff_workpiece(item: InteractableObject) -> bool:
 	cancel()
 	return true
 
+## Use the same bounded withdrawal as manual stock recovery. If its shape
+## changed or no swept escape exists, native physics takes over at rest.
+func _settle_released_body(item: InteractableObject) -> bool:
+	if _clearance == null or (not _grab_graph_current() and not _clearance.configure(item)):
+		return true
+	var pose := item.global_transform
+	if _clearance.release_clear(pose):
+		return false
+	var contact := _clearance.rest_contact(pose)
+	if not contact.is_empty():
+		pose = _clearance.withdraw_overlap(pose, contact.normal * PlacementClearance.PICKUP_LIMIT)
+		item.global_transform = pose
+	return not _clearance.release_clear(pose)
+
 func _release_grab() -> void:
-	alignment.reset()
-	_recovering_stock = false
 	var item := _grab
+	if is_instance_valid(item):
+		item.state = InteractableObject.State.WORLD
+		item.support_carrier = null
+		item.move_speed_scale = 1.0
+		item.move_force_newtons = INF
+		if _supported:
+			item.lock_rotation = _supported_was_locked
+		var solver := item.assembly_root()
+		if solver == item or not is_instance_valid(solver):
+			if _supported:
+				item.linear_velocity = Vector3(0, item.linear_velocity.y, 0)
+				item.sleeping = false
+			else:
+				var trapped := _settle_released_body(item)
+				item.collision_layer = _world_layer
+				item.collision_mask = _world_mask
+				item.lock_rotation = false
+				item.freeze = false
+				item.linear_velocity = Vector3.ZERO
+				item.angular_velocity = Vector3.ZERO
+				item.sleeping = trapped
+		elif not _supported and is_instance_valid(item.fastening_system):
+			item.fastening_system.restore_follower_collision(item, _world_layer, _world_mask)
+	_forget_grab()
+
+func _forget_grab() -> void:
 	_grab = null
 	_grab_system = null
 	_grab_revision = -1
 	_world_anchor = null
 	_resume_offset = Vector3.ZERO
-	item.state = InteractableObject.State.WORLD
-	item.support_carrier = null
-	item.move_speed_scale = 1.0
-	item.move_force_newtons = INF
-	# Do not change physics now owned by a replacement compound root.
-	if item.assembly_root() == item:
-		if _supported:
-			item.lock_rotation = _supported_was_locked
-			item.linear_velocity = Vector3(0, item.linear_velocity.y, 0)
-		else:
-			item.collision_layer = _world_layer
-			item.collision_mask = _world_mask
-			item.lock_rotation = false
-			item.freeze = false
-			item.linear_velocity = Vector3.ZERO
-			item.angular_velocity = Vector3.ZERO
-		item.sleeping = false
+	_recovering_stock = false
 	_supported = false
 	actor.equipment.presentation.request_pose(HeldItemPresentation.Pose.NORMAL)
 
 func cancel() -> void:
 	alignment.reset()
-	if is_grabbing() and not _supported and _grab.assembly_root() == _grab and _clearance != null and not _clearance.release_clear(_grab.global_transform):
-		report_grab(_clearance.blocked_reason(_grab.global_transform))
-		valid = false
-		return
 	clear_seating()
 	clear_gesture()
 	set_rotating(false)
 	valid = false
-	if is_grabbing():
+	if is_grabbing() or not is_same(_grab, null):
 		_release_grab()
 	elif actor.equipment.placing:
 		actor.equipment.cancel_placement()
@@ -416,8 +441,11 @@ func set_input_suspended(suspended: bool) -> void:
 			_grab.linear_velocity = Vector3.UP * _grab.linear_velocity.y
 
 func _physics_process(delta: float) -> void:
+	if not is_instance_valid(_grab) and not is_same(_grab, null):
+		cancel()
+		return
 	if input_suspended:
-		if is_grabbing() and not _supported and not is_seating():
+		if is_grabbing() and refresh_assembly_grab() and not _supported and not is_seating():
 			yield_to_load(_grab.global_transform, maxf(0, manipulation_capacity() - _grab.mass) * actor.gravity)
 	elif is_active() or is_seating():
 		update_preview(delta)
@@ -620,14 +648,16 @@ func advance_seating(delta: float) -> void:
 		_grab.collision_layer = _world_layer
 		_grab.collision_mask = _world_mask
 		clear_seating()
-		_grab = null
-		actor.equipment.presentation.request_pose(HeldItemPresentation.Pose.NORMAL)
+		_forget_grab()
 		cancel()
 		grab_feedback.emit("Installed at %s." % socket.definition.mount_id)
 
 func clear_seating() -> void:
 	if is_instance_valid(_seating_socket):
-		_seating_socket.cancel_seating(_grab)
+		if is_instance_valid(_grab):
+			_seating_socket.cancel_seating(_grab)
+		elif not is_instance_valid(_seating_socket.pending):
+			_seating_socket.pending = null
 	_seating_socket = null
 	_seating_path.clear()
 

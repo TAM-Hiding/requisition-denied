@@ -35,10 +35,14 @@ const MEMORY_LIMIT := 16
 const MEMORY_LIFETIME := 3600.0
 const HISTORY_WINDOW := 180.0
 const RELEVANCE_WINDOW := 12.0
+const CRANE_HISTORY_WINDOW := 27.0
 const SAMPLE_SECONDS := 1.0
 const VIEW_RANGE := 11.0
 const HEARING_RANGE := 8.0
 const FIXED_IDS := ["", "@crane", "@otis", "@probe"]
+
+const COUNTERS := {"received":0,"seen":0,"heard":0,"felt":0,"recorded":0,"opportunities":0,"habituated":0}
+var counts := COUNTERS.duplicate()
 
 var probe: AuroraProbe
 var facility: Node
@@ -55,6 +59,8 @@ var _idle_seconds := 0.0
 var _idle_anchor := Vector3.INF
 var _vehicle_states := {}
 var _vehicle_cursor := 0
+var _tracked_cart: VehicleModule
+var _cart_interest_until := 0.0
 var _tick := -1
 var _event_budget := 0
 
@@ -200,14 +206,28 @@ func _sample_vehicles() -> void:
 			continue
 		var entity := WorldEntities.id_for(cluster)
 		var kind := _vehicle_state(data.wheels, chassis)
-		if _vehicle_states.get(entity) == kind:
-			continue
 		var wheel := _nearest_wheel(data.wheels)
+		if _vehicle_states.get(entity) == kind:
+			if _tracked_cart == cluster and probe.age < _cart_interest_until and kind == "vehicle_moving" and probe.behavior in ["Investigate", "Observe"] and probe.target_name == "moving cart":
+				if _visible(cluster.global_position, cluster) or _visible(wheel.global_position, wheel):
+					probe.track_seen_cart(cluster.global_position)
+			continue
+		var last_visit := _remembered(kind, entity, probe.room(cluster.global_position))
+		var novel := last_visit.is_empty() or clock - float(last_visit.at) > 90.0
 		if _observe(kind, cluster.global_position, cluster, false, entity) or _observe(kind, wheel.global_position, wheel, false, entity):
 			if _vehicle_states.size() >= IMMEDIATE_LIMIT and not _vehicle_states.has(entity):
 				_vehicle_states.erase(_vehicle_states.keys()[0])
 			_vehicle_states[entity] = kind
+			if novel and kind == "vehicle_moving" and probe.consider_seen_cart(cluster.global_position):
+				_tracked_cart = cluster
+				_cart_interest_until = minf(probe.dwell_until, probe.age + 9.0)
 			break
+
+func _remembered(kind: String, entity: String, room: String) -> Dictionary:
+	for entry in memories:
+		if entry.kind == kind and entry.entity == entity and entry.room == room:
+			return entry
+	return {}
 
 func _nearest_wheel(wheels: Array) -> VehicleModule:
 	var nearest: VehicleModule = wheels[0]
@@ -245,6 +265,7 @@ func _visible(point: Vector3, subject: Node3D) -> bool:
 	return false
 
 func _observe(kind: String, point: Vector3, subject: Node3D, audible := false, entity := "") -> bool:
+	counts.received += 1
 	if not _active() or probe.global_position.distance_squared_to(point) > VIEW_RANGE * VIEW_RANGE:
 		return false
 	var witness_room: FacilityRoom = facility.location_at(probe.global_position)
@@ -269,15 +290,21 @@ func _observe(kind: String, point: Vector3, subject: Node3D, audible := false, e
 	return _record(kind, entity, source, probe.room(point))
 
 func _record(kind: String, entity: String, source: String, room: String) -> bool:
+	if source == "felt":
+		counts.received += 1
+	counts[source] += 1
 	var count := 1
+	var since_last := INF
 	var remembered := false
 	var importance := 3 if kind in MAJOR else (1 if kind in ROUTINE else 2)
 	for memory in memories:
 		if memory.kind == kind and memory.entity == entity and memory.room == room:
+			since_last = clock - float(memory.at)
 			count = mini(255, int(memory.count) + 1)
 			remembered = true
 			# Ignore sensor echo inside one second, and recurring scans of identical scenery.
 			if clock - float(memory.at) < (45.0 if kind == "investigation" else 1.0):
+				counts.habituated += 1
 				return false
 			memory.count = count
 			memory.at = clock
@@ -285,18 +312,37 @@ func _record(kind: String, entity: String, source: String, room: String) -> bool
 	if not remembered:
 		var row := {"kind":kind, "entity":entity, "room":room, "count":1, "at":clock}
 		_retain(row, importance)
+	counts.recorded += 1
 	sequence += 1
 	var facts: Array[String] = [FACT[kind]]
 	if count > 1:
 		facts.append("I previously observed the same event here." if count == 2 else "I have observed this event here repeatedly.")
+	if entity == "@crane" and source == "seen":
+		if kind == "crane_failure" and not _remembered("maintenance_complete", entity, room).is_empty():
+			facts.append("I previously observed maintenance at this crane.")
+		elif kind == "maintenance_complete" and not _remembered("crane_failure", entity, room).is_empty():
+			facts.append("I previously observed a disturbance at this crane.")
+	if kind in ["vehicle_seen", "vehicle_moving"] and not _remembered("vehicle_overturned", entity, room).is_empty():
+		var cluster := WorldEntities.resolve(facility, entity) as VehicleModule
+		if is_instance_valid(cluster):
+			var wheels: Array = facility.vehicle_drive.configuration_cached(cluster).get("wheels", [])
+			var upright := wheels.size() >= 2
+			for i in mini(4, wheels.size()):
+				if wheels[i].global_basis.y.dot(Vector3.UP) < 0.75:
+					upright = false
+			if upright:
+				facts.append("I previously observed this chassis tipped over. It is upright now.")
 	var obs := {"observation_id":"obs-%d" % sequence, "category":kind, "facts":facts, "activity":_activity_summary(room),
 		"source":source, "entity_id":entity, "significance":importance, "occurrences":count, "room":room, "at":clock}
 	if recent.size() >= IMMEDIATE_LIMIT:
 		recent.pop_front()
 	recent.append(obs)
 	# A burst can strengthen memory without repeatedly soliciting a line.
-	if count <= 2 or count == 4:
+	if count <= 2 or count == 4 or (importance == 3 and since_last >= 30.0) or since_last >= 120.0:
+		counts.opportunities += 1
 		opportunity.emit(obs.duplicate(true))
+	else:
+		counts.habituated += 1
 	return true
 
 func _retain(row: Dictionary, importance: int) -> void:
@@ -328,8 +374,18 @@ func _activity_summary(room: String) -> String:
 func is_relevant(observation_id: String) -> bool:
 	for i in range(recent.size()-1, -1, -1):
 		var old := recent[i]
-		if old.observation_id == observation_id:
-			return clock - float(old.at) <= RELEVANCE_WINDOW and old.room == probe.room(probe.global_position) and _entity_present(old.entity_id) and _still_happening(old)
+		if old.observation_id != observation_id:
+			continue
+		var window := RELEVANCE_WINDOW
+		if old.source == "seen" and old.entity_id == "@crane" and old.category in ["maintenance_complete", "crane_failure"]:
+			# An already completed, witnessed event can outlast a slow worker.
+			# Supersede the whole account as soon as this crane changes again.
+			window = CRANE_HISTORY_WINDOW
+			for j in range(i + 1, recent.size()):
+				var newer := recent[j]
+				if newer.entity_id == old.entity_id and newer.category in ["crane_failure", "maintenance_complete"]:
+					return false
+		return clock - float(old.at) <= window and old.room == probe.room(probe.global_position) and _entity_present(old.entity_id) and _still_happening(old)
 	return false
 
 func _still_happening(old: Dictionary) -> bool:
@@ -391,6 +447,9 @@ func restore_state(state: Dictionary) -> void:
 	memories.clear()
 	recent.clear()
 	_vehicle_states.clear()
+	_tracked_cart = null
+	_cart_interest_until = 0
+	counts = COUNTERS.duplicate()
 	_last_investigated = ""
 	_last_crane_motion = ""
 	_last_contact = probe.recover_until
