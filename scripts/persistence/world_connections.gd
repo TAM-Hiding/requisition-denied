@@ -9,7 +9,7 @@ static func capture(facility: Node3D) -> Dictionary:
 	for group in system.connections:
 		for bolt in group.bolts:
 			if not system.record_matches(group, bolt):
-				return {"error": "A fastener is changing. Allow the assembly to settle, then save again."}
+				return {"retryable":true, "error": "A fastener is changing. Allow the assembly to settle, then save again."}
 			if not _resolved_endpoint(facility, bolt.a) or not _resolved_endpoint(facility, bolt.b):
 				return {"error":"A retained fastener is attached to an unregistered physical surface."}
 			records.append(_bolt(bolt, WorldEntities.id_for(system.physics_root(bolt.a))))
@@ -38,14 +38,14 @@ static func _bolt(bolt: InstalledFastener, root: String) -> Dictionary:
 static func _capture_crane(crane: BridgeCrane) -> Dictionary:
 	var rig := crane.rigging
 	if crane.outlet_position().distance_to(crane.hook.global_position) > crane.suspension.length() + 0.5:
-		return {"error": "OC-01 hook is outside its suspended travel. Let the hook settle before saving."}
+		return {"retryable":true, "error": "OC-01 hook is outside its suspended travel. Let the hook settle before saving."}
 	var strap := {}
 	if rig.is_attached():
 		var member := crane._rig_target.get_ref() as RigidBody3D if crane._rig_target != null else null
 		if member == null or crane.mass_properties.resolve(member).root != rig.load_body:
-			return {"error": "OC-01 is transferring a strap between components. Try again once the load settles."}
+			return {"retryable":true, "error": "OC-01 is transferring a strap between components. Try again once the load settles."}
 		if rig.hook_point().distance_to(rig.load_point()) > rig.length_m + 0.30:
-			return {"error": "OC-01 strap is overstretched. Settle the load before saving."}
+			return {"retryable":true, "error": "OC-01 strap is overstretched. Settle the load before saving."}
 		strap = {"member": WorldEntities.id_for(member), "root": WorldEntities.id_for(rig.load_body),
 			"point": InventoryItem.vector_array(crane._rig_point), "hook_point": InventoryItem.vector_array(rig._hook_local),
 			"root_point": InventoryItem.vector_array(rig._load_local), "length": rig.length_m,
@@ -230,13 +230,34 @@ static func _validate_crane(data: Dictionary, entities: Dictionary, roots: Dicti
 		if not part is Dictionary or not EquipmentCheckpoint.integer(part.get("condition"), 0, MaintenanceComponent.Condition.BROKEN) \
 				or not part.get("fault") is String:
 			return "Invalid OC-01 component condition."
-	for event in data.events:
-		if not event is Dictionary or event.get("axis") not in ["bridge","trolley"] or event.get("side") not in [-1,1] \
-				or not _number(event.get("speed"), 0, 10) or not event.get("fault") is String or not event.get("components") is Array:
-			return "Invalid OC-01 service event."
-		for component in event.components:
-			if not CraneMaintenance.COMPONENTS.has(component):
-				return "Unknown OC-01 service component."
+	for index in data.events.size():
+		var issue := validate_service_event(index, data.events[index])
+		if not issue.is_empty():
+			return issue
+	return ""
+
+static func validate_service_event(index: int, event: Variant) -> String:
+	var id := "OC-01 service event %d" % (index + 1)
+	if not event is Dictionary:
+		return WorldPersistence.invalid_field("crane", id, "record", event, "a service event dictionary")
+	if event.get("axis") not in ["bridge", "trolley"]:
+		return WorldPersistence.invalid_field("crane", id, "axis", event.get("axis"), "bridge or trolley")
+	# JSON decodes integers as floats; Array.has uses type-sensitive equality.
+	var side: Variant = event.get("side")
+	if not EquipmentCheckpoint.integer(side, -1, 1) or int(side) == 0:
+		return WorldPersistence.invalid_field("crane", id, "side", side, "a signed endstop direction (−1 or +1)")
+	if not _number(event.get("speed"), 0, 10):
+		return WorldPersistence.invalid_field("crane", id, "speed", event.get("speed"), "a finite impact magnitude in [0, 10] m/s")
+	if not event.get("fault") is String:
+		return WorldPersistence.invalid_field("crane", id, "fault", event.get("fault"), "a fault description")
+	var components: Variant = event.get("components")
+	if not components is Array or components.is_empty() or components.size() > CraneMaintenance.COMPONENTS.size():
+		return WorldPersistence.invalid_field("crane", id, "components", components, "a list of affected components")
+	var seen := {}
+	for component in components:
+		if not (component is String or component is StringName) or not CraneMaintenance.COMPONENTS.has(component) or seen.has(component):
+			return WorldPersistence.invalid_field("crane", id, "components", component, "a distinct OC-01 component identifier")
+		seen[component] = true
 	return ""
 
 static func restore(facility: Node3D, data: Dictionary) -> String:
@@ -338,7 +359,7 @@ static func _restore_crane(facility: Node3D, crane: BridgeCrane, data: Dictionar
 	crane.hook.angular_velocity = _vector(data.angular)
 	crane.fastening_system.sync_body_transform(crane.hook)
 	crane.maintenance.impact_count = int(data.impacts)
-	crane.maintenance.events.assign(data.events)
+	crane.maintenance.restore_history(data.events)
 	for key in data.parts:
 		var part := crane.maintenance.component(key)
 		var row: Dictionary = data.parts[key]

@@ -3,6 +3,7 @@ extends RefCounted
 ## Queries use the original collider and its local offset.
 const SWEEP_MARGIN := 0.008
 const RELEASE_MARGIN := 0.001
+const WORLD_CONTACT_EPSILON := 0.00002
 const PICKUP_LIMIT := 0.025
 const MAX_SLIDE_STEPS := 4
 const MOTION_EPSILON := 0.00001
@@ -74,11 +75,25 @@ func sweep_fractions(pose: Transform3D, motion: Vector3, margin: float) -> Vecto
 
 ## Check the real occupied volume without the manipulation margin.
 func physically_clear(pose: Transform3D) -> bool:
-	return clear(pose, 3, -RELEASE_MARGIN)
+	return clear(pose, 2, -RELEASE_MARGIN) and world_clear(pose)
 
 func release_clear(pose: Transform3D) -> bool:
 	# Retain the personal-space margin around Otis; only world fixtures may touch.
-	return clear(pose, 2) and clear(pose, 1, -RELEASE_MARGIN)
+	return clear(pose, 2) and world_clear(pose)
+
+func world_clear(pose: Transform3D) -> bool:
+	return clear(pose, 1, -RELEASE_MARGIN) or overlap_depth(pose) <= WORLD_CONTACT_EPSILON
+
+func overlap_depth(pose: Transform3D) -> float:
+	var deepest := 0.0
+	for part in shapes:
+		var params := query(pose, 1, -RELEASE_MARGIN, part)
+		var contacts := space.collide_shape(params, 32)
+		if contacts.size() >= 64 or (contacts.is_empty() and not space.intersect_shape(params, 1).is_empty()):
+			return INF
+		for i in range(0, contacts.size(), 2):
+			deepest = maxf(deepest, contacts[i].distance_to(contacts[i + 1]))
+	return deepest
 
 func blocked_reason(pose: Transform3D) -> String:
 	if not clear(pose, 2):
@@ -393,10 +408,38 @@ func scaled_radius(pose: Transform3D) -> float:
 	var scale := pose.basis.get_scale().abs()
 	return radius * maxf(scale.x, maxf(scale.y, scale.z))
 
-func rotation_clear(from: Transform3D, to: Transform3D, radians: float) -> bool:
+func rotation_clear(from: Transform3D, to: Transform3D, radians: float, manual_turn := false) -> bool:
 	# Cover the arc and any concurrent motion of its reference point.
 	var arc_margin := (scaled_radius(from) * absf(radians) + from.origin.distance_to(to.origin)) * 0.5
-	return clear(from.interpolate_with(to, 0.5), 3, arc_margin) and clear(to)
+	var mid := from.interpolate_with(to, 0.5)
+	if clear(mid, 3, arc_margin) and clear(to):
+		return true
+	if not manual_turn or not from.origin.is_equal_approx(to.origin) or radians > 0.04 or not release_clear(to):
+		return false
+	# A uniform margin extends underneath a flush flange even for a turn
+	# parallel to it. Bound each box's arc along its own three axes instead.
+	var spin := (to.basis.orthonormalized() * from.basis.orthonormalized().inverse()).get_rotation_quaternion()
+	var axis := spin.get_axis().normalized()
+	for part in shapes:
+		var box := part.shape as BoxShape3D
+		if box == null:
+			return false
+		var params := query(mid, 1, -RELEASE_MARGIN, part)
+		var basis := params.transform.basis
+		var extra := Vector3.ZERO
+		for i in 3:
+			var side := basis[i]
+			extra[i] = arc_margin * axis.cross(side.normalized()).length() / side.length()
+		var hull := BoxShape3D.new()
+		hull.size = box.size + 2.0 * extra
+		params.shape = hull
+		if not space.intersect_shape(params, 1).is_empty():
+			return false
+		params.collision_mask = 2
+		params.margin = RELEASE_MARGIN
+		if not space.intersect_shape(params, 1).is_empty():
+			return false
+	return true
 
 ## Check rotation in small increments so a clear arc can approach a socket.
 func turn_path_clear(from: Transform3D, to: Transform3D) -> bool:

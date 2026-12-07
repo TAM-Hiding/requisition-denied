@@ -26,8 +26,11 @@ func run() -> void:
 		var decoration := facility.get_node_or_null(path)
 		var controls := decoration.find_children("*", "CollisionObject3D", true, false) if decoration else []
 		var has_disconnect: bool = path in ["EngineeringTestHall/WestServiceWall", "EngineeringTestHall/RearVentilationExchange", "ChamberDistribution"]
-		check(decoration != null and controls.size() == int(has_disconnect) and controls.all(func(node: Node) -> bool:
-			return node is PlantSwitch and node.has_meta(&"no_fasteners")), "Only functional disconnects receive collision in " + path)
+		var fan := decoration.get_node_or_null("ExtractorContact") as ExtractorContact if decoration != null else null
+		var expected_count := int(has_disconnect) + (3 if fan != null else 0)
+		check(decoration != null and controls.size() == expected_count and controls.all(func(node: Node) -> bool:
+			return (node is PlantSwitch and node.has_meta(&"no_fasteners")) or (fan != null and node in [fan.housing,fan.blades,fan.sweep])),
+			"Only functional disconnects and extractor hardware receive collision in " + path)
 	var batches := hall.get_node("StaticSteelBatches")
 	check(batches.get_child_count() > 0, "Static construction profiles draw as spatial batches")
 	var settings: MechanicalInteractionSettings = facility.get_node("Otis").placement.mechanical_settings

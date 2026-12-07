@@ -12,6 +12,7 @@ func _ready() -> void:
 	definition.description = "Wireless pendant paired to the hall's bridge crane. Equip it and press V inside the hall to connect."
 	definition.mass_kg = 0.65
 	definition.mobility = ObjectDefinition.Mobility.CARRYABLE
+	definition.equipment_slots = [&"tool"]
 
 	var envelope := BoxShape3D.new()
 	envelope.size = Vector3(0.125, 0.085, 0.242)

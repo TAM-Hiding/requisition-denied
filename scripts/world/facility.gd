@@ -24,6 +24,7 @@ var enter_at_hall := false
 signal world_restored(issue: String)
 var world_ready := false
 var world_save_path := WorldPersistence.PATH
+var recovery := WorldRecovery.new()
 var pending_world := {}
 var preserve_recovery_copy := false
 var last_world_report := ""
@@ -138,6 +139,8 @@ func _ready() -> void:
 	PlantSwitch.connect_machines(self)
 	FacilityLighting.install(self)
 	WorldEntities.register_authored(self)
+	recovery.name = "WorldRecovery"
+	add_child(recovery)
 	if load_approved_layout or resume_equipment_checkpoint or not pending_world.is_empty():
 		finish_initialization.call_deferred()
 	else:
@@ -169,6 +172,8 @@ func world_status() -> String:
 	var backup := WorldPersistence.load_candidate(world_save_path + ".bak")
 	if backup.ok:
 		report += "\nPrevious checkpoint · " + WorldPersistence.describe(backup)
+	if not recovery.status.is_empty():
+		report += "\nDevelopment recovery · " + recovery.status
 	if not last_world_report.is_empty():
 		report += "\n\n" + last_world_report
 	return report
@@ -193,6 +198,10 @@ func install_overhead_crane(dark: Material, amber: Material, steel: Material) ->
 	overhead_crane.fastening_system = fastening
 	hall.add_child(overhead_crane)
 	overhead_crane.configure(hall)
+	var feedback := CraneEndstopFeedback.new()
+	feedback.name = "EndstopFeedback"
+	overhead_crane.add_child(feedback)
+	feedback.configure(overhead_crane, $Otis)
 	overhead_crane.rig_disconnected.connect($InteractionUI.show_feedback)
 
 	var cradle := Node3D.new()
@@ -251,13 +260,10 @@ func build_hall_opening(wall_mat: Material, frame: Material) -> void:
 	for side in [-1.0, 1.0]:
 		box(self, "SouthWallWest" if side < 0 else "SouthWallEast", Vector3(side_width, 4, 0.2),
 			Vector3(side * (CLEAR_HALF_WIDTH + side_width / 2), 2, 6.1), wall_mat, true)
-		box(self, "HallDoorJamb", Vector3(TRIM, CLEAR_HEIGHT, 0.27),
-			Vector3(side * (CLEAR_HALF_WIDTH + TRIM / 2), CLEAR_HEIGHT / 2, 6.1), frame)
 	var lintel_height := 4.0 - CLEAR_HEIGHT
 	box(self, "HallDoorLintel", Vector3(2 * CLEAR_HALF_WIDTH, lintel_height, 0.2),
 		Vector3(0, CLEAR_HEIGHT + lintel_height / 2, 6.1), wall_mat, true)
-	box(self, "HallDoorHead", Vector3(2 * (CLEAR_HALF_WIDTH + TRIM), TRIM, 0.27),
-		Vector3(0, CLEAR_HEIGHT + TRIM / 2, 6.1), frame)
+	PersonnelFrame.build(self, Vector3(0, 0, 6.1), 2.0*CLEAR_HALF_WIDTH, CLEAR_HEIGHT, TRIM, 0.27, frame, "HallDoor")
 
 func build_machinery(floor: StaticBody3D, dark: Material, amber: Material) -> void:
 	var foundation := MechanicalAssembly.new()
@@ -782,7 +788,6 @@ func stock_piece(id: StringName, title: String, kilograms: float, at: Vector3,
 func build_scrap_rack(dark: Material, amber: Material, steel: Material) -> void:
 	scrap_supply = ScrapSupply.new()
 	scrap_supply.name = "ScrapSupply"
-	scrap_supply.finish = steel
 	scrap_supply.industrial_delivery_hall = $EngineeringTestHall
 	add_child(scrap_supply)
 	mark_industrial_delivery_pad(amber)

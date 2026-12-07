@@ -5,6 +5,17 @@ const CHAMBER := "RD-001"
 const HALL := "ENG-02"
 const MODES := ["Wait", "Follow", "Investigate", "Observe", "Idle", "Recover"]
 
+## Older running sessions can carry a few ULPs of scale on each accumulated yaw.
+## Otis has a rigid upright frame; only project small numeric drift from that frame.
+static func actor_pose(actor: OtisController) -> Transform3D:
+	var pose := actor.global_transform
+	var basis := pose.basis
+	if pose.is_finite() and absf(basis.determinant() - 1.0) <= 0.001:
+		var rigid := basis.orthonormalized()
+		if basis.x.distance_to(rigid.x) <= 0.001 and basis.y.distance_to(rigid.y) <= 0.001 and basis.z.distance_to(rigid.z) <= 0.001:
+			pose.basis = rigid
+	return pose
+
 static func capture(facility: Node3D) -> Dictionary:
 	var actor: OtisController = facility.get_node("Otis")
 	var probe: AuroraProbe = facility.aurora
@@ -27,7 +38,7 @@ static func capture(facility: Node3D) -> Dictionary:
 	return {
 		"layout": JSON.parse_string(LayoutStorage.encode(editor.workspace.records())),
 		"doors": hinges, "selection": editor.workspace.active_id, "grid": editor.snap_enabled, "step": editor.snap_step,
-		"otis": {"id": "ICF-01", "room": _room(facility, actor), "pose": InventoryItem.transform_array(actor.global_transform),
+		"otis": {"id": "ICF-01", "room": _room(facility, actor), "pose": InventoryItem.transform_array(actor_pose(actor)),
 			"posture": int(actor.locomotion.posture), "pitch": actor.camera.rotation.x, "build": build},
 		"aurora": {"id": "RD018-AURORA", "room": _room(facility, probe), "pose": InventoryItem.transform_array(probe.global_transform),
 			"mode": probe.behavior, "target": probe.target_name, "layout_id": probe.target_layout_id,
@@ -69,7 +80,7 @@ static func validate(data: Dictionary) -> String:
 			return "Invalid %s room." % key
 		var pose: Variant = InventoryItem.parse_pose(item.get("pose"))
 		if pose == null or not pose.is_finite() or not pose.basis.is_equal_approx(pose.basis.orthonormalized()):
-			return "Invalid %s orientation or coordinates." % key
+			return WorldPersistence.invalid_field("environment", str(item.get("id", key)), "pose", item.get("pose"), "finite coordinates and a rigid orientation")
 	var o: Dictionary = data.otis
 	var stance: Transform3D = InventoryItem.parse_pose(o.pose)
 	if stance.basis.y.dot(Vector3.UP) < 0.99999:
@@ -91,7 +102,7 @@ static func validate(data: Dictionary) -> String:
 			return "Invalid Aurora assignment."
 	if a.waiting != (a.mode == "Wait") or (a.waiting and (a.assigned or a.following)):
 		return "Conflicting Aurora assignments."
-	if not _vector(a.get("goal")) or not _vector(a.get("attention")) or not _integer(a.get("priority"), 0, 3) or a.get("side") not in [-1.0, 1.0]:
+	if not _vector(a.get("goal")) or not _vector(a.get("attention")) or not _integer(a.get("priority"), 0, 3) or (not _integer(a.get("side"), -1, 1) or int(a.side) == 0):
 		return "Invalid Aurora flight goal."
 	for key: String in ["dwell", "speech", "contact", "optic"]:
 		if not _range(a.get(key), 0, 86400):

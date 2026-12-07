@@ -46,12 +46,31 @@ func _ready() -> void:
 		add_button(menu, "Recover previous world", continue_world.bind(save_path + ".bak")).tooltip_text = WorldPersistence.describe(backup)
 	if not primary.ok and EquipmentCheckpoint.exists(legacy_path):
 		add_button(menu, "Import legacy equipment", start.bind(true, true)).tooltip_text = "Restore equipment in a fresh Facility."
+	var recovery_path := save_path + WorldRecovery.SUFFIX
+	var recovery := WorldPersistence.load_candidate(recovery_path)
+	if recovery.ok:
+		var recover := add_button(menu, "Recover development autosave", continue_world.bind(recovery_path))
+		recover.tooltip_text = WorldPersistence.describe(recovery)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.text = WorldPersistence.describe(primary)
 	if backup.ok:
 		status.text += "\nBackup available · " + WorldPersistence.describe(backup)
 	elif FileAccess.file_exists(save_path + ".bak"):
 		status.text += "\nBackup unavailable · " + String(backup.error)
+	if recovery.ok:
+		var age := "no manual checkpoint"
+		if primary.ok:
+			var auto_time := String(recovery.data.saved_utc)
+			var manual_time := String(primary.data.saved_utc)
+			if auto_time == manual_time:
+				age = "same recorded second as manual checkpoint"
+				if recovery.data.has("saved_unix_usec") and primary.data.has("saved_unix_usec") and recovery.data.saved_unix_usec != primary.data.saved_unix_usec:
+					age = "newer than manual checkpoint" if recovery.data.saved_unix_usec > primary.data.saved_unix_usec else "older than manual checkpoint"
+			else:
+				age = "newer than manual checkpoint" if auto_time > manual_time else "older than manual checkpoint"
+		status.text += "\nDevelopment recovery available · %s · %s" % [WorldPersistence.describe(recovery), age]
+	elif FileAccess.file_exists(recovery_path):
+		status.text += "\nDevelopment recovery unavailable · " + String(recovery.error)
 	menu.add_child(status)
 	add_button(menu, "New Game", start.bind(false, false))
 	add_button(menu, "Engineering Test Hall", start.bind(true, false)).grab_focus()

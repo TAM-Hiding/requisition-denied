@@ -37,6 +37,7 @@ var _grab_candidate: InteractableObject
 var _grab: InteractableObject
 var _world_anchor: Variant = null
 var _resume_offset := Vector3.ZERO
+var _recovering_stock := false
 var _supported := false
 var _supported_was_locked := false
 var input_suspended := false
@@ -147,7 +148,8 @@ func begin_world(target: InteractableObject) -> bool:
 		return false
 	var item := root_body as InteractableObject
 	if item == null or item.mobility() == ObjectDefinition.Mobility.FIXED:
-		report_grab("The assembly is anchored. Remove its structural fasteners before moving it." if target.fastened else "The object is fixed.")
+		var support_name := String(root_body.name).capitalize()
+		report_grab("The assembly is anchored to %s. Remove its support fasteners before moving it." % support_name if target.fastened else "The object is fixed.")
 		return false
 	if item.state != InteractableObject.State.WORLD or item.freeze:
 		report_grab("Invalid assembly state. The physics root is unavailable." if target.fastened
@@ -168,7 +170,16 @@ func begin_world(target: InteractableObject) -> bool:
 	var pose := item.global_transform
 	# The player is part of the clearance volume. For overweight objects,
 	# diagnose the lift path separately while retaining the supported drag.
-	if not clearance.release_clear(pose):
+	var recovering := false
+	if not supported and item.has_meta(ScrapSupply.PROVENANCE) and clearance.clear(pose, 2) and not clearance.physically_clear(pose):
+		var depth := clearance.overlap_depth(pose)
+		if depth > PlacementClearance.PICKUP_LIMIT:
+			report_grab("Stock is embedded beyond the 25 mm recovery limit.")
+			return false
+		recovering = depth > PlacementClearance.MOTION_EPSILON
+	if recovering:
+		details.append("Stock intersects its support. Pull away to recover it.")
+	elif not clearance.release_clear(pose):
 		var recovered := clearance.pickup_pose(pose, pickup_debug, actor.camera.global_position - pose.origin)
 		var obstructed := not clearance.physically_clear(recovered)
 		if obstructed:
@@ -204,6 +215,9 @@ func begin_world(target: InteractableObject) -> bool:
 	_supported = supported
 	distance = clampf((item.global_position - actor.camera.global_position).dot(-actor.camera.global_basis.z),
 		minimum_distance, maximum_distance)
+	_recovering_stock = recovering
+	if recovering:
+		_resume_offset = actor.camera.to_local(item.global_position) + Vector3.BACK * distance
 	set_rotating(false)
 	if actor.tool_aiming:
 		pin_workpiece()
@@ -245,6 +259,7 @@ func handoff_workpiece(item: InteractableObject) -> bool:
 	return true
 
 func _release_grab() -> void:
+	_recovering_stock = false
 	var item := _grab
 	_grab = null
 	_grab_system = null
@@ -350,6 +365,13 @@ func update_preview(delta: float) -> void:
 		return
 	var response := response_factor(item.mass, lift_capacity())
 	var pose := item.global_transform
+	if _recovering_stock:
+		var pull := target_position() - pose.origin
+		if pull.length() > 0.0002:
+			item.global_transform = _clearance.withdraw_overlap(pose, pull)
+		valid = _clearance.release_clear(item.global_transform)
+		_recovering_stock = not valid
+		return
 	_resume_offset *= exp(-5.0 * delta)
 	var displacement := (target_position() - pose.origin) * (1.0 - exp(-follow_speed * response * delta))
 	# Let a preview that Otis has walked into escape along a clear world route.
@@ -371,7 +393,9 @@ func update_preview(delta: float) -> void:
 		var candidate := pose
 		var orientation := Basis(turn) * pose.basis.orthonormalized()
 		candidate.basis = orientation.orthonormalized() * Basis.from_scale(pose.basis.get_scale())
-		if not _clearance.rotation_clear(pose, candidate, step):
+		if not _clearance.rotation_clear(pose, candidate, step, true):
+			if last_grab_feedback != "Rotation blocked. Move clear of the adjoining surface.":
+				report_grab("Rotation blocked. Move clear of the adjoining surface.")
 			_pending_turns.clear()
 			break
 		pose = candidate

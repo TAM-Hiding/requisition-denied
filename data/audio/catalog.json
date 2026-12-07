@@ -131,6 +131,17 @@
     "radius": 12,
     "variants": 3
   },
+  "endstop": {
+    "bus": "Machinery",
+    "cooldown": 0.075,
+    "db": -11,
+    "family": "plate",
+    "frames": 6836,
+    "limit": 3,
+    "loop": false,
+    "radius": 20,
+    "variants": 3
+  },
   "extractor": {
     "bus": "Machinery",
     "cooldown": 0,

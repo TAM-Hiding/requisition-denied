@@ -39,6 +39,7 @@ EQUIPMENT = {
 MACHINERY = {
     "motor_start": ("brush",155,.70,-16), "motor_stop": ("brush",112,.45,-21),
     "generator_start": ("cycle",104,.70,-13), "switch": ("latch",204,.14,-17),
+    "endstop": ("plate",140,.31,-11),
     "brake": ("thud",133,.27,-16), "chain": ("rattle",412,.24,-21),
     "aurora_correct": ("brush",270,.20,-25), "optic": ("brush",465,.10,-29),
 }

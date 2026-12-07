@@ -216,9 +216,11 @@ func choose(key: int) -> String:
 	var attachment := find_attachment(bindings.get(key, &""))
 	if key == 1:
 		return stow_hand()
-	for item in attachment.storage.items():
-		if equipment.equipment_slot(item) == &"tool":
-			return retrieve_to_hand(attachment, item)
+	if equipment.held_item() != null and hand_origin == attachment.storage:
+		return transfer(equipment.held_item(), attachment.storage, true)
+	var item := attachment.quick_draw_item()
+	if item != null:
+		return retrieve_to_hand(attachment, item)
 	if attachment.storage.items().is_empty() and equipment.held_item() != null:
 		return transfer(equipment.held_item(), attachment.storage, true)
 	return "The assigned attachment contains no accessible equipment."
@@ -253,9 +255,9 @@ func retrieve_to_hand(attachment: WorkshopWearable, item: InteractableObject) ->
 		return "Attachment unavailable."
 	return equip_stored(attachment.storage, item)
 
-func equip_stored(source: InventoryContainer, item: InteractableObject) -> String:
+func equip_stored(source: InventoryContainer, item: InteractableObject, carrying := false) -> String:
 	if not is_instance_valid(item) or not accessible_origin(source) or not source.contains(item) or item.storage_owner != source \
-			or equipment.equipment_slot(item) != &"tool" or equipment.dumping or equipment.placing:
+			or not item.can_hand_carry() or (not carrying and equipment.equipment_slot(item) != &"tool") or equipment.dumping or equipment.placing:
 		return "Equipment is unavailable."
 	if equipment.actor.placement.is_active() and (not equipment.actor.placement.is_grabbing() or not item is FasteningTool):
 		return "Finish the current manipulation first."
@@ -302,9 +304,9 @@ func summary() -> String:
 		var attachment := find_attachment(bindings[key])
 		var title := "Unavailable"
 		if is_instance_valid(attachment):
-			var contents := attachment.storage.items()
-			title = contents[0].definition.display_name if not contents.is_empty() else "Empty"
+			var contents := attachment.quick_draw_item()
+			title = contents.definition.display_name if contents != null else "Empty"
 			if is_instance_valid(active) and hand_origin == attachment.storage:
-				title = "In hand" if contents.is_empty() else title
+				title = "In hand"
 		parts.append("%d  %s" % [key, title])
 	return "   |   ".join(parts)

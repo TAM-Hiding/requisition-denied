@@ -38,10 +38,10 @@ func refresh() -> void:
 		if attachment == null:
 			add_slot(key, "OFFLINE", DIM, slot_width)
 			continue
-		var contents := attachment.storage.items()
+		var item := attachment.quick_draw_item()
 		var active := held != null and attachment.storage == origin
-		var name := short_name(held) if active else ("EMPTY" if contents.is_empty() else short_name(contents[0]))
-		add_slot(key, name, ACTIVE if active else (DIM if contents.is_empty() else READY), slot_width)
+		var name := short_name(held) if active else ("EMPTY" if item == null else short_name(item))
+		add_slot(key, name, ACTIVE if active else (DIM if item == null else READY), slot_width)
 	center_row.call_deferred()
 
 func center_row() -> void:

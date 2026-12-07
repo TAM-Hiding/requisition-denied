@@ -133,9 +133,21 @@ static func validate(data: Dictionary) -> String:
 static func is_container(records: Dictionary, id: String) -> bool:
 	return id == SATCHEL or (records.get(id) is Dictionary and records[id].get("kind") in ["socket", "pouch", "container"])
 
+static func physical_issue(id: String, row: Dictionary, field: String, expected: String) -> String:
+	var where := str(row.get("where", "unknown"))
+	var context := "ownership=%s parent=%s" % [where, str(row.get("owner", "Otis" if where in ["worn","chassis","hand"] else "world"))]
+	if field == "pose":
+		var parsed: Variant = InventoryItem.parse_pose(row.get(field))
+		if parsed is Transform3D:
+			context += " determinant=%s axis_lengths=%s" % [parsed.basis.determinant(), parsed.basis.get_scale()]
+	return WorldPersistence.invalid_field("entities", id, field, row.get(field), expected, context)
+
 static func validate_row(id: String, row: Dictionary, records: Dictionary, slots: Dictionary, orders: Dictionary, serials: Dictionary) -> String:
-	if pose(row.get("pose")) == null or not valid_vec(row.get("linear_velocity")) or not valid_vec(row.get("angular_velocity")):
-		return "Invalid physical pose or velocity: " + id
+	if pose(row.get("pose")) == null:
+		return physical_issue(id, row, "pose", "a finite rigid transform within the world bounds")
+	for field: String in ["linear_velocity", "angular_velocity"]:
+		if not valid_vec(row.get(field)):
+			return physical_issue(id, row, field, "three finite components within ±1,000,000")
 	if not row.get("condition") is String or not integer(row.get("base_mobility"), 0, 2) or not integer(row.get("mobility"), -1, 2) \
 			or not row.get("frozen") is bool or not row.get("sleeping") is bool or not row.get("rotation_locked") is bool:
 		return "Invalid physical state: " + id

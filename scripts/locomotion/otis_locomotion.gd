@@ -137,7 +137,7 @@ func apply_profile() -> void:
 
 func try_turn(angle: float) -> void:
 	if posture != Posture.PRONE:
-		actor.rotate_y(angle)
+		actor.basis = (Basis(Vector3.UP, angle) * actor.basis).orthonormalized()
 		return
 	# Short bounded angular samples prevent the longer footprint sweeping
 	# through corners. Standing capsules are rotationally symmetric.
@@ -147,7 +147,7 @@ func try_turn(angle: float) -> void:
 			break
 		var step := clampf(remaining, -0.04, 0.04)
 		var candidate := actor.global_transform
-		candidate.basis = Basis(Vector3.UP, step) * candidate.basis
+		candidate.basis = (Basis(Vector3.UP, step) * candidate.basis).orthonormalized()
 		if not profile_clear(posture, candidate):
 			break
 		actor.global_basis = candidate.basis

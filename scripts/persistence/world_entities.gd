@@ -80,6 +80,20 @@ static func resolve(facility: Node, id: String) -> Node:
 			var raw := path[1].trim_prefix("door-")
 			return item.doors[raw.to_int()] if raw.is_valid_int() and raw.to_int() >= 0 and raw.to_int() < item.doors.size() else null
 		return item.get_node_or_null(NodePath(path[1]))
+	# Authored items retain identity as their parent changes. Reuse the
+	# registered reference before walking every render and physics subtree.
+	var authored: Dictionary = facility.get_meta(AUTHORED, {})
+	if authored.has(id):
+		var candidate: Node = authored[id].body.get_ref()
+		if is_instance_valid(candidate) and facility.is_ancestor_of(candidate) and id_for(candidate) == id:
+			return candidate
+	var serial := WorldEntitySchema.stock_serial(id)
+	if serial > 0:
+		# Generated workpieces normally keep their factory-assigned node names
+		# on the workshop floor. A downstream owner can still reparent them.
+		var stock := facility.get_node_or_null("Scrap_%d" % serial) as InteractableObject
+		if stock != null and stock.has_meta(ScrapSupply.PROVENANCE) and id_for(stock) == id:
+			return stock
 	for item in bodies(facility):
 		if id_for(item) == id:
 			return item
@@ -96,23 +110,27 @@ static func capture(facility: Node) -> Dictionary:
 	for view: BagView in [ui.inventory.bag, ui.container_search.bag]:
 		if view.active:
 			if view.dumping or view.interior.drag_item != null or view.interior.plowing:
-				return {"issue":"Release the item and finish searching the container before saving."}
+				return {"retryable":true, "issue":"Release the item and finish searching the container before saving."}
 			view.interior.capture()
 	var equipment: EquipmentController = facility.get_node("Otis").equipment
 	var shop := equipment.workshop
 	if is_instance_valid(shop.belt) and (shop.belt.equipment_owner != equipment.actor or shop.belt.get_parent() != equipment.actor or shop.belt.state != InteractableObject.State.STOWED):
 		return {"issue":"Conflicting worn belt ownership."}
-	if is_instance_valid(equipment.held_item()) and (equipment.held_item().equipment_owner != equipment or equipment.held_item().state != InteractableObject.State.HELD):
+	if is_instance_valid(equipment.held_item()) and (equipment.held_item().equipment_owner != equipment or equipment.held_item().state != InteractableObject.State.HELD or equipment.held_item().get_parent() != equipment.anchor):
 		return {"issue":"Conflicting active hand ownership."}
 	if not shop.ready_to_transfer():
-		return {"issue":"Finish moving or emptying equipment before saving."}
+		return {"retryable":true, "issue":"Finish moving or emptying equipment before saving."}
 	var data := {"records": {}, "authored": {}, "removed": [], "bindings": {}, "next_scrap_id": facility.scrap_supply.next_id, "hand_origin": storage_id(shop.hand_origin, equipment)}
 	for id in known:
 		data.authored[id] = known[id].kind
+	var all: Array[InteractableObject] = []
 	for node: RigidBody3D in facility.find_children("*", "RigidBody3D", true, false):
-		if not node is InteractableObject and node != facility.overhead_crane.hook and not node.is_queued_for_deletion() and node.get_world_3d() == facility.get_world_3d():
+		if node.is_queued_for_deletion():
+			continue
+		if node is InteractableObject:
+			all.append(node)
+		elif node != facility.overhead_crane.hook and node.get_world_3d() == facility.get_world_3d():
 			return {"issue":"Unsupported physical world body: " + String(node.name)}
-	var all := bodies(facility)
 	var sources: Array[InventoryContainer] = [equipment.container]
 	var storage_entries := {}
 	for item in all:
@@ -137,7 +155,7 @@ static func capture(facility: Node) -> Dictionary:
 		var stock := item.has_meta(ScrapSupply.PROVENANCE)
 		if not stock and (not known.has(id) or known[id].body.get_ref() != item):
 			return {"issue":"Unsupported world object definition: " + id}
-		var row := physical_record(facility, item)
+		var row := {}
 		row.source = "stock" if stock else "authored"
 		row.definition = String(item.get_meta(&"stock_recipe", "")) if stock else id
 		row.kind = kind(item)
@@ -148,18 +166,25 @@ static func capture(facility: Node) -> Dictionary:
 		elif item == equipment.held_item() and item.equipment_owner == equipment and item.state == InteractableObject.State.HELD:
 			row.where = "hand"
 		elif item == shop.thigh_socket and item.equipment_owner == equipment.actor:
+			if item.get_parent() != equipment.actor or item.state != InteractableObject.State.STOWED:
+				return {"issue":"Conflicting chassis socket ownership for " + id}
 			row.where = "chassis"
 		elif item == shop.belt and item.equipment_owner == equipment.actor:
 			row.where = "worn"
 		elif item.equipment_owner is WorkshopWearable and item.equipment_owner.mounts.has(item):
+			if item.state != InteractableObject.State.STOWED or item.get_parent() != item.equipment_owner:
+				return {"issue":"Conflicting belt mount ownership for " + id}
 			var slot: Vector2i = item.equipment_owner.mounts[item]
 			row.merge({"where":"mount", "owner":id_for(item.equipment_owner), "cell":slot.x, "direction":slot.y})
 		elif item is MechanicalComponent and is_instance_valid(item.installed_mount):
+			if item.installed_mount.occupant != item or item.get_parent() != item.installed_mount:
+				return {"issue":"Conflicting mechanical mount for " + id}
 			row.merge({"where":"mechanical","owner":id_for(item.installed_mount)})
 		elif item.equipment_owner == null and item.state == InteractableObject.State.WORLD:
 			row.where = "world"
 		else:
-			return {"issue":"Finish handling " + item.definition.display_name + " before saving."}
+			return {"retryable":true, "issue":"Finish handling " + item.definition.display_name + " before saving."}
+		row.merge(physical_record(facility, item, row.where))
 		if item is WorkshopWearable or item is PhysicalContainer:
 			row.tare = item.definition.mass_kg
 		if item is WorkshopWearable:
@@ -186,18 +211,33 @@ static func rounds(tool: FasteningTool, entries: Array[InstalledFastener]) -> Ar
 		result.append({"id":bolt.id, "grade":FasteningTool.GRADES.find(bolt.grade)})
 	return result
 
-static func physical_record(facility: Node, item: InteractableObject) -> Dictionary:
+static func physical_record(facility: Node, item: InteractableObject, where: String) -> Dictionary:
 	var system: FasteningSystem = facility.fastening
-	var root := system.physics_root(item) as RigidBody3D
-	var linear := item.linear_velocity
-	var angular := item.angular_velocity
-	var frozen := item.freeze
-	if item.fastened:
-		frozen = item.mobility() == ObjectDefinition.Mobility.FIXED
-		linear = Vector3.ZERO if root == null else root.linear_velocity + root.angular_velocity.cross(item.global_position - root.global_position)
-		angular = Vector3.ZERO if root == null else root.angular_velocity
-	return {"pose": InventoryItem.transform_array(item.global_transform), "linear_velocity": InventoryItem.vector_array(linear),
-		"angular_velocity": InventoryItem.vector_array(angular), "rotation_locked": item.lock_rotation, "frozen": frozen, "sleeping": item.sleeping,
+	var pose := Transform3D.IDENTITY
+	var linear := Vector3.ZERO
+	var angular := Vector3.ZERO
+	var frozen := true
+	var sleeping := true
+	if where == "world":
+		pose = item.global_transform
+		frozen = item.freeze
+		sleeping = item.sleeping
+		linear = item.linear_velocity
+		angular = item.angular_velocity
+		if item.fastened:
+			var root := system.physics_root(item) as RigidBody3D
+			frozen = item.mobility() == ObjectDefinition.Mobility.FIXED
+			linear = Vector3.ZERO if root == null else root.linear_velocity + root.angular_velocity.cross(pose.origin - root.global_position)
+			angular = Vector3.ZERO if root == null else root.angular_velocity
+	elif where == "mechanical":
+		# Attached workpieces can also be fastener endpoints. Keep the physical
+		# mating datum for cross-assembly geometry checks, independent of sleep.
+		var part := item as MechanicalComponent
+		pose = part.installed_mount.global_transform * part.profile.mating_transform.affine_inverse()
+	# Format v1 carries these fields on every row. Owned items use neutral
+	# rigid state; slots, packing coordinates and mounting cells own placement.
+	return {"pose": InventoryItem.transform_array(pose), "linear_velocity": InventoryItem.vector_array(linear),
+		"angular_velocity": InventoryItem.vector_array(angular), "rotation_locked": item.lock_rotation, "frozen": frozen, "sleeping": sleeping,
 		"condition": item.definition.condition, "base_mobility":item.definition.mobility, "mobility": item._mobility_override, "mass": system.uncombined_mass(item)}
 
 static func validate(data: Dictionary) -> String:
@@ -276,7 +316,8 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			return "Incompatible container tare mass: " + id
 		if body is WorkshopWearable and (int(row.cells) != (body.mounting_cells if body.mounting_cells > 0 else body.footprint) or row.reversible != body.reversible):
 			return "Incompatible belt mounting definition: " + id
-		body.global_transform = InventoryItem.parse_pose(row.pose)
+		if row.where in ["world", "mechanical"]:
+			body.global_transform = InventoryItem.parse_pose(row.pose)
 		body._mobility_override = int(row.mobility)
 		if body.definition.condition != row.condition:
 			body.definition = body.definition.duplicate()
@@ -368,7 +409,7 @@ static func restore_owner(id: String, records: Dictionary, objects: Dictionary, 
 			else:
 				equipment.workshop.thigh_socket = body
 		"hand":
-			if not body.compatible_equipment_slots().has(&"tool"):
+			if not body.can_hand_carry():
 				return "Active hand contains incompatible equipment: " + id
 			equipment.equip_from_storage(body)
 	return ""

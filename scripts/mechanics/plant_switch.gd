@@ -30,6 +30,8 @@ static func connect_machines(facility: Node) -> void:
 		match control.machine:
 			&"extractor":
 				control.moving_part = rear.get_node("ExtractorRotor")
+				var contact := preload("res://scripts/mechanics/extractor_contact.gd").new()
+				contact.configure(control, control.moving_part.get_meta(&"rotor_radius"))
 			&"coolant":
 				control.moving_part = west.get_node("PumpMotor")
 			&"generator":

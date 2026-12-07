@@ -23,6 +23,7 @@ var slack_m := 0.0
 ## World-space reaction applied to the hook by the latest solve.
 var hook_impulse := Vector3.ZERO
 
+var _rider_discrete := false
 var _hook: RigidBody3D
 var _hook_local := Vector3.ZERO
 var _load_local := Vector3.ZERO
@@ -167,6 +168,7 @@ func detach() -> void:
 
 
 func _unbind_load() -> void:
+	_restore_rider_ccd()
 	if is_instance_valid(load_body):
 		if load_body.tree_exiting.is_connected(detach):
 			load_body.tree_exiting.disconnect(detach)
@@ -174,6 +176,7 @@ func _unbind_load() -> void:
 			load_body.center_of_mass = _original_center
 		load_body.center_of_mass_mode = _original_center_mode
 		if load_body is InteractableObject:
+			load_body.last_rigged_support_frame = -3
 			if load_body.state == InteractableObject.State.WORLD and not load_body.freeze:
 				# A spawned or hand-dropped object can be locked upright. Its suspended pose
 				# is arbitrary, so hand it back like a freely settling precision placement.
@@ -187,6 +190,25 @@ func _unbind_load() -> void:
 	load_mass_kg = 0.0
 
 
+## Jolt's swept travel clips a slowly rising CCD body against its kinematic
+## rider even with asymmetric solver masks. Otis already sweeps against the
+## load and transfers his weight. Keep CCD for fast and unoccupied loads.
+func _update_rider_ccd(delta: float) -> void:
+	var item := load_body as InteractableObject
+	var riding := item != null and Engine.get_physics_frames() - item.last_rigged_support_frame <= 1
+	var slow := load_body.linear_velocity.length() * delta < 0.032 and load_body.angular_velocity.length() * delta < 0.012
+	if riding and slow:
+		if load_body.continuous_cd:
+			_rider_discrete = true
+			load_body.continuous_cd = false
+	else:
+		_restore_rider_ccd()
+
+func _restore_rider_ccd() -> void:
+	if _rider_discrete and is_instance_valid(load_body):
+		load_body.continuous_cd = true
+	_rider_discrete = false
+
 func step(delta: float, hook_support_axis := Vector3.ZERO, support_speed_mps := 0.0) -> void:
 	hook_impulse = Vector3.ZERO
 	tension_newtons = 0.0
@@ -196,6 +218,7 @@ func step(delta: float, hook_support_axis := Vector3.ZERO, support_speed_mps := 
 		return
 	if not is_finite(delta) or delta <= 0.0:
 		return
+	_update_rider_ccd(delta)
 	var hook_state := PhysicsServer3D.body_get_direct_state(_hook.get_rid())
 	var load_state := PhysicsServer3D.body_get_direct_state(load_body.get_rid())
 	if hook_state == null or load_state == null:

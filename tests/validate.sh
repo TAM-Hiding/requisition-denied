@@ -61,6 +61,7 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_
 run_check --headless --fixed-fps 60 --path . --script tests/validate_moving_platforms.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_beam_response.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_entities.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_persistence_integrity.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_environment.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_connections.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_machinery.gd
@@ -72,5 +73,13 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_facility_au
 run_check --headless --fixed-fps 60 --path . --script tests/validate_festoon_presentation.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_equipment_audio.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_fabrication_contacts.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_development_recovery.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_occupied_hoist.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd021/rider_save.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_hollow_stock.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_endstop_feedback.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_pendant_storage.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_extractor_contact.gd
 python3 tests/validate_rd019_world_compatibility.py
+python3 tests/validate_adversarial_world.py
 run_check --headless --path . --quit-after 120

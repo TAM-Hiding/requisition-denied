@@ -554,6 +554,7 @@ func pose_and_gusset() -> void:
 	gusset.global_position = Vector3(-4.10, 0.011, 3.60)
 	var model := gusset.get_children().filter(func(child: Node) -> bool: return child is MeshInstance3D)[0] as MeshInstance3D
 	var mesh := model.mesh
+	var finish := model.material_override as ShaderMaterial
 	var hull := gusset.get_node("CollisionShape3D").shape as ConvexPolygonShape3D
 	var faces := mesh.get_faces()
 	var top_visible := false
@@ -561,18 +562,20 @@ func pose_and_gusset() -> void:
 		if faces[offset].y > 0 and faces[offset + 1].y > 0 and faces[offset + 2].y > 0:
 			top_visible = (faces[offset + 2] - faces[offset]).cross(faces[offset + 1] - faces[offset]).y > 0
 	check(top_visible and hull.points.size() == 6 and faces.size() == 24
-		and model.material_override.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED,
+		and finish != null and finish.shader == ScrapSupply.STOCK_SHADER
+		and is_zero_approx(model.transparency) and not finish.shader.code.contains("ALPHA"),
 		"Gusset is an opaque outward-wound prism with matching hull")
 	actor.global_position = Vector3(-3.65, 0.01, 4.7)
 	await frames(3)
 	actor.camera.look_at(gusset.global_position)
-	check(actor.placement.begin_world(gusset) and model.mesh == mesh, "Held gusset keeps the original model")
+	check(actor.placement.begin_world(gusset) and model.mesh == mesh and model.material_override == finish
+		and is_zero_approx(model.transparency), "Held gusset keeps its original opaque model")
 	actor.placement.cancel()
 	gusset.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.55, 0.026, 2.7))
 	await frames(3)
 	var bolt := install(Vector3(0.50, 1.3, 2.65), Vector3.DOWN)
-	check(gusset.fastened and model.mesh == mesh, "Installed gusset has the same triangle")
-	check(system.remove(bolt) and not gusset.fastened and model.mesh == mesh, "Detached gusset has the same triangle")
+	check(gusset.fastened and model.mesh == mesh and model.material_override == finish, "Installed gusset has the same triangle and finish")
+	check(system.remove(bolt) and not gusset.fastened and model.mesh == mesh and model.material_override == finish, "Detached gusset has the same triangle and finish")
 
 	actor.global_position = Vector3(1.0, 0.02, 3.30)
 	await frames(3)

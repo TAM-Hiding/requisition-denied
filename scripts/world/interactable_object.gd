@@ -10,6 +10,7 @@ var state: State = State.WORLD
 var _impact_sound := PhysicalContactSound.new()
 var storage_owner: InventoryContainer
 var equipment_owner: Node
+var last_rigged_support_frame := -3
 var fastened := false
 var fastening_system: FasteningSystem
 var support_carrier: CharacterBody3D
@@ -58,9 +59,21 @@ func assembly_root() -> PhysicsBody3D:
 	return fastening_system.connected_root(self)
 
 func compatible_equipment_slots() -> Array[StringName]:
+	if self is WorkshopWearable or self is PhysicalContainer:
+		if mobility() == ObjectDefinition.Mobility.CARRYABLE:
+			return [&"carry"]
+		return []
 	if not definition.equipment_slots.is_empty():
 		return definition.equipment_slots.duplicate()
-	return [&"tool"] if mobility() == ObjectDefinition.Mobility.CARRYABLE else []
+	if mobility() != ObjectDefinition.Mobility.CARRYABLE:
+		return []
+	if definition.grip != null:
+		return [&"tool"]
+	return [&"carry"]
+
+func can_hand_carry() -> bool:
+	var slots := compatible_equipment_slots()
+	return mobility() == ObjectDefinition.Mobility.CARRYABLE and (&"tool" in slots or &"carry" in slots)
 
 func inventory_state() -> Dictionary:
 	var metadata := {}

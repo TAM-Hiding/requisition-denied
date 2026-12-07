@@ -80,6 +80,8 @@ static func apply_support_force(actor: OtisController, support: Object, point: V
 	# the character's weight here. Never double count a two-way contact.
 	if (body.collision_mask & actor.collision_layer) != 0:
 		return
+	if body is InteractableObject and body.has_meta(CraneRigging.ATTACHED_META):
+		body.last_rigged_support_frame = Engine.get_physics_frames()
 	var load_force := -actor.up_direction * actor.supporting_load_kg() * actor.gravity
 	if body is AuroraProbe:
 		body.contact_with_otis(load_force * delta, point, delta)
