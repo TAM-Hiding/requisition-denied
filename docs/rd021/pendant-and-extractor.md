@@ -28,4 +28,4 @@ The contact region displaces each entering body once. A brief exit cannot reset 
 
 ![Aurora entering the rotor region, deflecting and moving back into the hall](visuals/extractor-contact.webp)
 
-The fixed-step acceptance test also checks Otis's capsule against the shroud, physical obstruction by a stopped paddle, resting silence from the impulse system, and recovery after coast-down. Run `godot --headless --fixed-fps 60 --path . --script tests/validate_extractor_contact.gd`.
+The fixed-step acceptance test also checks Otis's capsule against the shroud, physical obstruction by a stopped paddle, no residual push when the drive is off, and recovery after coast-down. Run `godot --headless --fixed-fps 60 --path . --script tests/validate_extractor_contact.gd`.

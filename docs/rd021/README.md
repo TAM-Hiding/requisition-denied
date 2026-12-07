@@ -37,3 +37,11 @@ The base of this draft is **RD-020A at 2bce1dc**, the head of draft PR #25. The 
 All six were open drafts at baseline review. The ancestry includes both the moving-platform and Aurora tips. When the stack is integrated, retain the combined RD-019 baseline and rerun the current save and physics suites after any retarget or squash. A straight merge of #24 into its present target would update an integration branch. It would still need integration into main.
 
 The world format remains v1. The work uses the existing Linux launcher and Godot settings, save publication, fastening and crane systems. Additional chassis, dialogue synthesis, missions, combat, networked play and broad solver or lighting changes remain outside RD-021.
+
+## Verification and remaining limits
+
+Independent gameplay review recorded 4,467 assertions across seeds 2107, 2111 and 2137 in nine application processes. A separate 13-check fixture saved an occupied beam and a bolted assembly while the drum was moving. The historical RD-019 and RD-020A fixtures remain available for replay. The rejected-save test checked the SHA-256 of both manual generations. It cannot recover a structure that was never successfully saved in an earlier build.
+
+The independent code review found an additional disk-only failure with the generator cover removed. Correcting numeric enum comparisons made that state reloadable while still rejecting an impossible bend configuration. The 60-check persistence suite covers both malformed and legitimate files. The 25-check recovery suite covers selecting the autosave and verifies that a stale writer cannot replace a competing generation.
+
+Rolling and contact costs depend on how many bodies are awake. The assembly trace also records a brief deceleration during an off-center descent. Headless runs can emit the pre-existing Godot WAV reference warning at immediate process exit. Render-frame teardown of the graphical recovery fixture was verified separately on the original and revised builds. Desktop acceptance should include a representative fabrication from the operator's own shop, especially when judging the beam response, screen vibration and steel readability.

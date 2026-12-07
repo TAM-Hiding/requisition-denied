@@ -8,7 +8,7 @@ The two captures use the same RD-021 scene, materials, camera, steel and light. 
 
 ## How far the steel entered its support
 
-The facility fixture moves each held piece 230 mm along the support, releases it and samples seven seconds at 60 physics ticks/s. Values below give peak / final penetration in mm, rounded to two decimals.
+The facility fixture checks a 230 mm slide along the support, releases the piece at the initial contact preview and samples seven seconds at 60 physics ticks/s. Values below give peak / final penetration in mm, rounded to two decimals.
 
 | Article and orientation | Original table | Revised table | Original floor | Revised floor |
 | --- | --- | --- | --- | --- |
@@ -36,7 +36,9 @@ The manual turn sweep bounds each box section along its own three axes. A flush 
 
 A released, liftable piece of generated stock can be picked up at its existing pose when shallowly embedded. The player must pull in a direction that separates each initial contact. The check caps recovery at 25 mm, sweeps for unrelated obstructions and requires the endpoint to clear. A 10 mm embedded angle remained at its original pose until Otis pulled upward, then the same physical article could be released. A fixed assembly names its structural anchor. A moving support can still invalidate an existing preview, and confirmation rechecks the complete hull. An intentional second bolt through the W12 lower flange into the named fabrication bed prevents rigging until that anchor is removed.
 
-The industrial fixture uses the production grab, trackball, release, drill, crane hook and drum controls. Hand displacement and camera orientation are scripted for repeatability. The angle slides over 130 mm on the free-standing beam and turns over 0.07 rad. The regression requires all three members to rise together by over 1 m. The placement and fastening fixtures separately cover the anchored equivalent.
+The industrial fixture uses the production grab, trackball, release, drill, crane hook and drum controls. Hand displacement and camera orientation are scripted for repeatability. The angle slides over 130 mm on the free-standing beam and turns over 0.07 rad. The regression requires all three members to rise together by over 1 m. The captured run rose 1.772 m at 7.052 kN cable tension. The placement and fastening fixtures separately cover the anchored equivalent.
+
+![Left, the angle and separate plate bolted through the grounded W12 flange. Right, the same three-member assembly under the crane with clearance over the slab.](fabricated-lift.webp)
 
 ## Reproduce
 
