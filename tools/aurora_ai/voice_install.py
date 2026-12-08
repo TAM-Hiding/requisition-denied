@@ -26,7 +26,7 @@ def prepare_commands(name, root):
         with tempfile.NamedTemporaryFile(dir=commands, suffix=".wav", delete=False) as f:
             scratch = Path(f.name)
         try:
-            voice_neural.render(engine, text, scratch)
+            voice_neural.render(engine, text, scratch, name)
             scratch.replace(target)
         finally:
             scratch.unlink(missing_ok=True)
@@ -57,7 +57,7 @@ def install(name, archive_path):
         scratch = Path(tmp)
         staged = scratch / "stage"
         staged.mkdir()
-        archive = scratch / "piper.tar.bz2"
+        archive = scratch / "model.tar.bz2"
         digest = hashlib.sha256()
         src = archive_path.open("rb") if archive_path else urllib.request.urlopen(url, timeout=45)
         with src, archive.open("wb") as out:

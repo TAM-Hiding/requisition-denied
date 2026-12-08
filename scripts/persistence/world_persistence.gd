@@ -127,6 +127,11 @@ static func restore(facility: Node, data: Dictionary) -> String:
 		issue = WorldVehicles.restore(facility, data.get("vehicles", WorldVehicles.EMPTY), data.entities.records)
 	if issue.is_empty():
 		WorldAdministration.restore(facility, data.administration)
+		for id: String in data.entities.records:
+			var row: Dictionary = data.entities.records[id]
+			if row.has("probe"):
+				var probe := WorldEntities.resolve(facility,id) as ObservationProbe
+				probe.restore_state(facility,row.probe)
 	return issue
 
 static func describe(candidate: Dictionary) -> String:

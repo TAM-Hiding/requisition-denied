@@ -18,6 +18,7 @@ MOVEMENT = {
     "jump": ("thud", 126, .13, -20), "land": ("thud", 78, .34, -12),
 }
 EQUIPMENT = {
+    "probe_tick": ("plate",1490,.105,-21), "probe_latch": ("cycle",795,.13,-25),
     "tool_draw": ("brush", 560, .21,-17), "tool_stow": ("latch", 218,.16,-18),
     "dock_out": ("cycle", 255,.20,-15), "dock_in": ("latch",161,.19,-13),
     "belt": ("cycle", 310,.31,-18), "pouch": ("cloth",620,.24,-16),
@@ -45,6 +46,7 @@ MACHINERY = {
 }
 # Rotational frequency, airflow center (Hz), airflow fraction, length (s), gain (dB).
 LOOPS = {
+    "probe_hover": (156,840,.78,1.5,-28),
     "extractor": (29,460,.78,3.4,-13), "coolant": (44,290,.39,3.1,-16),
     "generator": (25,185,.30,3.6,-13), "bridge_motor": (39,320,.48,2.8,-15),
     "vehicle_motor": (61,585,.34,2.5,-19),
@@ -126,7 +128,7 @@ def build():
         write_bank(name,[take])
         catalog[name] = dict(bus="Ambience" if name.endswith("_bed") else "Machinery", variants=1,
                              frames=len(take),db=gain,loop=True,cooldown=0,limit=3,
-                             radius=8 if name=="aurora_hover" else 22,family="rotor and filtered air")
+                             radius=8 if name in ("aurora_hover","probe_hover") else 22,family="rotor and filtered air")
     (DEST/"catalog.json").write_text(json.dumps(catalog,indent=2,sort_keys=True)+"\n")
 
 if __name__ == "__main__":

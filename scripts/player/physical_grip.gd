@@ -10,6 +10,7 @@ var actor: OtisController
 var active := false
 var pending := false
 var airborne_release := false
+var swing_input := 0.0
 var force_n := Vector3.ZERO
 var status := ""
 var _pressed_at := 0
@@ -28,6 +29,9 @@ var _revision := -1
 
 func _init(owner: OtisController) -> void:
 	actor = owner
+
+func surface_normal() -> Vector3:
+	return (_surface.global_basis * _normal).normalized() if is_instance_valid(_surface) else Vector3.UP
 
 func shoulders() -> Vector3:
 	return actor.to_global(Vector3(0, actor.camera.position.y - 0.11, 0))
@@ -163,6 +167,7 @@ func _forget() -> void:
 	_solver = null
 	_surface = null
 	_shape_resource = null
+	swing_input = 0.0
 	force_n = Vector3.ZERO
 	status = ""
 
@@ -237,12 +242,13 @@ func update_motion(delta: float, axis: Vector2, reposition: bool) -> void:
 	var relative := target_velocity - (actor.velocity + support_velocity)
 	var limit := actor.chassis.effective(AndroidChassis.Attribute.MANIPULATION_NEWTONS)
 	var error := offset - actor.global_basis * _rest_offset
+	swing_input = move_toward(swing_input,-axis.y if not grounded and actor.gravity>.01 else 0.0, delta*5.0)
 	var pull := FREQUENCY * FREQUENCY * error + 2.0 * FREQUENCY * relative
 	if not grounded:
 		# The vertical arm compliance is continuous as the feet leave the
 		# floor. The shoulder can swing laterally on a softer, damped spring.
 		var balance := 25.0 * error.slide(Vector3.UP) + 4.5 * relative.slide(Vector3.UP)
-		pull = balance + Vector3.UP * pull.y + wish * 3.2
+		pull = balance + Vector3.UP * pull.y + wish * (9.6 if actor.gravity>.01 else 3.2)
 	var reduced_mass := mass
 	if moving and not pull.is_zero_approx():
 		var contact_mass := ContactPush.effective_mass(payload, point, pull.normalized())

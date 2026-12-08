@@ -81,7 +81,7 @@ func _settings_changed() -> void:
 	if not options().enhanced and not _voice_event.is_empty():
 		synthesis.cancel()
 		_reset_voice()
-	if not options().voice or _voice_profile != options().get("voice_profile", "ljspeech"):
+	if not options().voice or _voice_profile != options().get("voice_profile", "af_sarah"):
 		if _voice_task in ["synth", "audition"]:
 			synthesis.cancel()
 			if _voice_task == "synth" and options().subtitles and not _voice_line.is_empty() and _nearby() and _current_voice():
@@ -287,7 +287,7 @@ func command(action: StringName) -> void:
 
 func _present(kind: String, text: String, id: String, entity := "") -> void:
 	if options().voice:
-		_voice_profile = options().get("voice_profile", "ljspeech")
+		_voice_profile = options().get("voice_profile", "af_sarah")
 		var prefix := _prefix()
 		if not prefix.is_empty():
 			_voice_kind = kind
@@ -296,7 +296,7 @@ func _present(kind: String, text: String, id: String, entity := "") -> void:
 			_voice_entity = entity
 			_voice_task = "synth"
 			if synthesis.start(VOICE, ["synth", "--cache-dir", ProjectSettings.globalize_path(CACHE),
-					"--voice", options().get("voice_profile", "ljspeech"), "--text", text, "--parent-pid", str(OS.get_process_id())], prefix + ".voice", 12000):
+					"--voice", options().get("voice_profile", "af_sarah"), "--text", text, "--parent-pid", str(OS.get_process_id())], prefix + ".voice", 12000):
 				return
 			_reset_voice()
 		_skip("synth_failed")
@@ -316,7 +316,7 @@ func audition_voice() -> bool:
 	var prefix := _prefix()
 	if prefix.is_empty():
 		return false
-	_voice_profile = options().get("voice_profile", "ljspeech")
+	_voice_profile = options().get("voice_profile", "af_sarah")
 	_voice_task = "audition"
 	_voice_kind = "audition"
 	_voice_line = AUDITION_LINE
@@ -335,7 +335,7 @@ func clear_voice_cache() -> bool:
 		return false
 	_voice_task = "clear"
 	return synthesis.start(VOICE, ["clear", "--cache-dir", ProjectSettings.globalize_path(CACHE),
-		"--voice", options().get("voice_profile", "ljspeech"), "--parent-pid", str(OS.get_process_id())], prefix + ".voice", 12000)
+		"--voice", options().get("voice_profile", "af_sarah"), "--parent-pid", str(OS.get_process_id())], prefix + ".voice", 12000)
 
 func _process(_delta: float) -> void:
 	if probe == null:
@@ -519,7 +519,7 @@ func diagnostics() -> String:
 		+ "OUTCOME  silent %d · invalid %d · unsupported %d · repeat %d · stale %d\nSPEECH  generated %d · fallback %d · played %d · model errors %d · voice errors %d\n"
 		+ "%s · last gate %s · model %d ms / voice %d ms · cache %.0f KiB\nLAST  %s") % [
 		cfg.get("frequency","normal"), cfg.profile, model_status, "considering" if generation.active() else "idle",
-		cfg.get("voice_profile","ljspeech"), " (off)" if not cfg.voice else "", perception.diagnostics(),
+		cfg.get("voice_profile","af_sarah"), " (off)" if not cfg.voice else "", perception.diagnostics(),
 		sensor.received, sensor.seen, counts.relevant, counts.attention, counts.cooldown, counts.busy, counts.submitted,
 		counts.model_silent, counts.invalid, counts.unsupported, counts.repetition, counts.stale, counts.generated, counts.fallback, counts.played, counts.unavailable + counts.timeout, counts.synth_failed,
 		last_decision, last_suppression if not last_suppression.is_empty() else "—",

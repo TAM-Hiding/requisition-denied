@@ -117,7 +117,7 @@ def run(args):
             return result
         start = time.monotonic()
         if args.voice in voice_neural.PROFILES:
-            engine_name = "Piper / Sherpa-ONNX"
+            engine_name = "Kokoro / Sherpa-ONNX" if args.voice == "af_sarah" else "Piper / Sherpa-ONNX"
             version = voice_neural.revision(args.voice)
             size = voice_neural.status(args.voice)
         else:
@@ -145,7 +145,7 @@ def run(args):
                         shutil.copyfile(prepared, temp_path)
                         result["prepared"] = True
                     else:
-                        voice_neural.render(voice_neural.load_engine(args.voice, root), text, temp_path)
+                        voice_neural.render(voice_neural.load_engine(args.voice, root), text, temp_path, args.voice)
                 else:
                     engine.flite_text_to_speech(text.encode(), voice, os.fsencode(temp_path))
                 if not valid_pcm(temp_path):

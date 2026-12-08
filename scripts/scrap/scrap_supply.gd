@@ -34,6 +34,19 @@ func dispense(index: int) -> InteractableObject:
 	var request := request_delivery(index)
 	return request.parts[0] if request.ok else null
 
+func dispense_probe() -> ObservationProbe:
+	if busy() or not fits_world_limit(1): return null
+	var finder := search(true)
+	if finder == null or finder.congested: return null
+	var entry := ObservationProbe.recipe()
+	var profile := contact_profile(entry)
+	var site := finder.find_site(profile.bounds,0.065,[0.0],profile.shapes)
+	if site.is_empty(): return null
+	set_meta(&"last_dispense_frame",Engine.get_physics_frames())
+	var probe := create_article(entry,next_id,site.pose) as ObservationProbe
+	delivered.emit(probe)
+	return probe
+
 func dispense_vehicle(index: int) -> InteractableObject:
 	var request := request_delivery(index,1,"single",true)
 	return request.parts[0] if request.ok else null
@@ -162,7 +175,13 @@ func reserve_reference(member_count: int) -> Dictionary:
 
 ## Rebuild directly from the same stock recipe without dispensing at an occupied pad.
 func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> InteractableObject:
-	var part: InteractableObject = VehicleModule.new() if entry.has("module_kind") else InteractableObject.new()
+	var part: InteractableObject
+	if entry.recipe == "op01":
+		part = ObservationProbe.new()
+	elif entry.has("module_kind"):
+		part = VehicleModule.new()
+	else:
+		part = InteractableObject.new()
 	part.name = "Scrap_%d" % serial
 	part.definition = ObjectDefinition.new()
 	part.definition.object_id = StringName("RD-SCRAP-%d" % serial)
@@ -171,6 +190,8 @@ func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> Intera
 	part.definition.properties["inventory_icon"] = entry.icon
 	part.definition.properties[&"center_of_mass_local"] = entry.get("center_of_mass", Vector3.ZERO)
 	part.definition.mobility = ObjectDefinition.Mobility.MOVABLE
+	if part is ObservationProbe:
+		part.definition.mobility = ObjectDefinition.Mobility.CARRYABLE
 	part.definition.description = "%s %s." % [
 		entry.get("description", "Rigid steel development stock."), dimensions(entry.size)]
 	# Report one point to retain the individual exterior manifolds of the

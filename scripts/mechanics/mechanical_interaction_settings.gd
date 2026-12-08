@@ -23,7 +23,7 @@ const LIMITS := {
 }
 const AURORA_PROFILES := ["small", "medium"]
 const AURORA_FREQUENCIES := ["quiet", "normal", "talkative"]
-const AURORA_VOICES := ["ljspeech", "cori", "kristin", "slt"]
+const AURORA_VOICES := ["af_sarah", "ljspeech", "cori", "kristin", "slt"]
 const AURORA_LIMITS := {
 	"minimum_interval": Vector2(10, 300),
 	"opportunity_percent": Vector2(0, 100),
@@ -36,7 +36,7 @@ const DEFAULTS := {
 	"lighting": "shift",
 	"audio": FacilitySound.DEFAULT_LEVELS,
 	"aurora": {
-		"enhanced": false, "voice": false, "subtitles": true, "profile": "small", "voice_profile": "ljspeech", "frequency": "normal",
+		"enhanced": false, "voice": false, "subtitles": true, "profile": "small", "voice_profile": "af_sarah", "frequency": "normal",
 		"minimum_interval": 43, "opportunity_percent": 55, "topic_cooldown": 120,
 		"max_consecutive": 2,
 	},

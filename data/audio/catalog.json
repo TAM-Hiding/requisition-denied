@@ -428,6 +428,39 @@
     "radius": 22,
     "variants": 1
   },
+  "probe_hover": {
+    "bus": "Machinery",
+    "cooldown": 0,
+    "db": -28,
+    "family": "rotor and filtered air",
+    "frames": 33075,
+    "limit": 3,
+    "loop": true,
+    "radius": 8,
+    "variants": 1
+  },
+  "probe_latch": {
+    "bus": "Equipment",
+    "cooldown": 0.075,
+    "db": -25,
+    "family": "cycle",
+    "frames": 2866,
+    "limit": 3,
+    "loop": false,
+    "radius": 12,
+    "variants": 3
+  },
+  "probe_tick": {
+    "bus": "Equipment",
+    "cooldown": 0.075,
+    "db": -21,
+    "family": "plate",
+    "frames": 2315,
+    "limit": 3,
+    "loop": false,
+    "radius": 12,
+    "variants": 3
+  },
   "roller_contact": {
     "bus": "Machinery",
     "cooldown": 0.075,

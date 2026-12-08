@@ -53,7 +53,7 @@ def resident(directory, profile, parent, speed):
         index = int(command)
         start = time.perf_counter()
         cpu_start = time.process_time()
-        voice_neural.render(engine, LINES[index], directory / f"{index}.wav", speed)
+        voice_neural.render(engine, LINES[index], directory / f"{index}.wav", profile, speed)
         print(json.dumps({"synthesis_s": time.perf_counter() - start,
                           "cpu_s": time.process_time() - cpu_start,
                           "rss_kib": rss_kib(),
