@@ -50,6 +50,7 @@ func run() -> void:
 		rail.queue_free()
 		await frames(3)
 		check(not grip.active, "Deleting the struck geometry releases both hands")
+		await authored_rail()
 		await grounded_cart()
 		actor.gravity = 0
 		actor.global_position = hall.to_global(PAD + Vector3(0,3,0))
@@ -98,3 +99,21 @@ func grounded_cart() -> void:
 		check(facility.fastening.remove(joint.bolts[0]), "Unbolt the seat under grip")
 		await frames(3)
 		check(not grip.active, "A split compound releases stale surface anchors")
+
+func authored_rail() -> void:
+	var mezzanine := hall.get_node("Mezzanine")
+	var top: Node3D
+	for member: Node3D in mezzanine.find_children("DeckRail*", "Node3D", false, false):
+		if top == null or member.position.y > top.position.y:
+			top = member
+	check(is_instance_valid(top), "Authored mezzanine contains a top rail")
+	if top == null: return
+	var target := top.global_position + Vector3.RIGHT * .37
+	stand_over(target + Vector3(0, -hall.GUARD_HEIGHT, .48))
+	actor.locomotion.request_posture(OtisLocomotion.Posture.CROUCHING)
+	await frames(25)
+	check(start_grip(target), "Normal aim grabs the authored rail from its deck")
+	if grip.active:
+		var body := grip._solver as StaticBody3D
+		check(body != null and WorldFixedAnchors.known(WorldEntities.id_for(body)), "The rail maps to the original saveable guard datum")
+		key_tap(KEY_ESCAPE)
