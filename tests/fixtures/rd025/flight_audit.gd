@@ -84,7 +84,7 @@ func free_flight() -> void:
 		maximum_accel = maxf(maximum_accel,previous.distance_to(probe.linear_velocity)/TICK)
 		previous = probe.linear_velocity
 	var cruise := -probe.linear_velocity.z
-	check(cruise>=5.0 and cruise<=7.2 and maximum_accel<120,"Bounded acceleration to ordinary flight speed")
+	check(cruise>=8.0 and cruise<=10.0 and maximum_accel<120,"Bounded acceleration to ordinary flight speed")
 	start = probe.global_position
 	var stopping_ticks := 0
 	while probe.linear_velocity.length()>0.05 and stopping_ticks<120:

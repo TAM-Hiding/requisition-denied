@@ -180,20 +180,34 @@ func enter_pilot() -> bool:
 	return check(remote.active() and root.get_camera_3d()==remote.camera,"Camera and input transferred from Otis")
 
 func move_key(code: Key, ticks: int, fine := false) -> void:
-	set_key(KEY_SHIFT,fine)
+	set_key(KEY_CTRL,fine)
 	set_key(code,true)
 	await frames(ticks)
 	set_key(code,false)
-	set_key(KEY_SHIFT,false)
+	set_key(KEY_CTRL,false)
+
+func mouse_button(button: MouseButton, pressed: bool) -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index=button
+	click.pressed=pressed
+	Input.parse_input_event(click)
+	Input.flush_buffered_events()
+
+func altitude(button: MouseButton, ticks: int, fine := false) -> void:
+	set_key(KEY_CTRL,fine)
+	mouse_button(button,true)
+	await frames(ticks)
+	mouse_button(button,false)
+	set_key(KEY_CTRL,false)
 
 func deploy() -> void:
-	await move_key(KEY_SPACE,24)
+	await altitude(MOUSE_BUTTON_RIGHT,24)
 	await frames(38)
 	check(probe.mode=="flight" and probe.global_position.y>.8,"Remote takeoff and hover")
 	mark("end")
 
 func fast_flight() -> void:
-	await move_key(KEY_SPACE,29)
+	await altitude(MOUSE_BUTTON_RIGHT,29)
 	await frames(18)
 	mark("begin")
 	var before := probe.global_position
@@ -210,7 +224,7 @@ func fast_flight() -> void:
 
 func infrastructure() -> void:
 	mark("begin")
-	await move_key(KEY_SPACE,92)
+	await altitude(MOUSE_BUTTON_RIGHT,92)
 	await frames(24)
 	mouse(Vector2(310,105))
 	await move_key(KEY_D,44,true)
@@ -220,7 +234,7 @@ func infrastructure() -> void:
 	mark("end")
 
 func surface_walk(ceiling: bool) -> void:
-	await move_key(KEY_SPACE,153 if ceiling else 16)
+	await altitude(MOUSE_BUTTON_RIGHT,153 if ceiling else 16)
 	await frames(25)
 	if not ceiling:
 		await move_key(KEY_D,54)
@@ -246,7 +260,7 @@ func surface_walk(ceiling: bool) -> void:
 	mark("end")
 
 func nest_trial() -> void:
-	await move_key(KEY_SPACE,17,true)
+	await altitude(MOUSE_BUTTON_RIGHT,17,true)
 	await frames(17)
 	mouse(Vector2(105,145))
 	tap(KEY_C)
@@ -258,7 +272,7 @@ func nest_trial() -> void:
 	mark("end")
 
 func return_to_operator() -> void:
-	await move_key(KEY_SPACE,32)
+	await altitude(MOUSE_BUTTON_RIGHT,32)
 	await move_key(KEY_D,32)
 	await frames(20)
 	mark("begin")
@@ -275,7 +289,7 @@ func return_to_operator() -> void:
 	mark("end")
 
 func recover() -> void:
-	await move_key(KEY_SPACE,16,true)
+	await altitude(MOUSE_BUTTON_RIGHT,16,true)
 	await frames(30)
 	tap(KEY_ESCAPE)
 	await frames(8)
@@ -300,9 +314,9 @@ func recover() -> void:
 func storage_boundaries() -> void:
 	var id := WorldEntities.id_for(probe)
 	var old_actor := actor.global_position
-	set_key(KEY_SPACE,true)
+	mouse_button(MOUSE_BUTTON_RIGHT,true)
 	await frames(20)
-	set_key(KEY_SPACE,false)
+	mouse_button(MOUSE_BUTTON_RIGHT,false)
 	await frames(18)
 	var checkpoint := "user://rd025-operator-%s.json" % OS.get_process_id()
 	if not check(WorldPersistence.save(facility,checkpoint).ok,"Publish a flying probe checkpoint during Remote Pilot"): return
@@ -310,7 +324,7 @@ func storage_boundaries() -> void:
 	check(probe.mode=="flight" and not remote.active() and actor.controls_enabled and actor.camera.is_current(),"Fresh Facility restores flight with clean input")
 	check(actor.global_position.distance_to(old_actor)<.04,"Remote flight preserves the original operator location")
 	if not await enter_pilot(): return
-	await move_key(KEY_CTRL,38)
+	await altitude(MOUSE_BUTTON_LEFT,38)
 	await frames(22)
 	tap(KEY_N)
 	await frames(100)
@@ -398,7 +412,7 @@ func click_at(point: Vector2) -> void:
 		root.push_input(click,true)
 
 func terminal_relink() -> void:
-	await move_key(KEY_SPACE,154 if scenario=="uplink_mouse" else 82)
+	await altitude(MOUSE_BUTTON_RIGHT,154 if scenario=="uplink_mouse" else 82)
 	await frames(24)
 	var mouse_test := scenario=="uplink_mouse"
 	if mouse_test:
@@ -439,7 +453,7 @@ func terminal_relink() -> void:
 	check(probe.global_position.distance_to(previous)<.05,"Reacquire the elevated body in place")
 
 func document_housing() -> void:
-	await move_key(KEY_SPACE,14,true)
+	await altitude(MOUSE_BUTTON_RIGHT,14,true)
 	await frames(24)
 	tap(KEY_ESCAPE)
 	var observer := Camera3D.new()

@@ -46,7 +46,7 @@ MACHINERY = {
 }
 # Rotational frequency, airflow center (Hz), airflow fraction, length (s), gain (dB).
 LOOPS = {
-    "probe_hover": (156,840,.78,1.5,-28),
+    "probe_hover": (156,840,.78,1.5,-40),
     "extractor": (29,460,.78,3.4,-13), "coolant": (44,290,.39,3.1,-16),
     "generator": (25,185,.30,3.6,-13), "bridge_motor": (39,320,.48,2.8,-15),
     "vehicle_motor": (61,585,.34,2.5,-19),

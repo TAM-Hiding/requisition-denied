@@ -63,6 +63,7 @@ func _ready() -> void:
 	var controls := page(0)
 	for key: String in CONTROL_LABELS:
 		add_number(controls, "controls", key, CONTROL_LABELS[key], MechanicalInteractionSettings.CONTROL_LIMITS[key], 0.05 if key == "ads_sensitivity_multiplier" else 0.0001)
+	add_number(controls, "controls", "probe_roll_sensitivity", "OP/01 roll sensitivity", MechanicalInteractionSettings.CONTROL_LIMITS.probe_roll_sensitivity, 0.05)
 	add_toggle(controls, "rotation", "invert_horizontal", "Invert horizontal rotation")
 	add_toggle(controls, "rotation", "invert_vertical", "Invert vertical rotation")
 	var removal_row := HBoxContainer.new()

@@ -120,9 +120,13 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/momen
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/grip_boundaries.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/grip_boundaries.gd -- --restore
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/flight_audit.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/handling_audit.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025a/optics.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/grip_cleanup.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/cold_probe.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/cold_probe.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025a/input_lifecycle.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025a/input_lifecycle.gd -- --restore
 python3 tests/validate_control_restart.py
 python3 tests/validate_custom_restart.py
 python3 tests/validate_rd019_world_compatibility.py

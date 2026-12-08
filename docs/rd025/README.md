@@ -4,21 +4,28 @@ At the development scrap terminal, choose **Deliver OP/01 Observation Probe**. T
 
 | While piloting | Control |
 | --- | --- |
-| Aim the optical view | Mouse |
-| Fly forward, backward or sideways | WASD |
-| Ascend or descend | Space / Ctrl |
-| Precision flight | Hold Shift |
-| Attach near a surface or detach into flight | E |
-| Walk on the supporting surface | WASD; W climbs a wall viewed head-on |
-| Nest and return to Otis after contact | N |
-| Switch between optics and close external inspection | C |
+| Aim and pitch through a complete loop | Mouse |
+| Move forward, backward or sideways relative to the optics | W/S, A/D |
+| Descend / ascend relative to gravity, even when inverted | Hold LMB / RMB |
+| Boost / precision movement | Hold Shift / Ctrl. Precision takes priority when both are held. |
+| Bank left / right | Tilt the mouse wheel left / right, or hold Q / R |
+| Switch FPV / Inspection optics | V |
+| Attach or detach | E |
+| Walk on a supporting surface | WASD. W climbs a wall viewed head-on. |
+| Jump away from the supporting surface | Space |
+| Nest and return to Otis once stable | N |
+| Switch between the optical view and close exterior view | C |
 | Return to Otis immediately | Esc |
 
-**Try it in the Hall.** Fly up to the bridge crane, look down on Otis, then inspect the underside of a crossmember. Hold Shift near a wall, face it and press E. Walk up to an inside corner and continue onto the ceiling. Press C to watch the four legs or use the optics to look around with the horizon level. Press N, reconnect from the terminal and fly back to Otis. Land close by, exit, pick up the probe and stow it. Save while piloting and Continue to check its physical position and your equipment.
+**Try it in the Hall.** Hold RMB to climb, then W and Shift to accelerate on a clear straight. Use Ctrl as you line up on a narrow opening. Look through vertical until Otis is overhead and try RMB again. Tap the wheel sideways or hold Q/R to bank. Switch to Inspection with V. Face a wall, press E and walk upward. Press Space to launch away, then steer immediately. Switch to the exterior camera with C to see the legs try for purchase during a fast, oblique approach. A failed Nest leaves you piloting. A successful one returns you to Otis. Reconnect at the terminal and press Esc while holding flight inputs to check the handoff.
+
+**FPV** starts each new Facility with free local yaw, full pitch and retained intentional bank. The mouse rotates a normalized quaternion around the current view axes. **Inspection** keeps full pitch and uses gravity-referenced yaw. Its horizon gently levels toward the nearest upright or inverted orientation when the view moves clear of vertical. Intentional bank centers after input ends in Inspection. Both views use the same physical controller.
+
+With the default roll sensitivity, a wheel tilt requests 14° and held Q/R changes bank at up to 105°/s. Intentional bank is bounded to ±65°. Change the multiplier (0.25–2×) under **Settings → Controls → OP/01 roll sensitivity**. The profile stays selected across remote sessions in the same Facility. Reconnecting starts with neutral bank and the probe's saved heading. C changes the camera position independently of the optics profile.
 
 ## Flight, legs and optics
 
-The inventory item owns a 75 mm sphere collider, 180 g mass and swept continuous collision detection. It can roll or fall while idle. Direct flight uses bounded thrust, gravity compensation and velocity feedback. Normal and precision commands target 6 and 1 m/s. A torque servo orients the physical shell. Optics are independently stabilized. Only the operator session owns the camera and key state. Otis continues to receive gravity, moving support and contact while the world and Aurora keep running.
+The inventory item owns a 75 mm sphere collider, 180 g mass and swept continuous collision detection. It can roll or fall while idle. Direct flight uses bounded thrust, gravity compensation and velocity feedback. Normal, boosted and precision flight command 9, 17 and 1 m/s. Surface commands are 0.90 m/s normally and 0.20 m/s with Ctrl. A torque servo orients the physical shell while the optics retain their independent reference through contact and rolling. Only the operator session owns the camera and key state. Otis continues to receive gravity, moving support and contact while the world and Aurora keep running.
 
 Four folding legs emerge from sockets along the lower housing. Ivory and cream hemispheres meet at a graphite equatorial seam. A recessed front optic and a marked rear service panel distinguish front and back. Each leg has a hip, knee, lower link and foot. Deployment takes about 0.22 s. Diagonal leg pairs alternate as surface travel accrues. Short spatial PCM taps mark half-strides. The equipment and machinery audio buses control the taps, actuator and flight bed.
 

@@ -13,6 +13,7 @@ const CONTROL_LIMITS := {
 	"precision_rotation_sensitivity": Vector2(0.001, 0.03),
 	"ads_sensitivity_multiplier": Vector2(0.25, 2.0),
 	"crane_shake_percent": Vector2(0, 100),
+	"probe_roll_sensitivity": Vector2(0.25, 2.0),
 }
 const LIMITS := {
 	"acquisition_distance_m": Vector2(0.10, 0.60),
@@ -50,6 +51,7 @@ const DEFAULTS := {
 		"precision_rotation_sensitivity": 0.009,
 		"ads_sensitivity_multiplier": 0.75,
 		"crane_shake_percent": 75,
+		"probe_roll_sensitivity": 1.0,
 	},
 	"installation": {
 		"acquisition_distance_m": 0.30,

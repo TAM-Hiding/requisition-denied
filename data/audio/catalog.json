@@ -431,7 +431,7 @@
   "probe_hover": {
     "bus": "Machinery",
     "cooldown": 0,
-    "db": -28,
+    "db": -40,
     "family": "rotor and filtered air",
     "frames": 33075,
     "limit": 3,

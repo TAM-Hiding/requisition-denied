@@ -293,7 +293,7 @@ func _physics_process(delta: float) -> void:
 	location_readout.visible = not probe_remote.active()
 	update_location_readout()
 	if probe_remote.active():
-		probe_remote.tick()
+		probe_remote.tick(delta)
 		if probe_remote.active():
 			var op := probe_remote.probe
 			status.hide()
@@ -302,8 +302,8 @@ func _physics_process(delta: float) -> void:
 			crosshair.position = (get_viewport().get_visible_rect().size-crosshair.size)*.5
 			crosshair.show()
 			prompt.text = op.status
-			help.text = "WASD Move   Space / Ctrl Height   Shift Precision   E Attach / Fly   N Nest   C Camera   Esc Return"
-			tool_readout.text = "OP/01   %s" % op.mode.to_upper()
+			help.text = "WASD Move   LMB / RMB Down / Up   Shift Boost   Ctrl Precision   Q / R or wheel tilt Roll\nE Attach / Detach   Space Jump   N Nest   V Optics profile   C Camera   Esc Return"
+			tool_readout.text = "OP/01   %s   ·   %s" % [op.mode.to_upper(), "FPV" if probe_remote.fpv else "Inspection"]
 			wrench_meter.hide()
 			return
 	var operation := vehicle_operation()
@@ -681,6 +681,9 @@ func apply_hammer_contact(expected: PhysicsBody3D) -> void:
 		show_feedback("Impact")
 
 func _input(event: InputEvent) -> void:
+	if probe_remote.consume_pilot_release(event):
+		get_viewport().set_input_as_handled()
+		return
 	if probe_remote.active():
 		probe_remote.route(event)
 		get_viewport().set_input_as_handled()
