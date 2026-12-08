@@ -158,7 +158,7 @@ func report_grab(message: String) -> void:
 		grab_feedback.emit(message)
 
 func begin_world(target: InteractableObject) -> bool:
-	if input_suspended or is_active():
+	if actor.physical_grip.active or input_suspended or is_active():
 		report_grab("Finish the current interaction before moving another object.")
 		return false
 	var hit := actor.target_hit()

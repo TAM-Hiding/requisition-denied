@@ -65,9 +65,11 @@ func input_active() -> bool:
 	return actor.controls_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 func interaction_restricted() -> bool:
-	return actor.placement.is_supported_grab() or actor.placement.is_seating()
+	return actor.physical_grip.active or actor.placement.is_supported_grab() or actor.placement.is_seating()
 
 func clear_for_seat() -> void:
+	actor.physical_grip.release()
+	actor.physical_grip.airborne_release = false
 	cancel_input()
 	_support = null
 	current_speed = 0.0
@@ -75,7 +77,7 @@ func clear_for_seat() -> void:
 	_step_travel = 0.0
 
 func handle_input(event: InputEvent) -> void:
-	if not input_active() or not (event is InputEventKey or event is InputEventAction) or event.is_echo():
+	if actor.physical_grip.active or not input_active() or not (event is InputEventKey or event is InputEventAction) or event.is_echo():
 		return
 	if event.is_action_pressed("locomotion_posture"):
 		press_posture()
@@ -201,6 +203,15 @@ func tick(delta: float) -> void:
 		update_camera(delta)
 		return
 	var axis := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if enabled else Vector2.ZERO
+	if actor.physical_grip.active:
+		sprinting = false
+		actor.physical_grip.update_motion(delta, axis, enabled and Input.is_action_pressed("locomotion_sprint"))
+		actor.move_and_slide()
+		if actor.is_on_floor():
+			ContactPush.apply_weight(actor, delta)
+		local_motion = actor.global_basis.inverse() * actor.velocity
+		update_camera(delta)
+		return
 	var can_sprint := posture == Posture.STANDING and not actor.placement.is_active() and not actor.tool_aiming
 	sprinting = enabled and can_sprint and Input.is_action_pressed("locomotion_sprint") and axis.y < -0.1
 	var base := actor.movement_speed
@@ -211,7 +222,14 @@ func tick(delta: float) -> void:
 		current_speed *= tuning.crawl_multiplier
 	var direction := actor.global_basis * Vector3(axis.x, 0, axis.y)
 	var change: float = actor.acceleration * load_modifiers.acceleration * delta
-	if enabled:
+	var weightless := is_zero_approx(actor.gravity)
+	var drifting := not actor.is_on_floor() and (actor.physical_grip.airborne_release or weightless)
+	if drifting:
+		# A released swing or moving deck already supplied world velocity.
+		# Airborne steering cannot erase it on the next neutral-input tick.
+		if not weightless:
+			actor.velocity += direction * minf(2.0, actor.acceleration) * delta
+	elif enabled:
 		actor.velocity.x = move_toward(actor.velocity.x, direction.x * current_speed, change)
 		actor.velocity.z = move_toward(actor.velocity.z, direction.z * current_speed, change)
 	else:
@@ -229,6 +247,10 @@ func tick(delta: float) -> void:
 	var airborne_before := not actor.is_on_floor()
 	var impact_speed := -actor.velocity.y
 	actor.move_and_slide()
+	if actor.is_on_floor():
+		actor.physical_grip.airborne_release = false
+	elif not airborne_before and not platform_velocity.is_zero_approx():
+		actor.physical_grip.airborne_release = true
 	update_foot_audio(delta, enabled and not axis.is_zero_approx(), platform_velocity)
 	if actor.is_on_floor():
 		if airborne_before:

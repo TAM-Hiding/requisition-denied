@@ -44,6 +44,7 @@ const DEFAULTS := {
 	"fastener_visual_scale_percent": 100,
 	"controls": {
 		"removal_behavior": "Timed",
+		"vehicle_mouse_yaw": true,
 		"removal_seconds": 5.0,
 		"mouse_sensitivity": 0.0025,
 		"precision_rotation_sensitivity": 0.009,
@@ -162,6 +163,10 @@ func apply(candidate: Variant) -> String:
 		if not numeric_in_range(value, snappedf(bounds.x, 0.00001), snappedf(bounds.y, 0.00001)):
 			return "%s is out of range." % key
 		validated.controls[key] = value
+	var mouse_yaw: Variant = controls.get("vehicle_mouse_yaw", DEFAULTS.controls.vehicle_mouse_yaw)
+	if mouse_yaw is not bool:
+		return "Vehicle mouse steering must be a boolean."
+	validated.controls.vehicle_mouse_yaw = mouse_yaw
 	var behavior: Variant = controls.get("removal_behavior", DEFAULTS.controls.removal_behavior)
 	if behavior not in REMOVAL_OPTIONS:
 		return "Unknown Uni-Bolt removal behavior."

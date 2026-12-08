@@ -1,0 +1,46 @@
+# Requisition Denied development roadmap
+
+This is the operator-approved development sequence. Reference it in future work orders. Major changes to scope or sequence require explicit operator approval. Minor corrective passes may address demonstrated problems within a milestone.
+
+| Milestone | Objective |
+| --- | --- |
+| RD-023A | Aurora refinement and interaction reliability |
+| RD-024 | Grab V1 and physical locomotion |
+| RD-025 | Remote observation probe |
+| RD-026 | Visual benchmark and character redesign |
+| RD-027 | Repository consolidation and Windows/Linux readiness |
+| RD-028 | Universal control clusters, power and physical assembly architecture |
+| RD-029 | Welding and permanent fabrication |
+| RD-030 | Robotic chassis, damage and physical identity transfer |
+| RD-031 | Stage 01, the first complete authored playable stage |
+| RD-032 | Stage 01 audit, refinement and acceptance |
+| Subsequent | Additional stages, procedural cells and expanded gameplay systems |
+
+## Classifying new work
+
+| Classification | Disposition |
+| --- | --- |
+| Critical blocker | Correct a failure that prevents safe or reliable milestone use. |
+| Current milestone requirement | Implement and verify it against the approved work order. |
+| Minor corrective improvement | Keep the change local and record the observed problem. |
+| Deferred gameplay feature | Record it in the backlog for the relevant milestone. |
+| Architectural conflict | Document the conflict and obtain a direction before changing the roadmap. |
+| Unapproved scope expansion | Record the proposal for operator consideration. |
+
+A milestone is done when it functions within its approved scope, passes meaningful acceptance criteria, has no known critical blocker, works with accepted systems and is documented for the next developer. Minor imperfections can stay in the backlog.
+
+## Authored stages
+
+1. Plan the design and objectives.
+2. Block out the space.
+3. Implement the functional gameplay.
+4. Audit the design and playability.
+5. Develop environment art, lighting and audio.
+6. Audit technical behavior and correct reliability issues.
+7. Conduct operator acceptance.
+
+Stage 01 is the vertical slice. Later stages reuse its conventions. Operator acceptance can authorize the next stage while commercial-release polish remains in the backlog.
+
+## Deferred work relevant to Grab V1
+
+Rope traversal, independent hands, taglines, fall damage and specialized rigging equipment await separate approval. The provisional rope layout uses A/D to climb and W/S to swing with mouse-selected heading. The authored zero-gravity room, awakening and timed gravity restoration belong to Stage 01.
