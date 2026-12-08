@@ -1,5 +1,7 @@
 # Requisition Denied
 
+[Obtain OP/01 and pilot it through the Engineering Test Hall](docs/rd025/README.md).
+
 [Grab, hang, traverse and test the new steering controls](docs/rd024/README.md) · [Approved development roadmap](docs/ROADMAP.md).
 
 [Release a trapped workpiece, set Aurora’s conversation frequency and audition her offline voices](docs/rd023a/README.md).

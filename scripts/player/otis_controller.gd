@@ -21,6 +21,7 @@ var locomotion: OtisLocomotion
 var view_camera: OtisViewCamera
 var knowledge := PlayerKnowledge.new()
 var survey_probe: AuroraProbe
+var probe_piloting := false
 var vehicle_seated := false
 var controls_enabled: bool = true
 @onready var placement: PrecisionPlacement = $PrecisionPlacement

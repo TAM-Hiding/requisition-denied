@@ -249,8 +249,18 @@ func press_under_support(rear: InteractableObject,battery: InteractableObject,la
 	await frames(22)
 	aim_motion(deck+Vector3(0,.09,.10))
 	await frames(28)
-	aim_motion(deck+Vector3(0,-.18,.48))
-	await frames(30)
+	# A suspended chassis can swing into the battery during the press. In
+	# that case Otis must actually recover the dropped article before the
+	# withdrawal and intersection checks, just as in the custom build trial.
+	if label == "suspended" and not p.is_grabbing():
+		check(p.last_grab_feedback.begins_with("Moving load displaced"), "Only an incoming load can interrupt the press")
+		await frames(90)
+		actor.global_position = Vector3(battery.global_position.x, .04, battery.global_position.z+.9)
+		actor.camera.look_at(battery.to_global(Vector3.UP*.055))
+		check(p.begin_world(battery), "Recover displaced battery: "+p.last_grab_feedback)
+		if not p.is_grabbing(): return
+	aim_motion(deck+Vector3(0,-.25,.78))
+	await frames(60)
 	var free:=p.is_grabbing() and p.confirm()
 	check(free and not battery.fastened,label+" battery withdraws and releases separately: "+p.last_grab_feedback)
 

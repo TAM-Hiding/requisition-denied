@@ -63,6 +63,7 @@ func _ready() -> void:
 	var controls := page(0)
 	for key: String in CONTROL_LABELS:
 		add_number(controls, "controls", key, CONTROL_LABELS[key], MechanicalInteractionSettings.CONTROL_LIMITS[key], 0.05 if key == "ads_sensitivity_multiplier" else 0.0001)
+	add_number(controls, "controls", "probe_roll_sensitivity", "OP/01 roll sensitivity", MechanicalInteractionSettings.CONTROL_LIMITS.probe_roll_sensitivity, 0.05)
 	add_toggle(controls, "rotation", "invert_horizontal", "Invert horizontal rotation")
 	add_toggle(controls, "rotation", "invert_vertical", "Invert vertical rotation")
 	var removal_row := HBoxContainer.new()
@@ -155,7 +156,7 @@ func build_aurora_page(parent: Container) -> void:
 	add_aurora_choice(parent, aurora_profile, "Local model profile", "profile",
 		MechanicalInteractionSettings.AURORA_PROFILES, ["Small · 0.6B", "Medium · 1.7B"])
 	add_aurora_choice(parent, aurora_voice, "Speaking voice", "voice_profile",
-		MechanicalInteractionSettings.AURORA_VOICES, ["LJSpeech · US", "Cori · UK", "Kristin · US", "SLT · compact"])
+		MechanicalInteractionSettings.AURORA_VOICES, ["Sarah · US (Kokoro)", "LJSpeech · US", "Cori · UK", "Kristin · US", "SLT · compact"])
 	if show_scrap_cleanup and OS.is_debug_build():
 		add_button(parent, "AUDITION SELECTED VOICE", audition_aurora)
 	var advanced := VBoxContainer.new()

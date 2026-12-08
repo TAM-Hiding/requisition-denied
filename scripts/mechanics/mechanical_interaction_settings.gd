@@ -13,6 +13,7 @@ const CONTROL_LIMITS := {
 	"precision_rotation_sensitivity": Vector2(0.001, 0.03),
 	"ads_sensitivity_multiplier": Vector2(0.25, 2.0),
 	"crane_shake_percent": Vector2(0, 100),
+	"probe_roll_sensitivity": Vector2(0.25, 2.0),
 }
 const LIMITS := {
 	"acquisition_distance_m": Vector2(0.10, 0.60),
@@ -23,7 +24,7 @@ const LIMITS := {
 }
 const AURORA_PROFILES := ["small", "medium"]
 const AURORA_FREQUENCIES := ["quiet", "normal", "talkative"]
-const AURORA_VOICES := ["ljspeech", "cori", "kristin", "slt"]
+const AURORA_VOICES := ["af_sarah", "ljspeech", "cori", "kristin", "slt"]
 const AURORA_LIMITS := {
 	"minimum_interval": Vector2(10, 300),
 	"opportunity_percent": Vector2(0, 100),
@@ -36,7 +37,7 @@ const DEFAULTS := {
 	"lighting": "shift",
 	"audio": FacilitySound.DEFAULT_LEVELS,
 	"aurora": {
-		"enhanced": false, "voice": false, "subtitles": true, "profile": "small", "voice_profile": "ljspeech", "frequency": "normal",
+		"enhanced": false, "voice": false, "subtitles": true, "profile": "small", "voice_profile": "af_sarah", "frequency": "normal",
 		"minimum_interval": 43, "opportunity_percent": 55, "topic_cooldown": 120,
 		"max_consecutive": 2,
 	},
@@ -50,6 +51,7 @@ const DEFAULTS := {
 		"precision_rotation_sensitivity": 0.009,
 		"ads_sensitivity_multiplier": 0.75,
 		"crane_shake_percent": 75,
+		"probe_roll_sensitivity": 1.0,
 	},
 	"installation": {
 		"acquisition_distance_m": 0.30,

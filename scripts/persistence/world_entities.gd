@@ -194,6 +194,8 @@ static func capture(facility: Node) -> Dictionary:
 			row.reversible = item.reversible
 		if item is PhysicalContainer:
 			row.opened = item.opened
+		if item is ObservationProbe:
+			row.probe = item.capture_state()
 		if item is VehicleModule and item.module_kind == "cluster":
 			if facility.vehicle_drive.parking_requested(item):
 				row.park_after_stop = true
@@ -278,6 +280,8 @@ static func restore(facility: Node, data: Dictionary) -> String:
 				var catalog: Array[Dictionary] = supply.vehicle_catalog if row.kind == "vehicle_module" else supply.catalog
 				if row.definition == DeliverySkid.ID:
 					catalog = [DeliverySkid.recipe()]
+				elif row.definition == "op01":
+					catalog = [ObservationProbe.recipe()]
 				for recipe in catalog:
 					if recipe.recipe == row.definition:
 						objects[id] = supply.create_article(recipe, WorldEntitySchema.stock_serial(id), InventoryItem.parse_pose(row.pose))

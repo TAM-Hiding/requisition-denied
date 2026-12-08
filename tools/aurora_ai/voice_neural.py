@@ -1,12 +1,14 @@
-"""Local, single-speaker Piper profiles rendered by the pinned Sherpa-ONNX CPU runtime."""
+"""Optional Kokoro and Piper voice profiles rendered by the pinned Sherpa-ONNX CPU runtime."""
 import hashlib
 import json
 import os
 from pathlib import Path
 import sys
 
-VOICE = "ljspeech"
+VOICE = "af_sarah"
 PROFILES = {
+    "af_sarah": ("kokoro-int8-multi-lang-v1_0", 132353410,
+                 "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653"),
     "ljspeech": ("en_US-ljspeech-medium", 67169893,
                  "3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba"),
     "cori": ("en_GB-cori-medium", 67257412,
@@ -20,10 +22,14 @@ ACKNOWLEDGEMENTS = ("I'll follow.", "I'll wait here.", "On my way.", "Resuming m
 
 
 def revision(name):
+    if name == "af_sarah":
+        return "sherpa-onnx-1.12.31/kokoro-int8-v1.0/" + PROFILES[name][2] + "/sid9/en-us/rate1"
     return "sherpa-onnx-1.12.31/piper-" + name + "/" + PROFILES[name][2] + "/sid0/rate1"
 
 
 def model_dir(name):
+    if name == "af_sarah":
+        return PROFILES[name][0]
     return "vits-piper-" + PROFILES[name][0]
 
 
@@ -42,7 +48,8 @@ def status(name):
         raise RuntimeError(f"{name} unavailable. Run voice_install.py --voice {name} with this Python.") from error
     model = path / model_dir(name)
     libs = path / "runtime" / "sherpa_onnx" / "lib"
-    required = (model / (PROFILES[name][0] + ".onnx"), model / "tokens.txt",
+    files = ["model.int8.onnx", "voices.bin", "lexicon-us-en.txt"] if name == "af_sarah" else [PROFILES[name][0] + ".onnx"]
+    required = (*(model / f for f in files), model / "tokens.txt",
                 model / "espeak-ng-data" / "phontab", libs / "libonnxruntime.so")
     if (not isinstance(record, dict) or record.get("revision") != revision(name)
             or type(record.get("bytes")) is not int or record["bytes"] <= 0
@@ -58,19 +65,27 @@ def load_engine(name, root):
     sys.path.insert(0, str(root / "runtime"))
     import sherpa_onnx
     model = root / model_dir(name)
-    vits = sherpa_onnx.OfflineTtsVitsModelConfig(
-        model=str(model / (PROFILES[name][0] + ".onnx")),
-        tokens=str(model / "tokens.txt"), data_dir=str(model / "espeak-ng-data"))
+    if name == "af_sarah":
+        kokoro = sherpa_onnx.OfflineTtsKokoroModelConfig(
+            model=str(model / "model.int8.onnx"), voices=str(model / "voices.bin"),
+            lexicon=str(model / "lexicon-us-en.txt"), tokens=str(model / "tokens.txt"),
+            data_dir=str(model / "espeak-ng-data"), lang="en-us")
+        backend = {"kokoro": kokoro}
+    else:
+        vits = sherpa_onnx.OfflineTtsVitsModelConfig(
+            model=str(model / (PROFILES[name][0] + ".onnx")),
+            tokens=str(model / "tokens.txt"), data_dir=str(model / "espeak-ng-data"))
+        backend = {"vits": vits}
     config = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
-        vits=vits, num_threads=1, provider="cpu"))
+        **backend, num_threads=1, provider="cpu"))
     if not config.validate():
-        raise RuntimeError(f"Piper {name} profile failed validation")
+        raise RuntimeError(f"Voice {name} profile failed validation")
     return sherpa_onnx.OfflineTts(config)
 
 
-def render(engine, text, dest, speed=1.0):
+def render(engine, text, dest, name, speed=1.0):
     import sherpa_onnx
-    audio = engine.generate(text, sid=0, speed=speed)
+    audio = engine.generate(text, sid=9 if name == "af_sarah" else 0, speed=speed)
     if not sherpa_onnx.write_wave(str(dest), audio.samples, audio.sample_rate):
         raise RuntimeError("Could not write generated PCM")
 

@@ -23,6 +23,7 @@ var belt_visual: Node3D
 var satchel_visual := preload("res://scripts/character/industrial_satchel.gd").new()
 var head: Node3D
 var limbs: Array[Dictionary] = []
+var _pre_grip_bases := {}
 var gait_phase := 0.0
 var time_alive := 0.0
 var jump_age := -1.0
@@ -112,6 +113,11 @@ func _process(delta: float) -> void:
 	if not actor.locomotion.jumped.is_connected(start_jump):
 		actor.locomotion.jumped.connect(start_jump)
 		actor.locomotion.landed.connect(start_landing)
+	# IK owns the whole local basis for one rendered frame. Restore the normal
+	# pose before its hinge animation updates a subset of rotation axes.
+	for joint: Node3D in _pre_grip_bases:
+		if is_instance_valid(joint): joint.basis = _pre_grip_bases[joint]
+	_pre_grip_bases.clear()
 	var held := actor.equipment.held_item()
 	var holding := is_instance_valid(held) and not actor.equipment.placing
 	animate(delta, holding, actor.placement.is_active())
@@ -121,10 +127,12 @@ func _process(delta: float) -> void:
 	var gripping := actor.physical_grip.active
 	if gripping:
 		for limb in limbs:
+			for joint: Node3D in [limb.shoulder,limb.forearm,limb.hand]:
+				_pre_grip_bases[joint] = joint.basis
 			pose_grip_arm(limb, actor.physical_grip.hand_point(limb.side))
 	update_eye_arm(show_aim_arm or (gripping and actor.camera.is_current()), gripping)
 	if not actor.view_camera.is_current():
-		visible = show_aim_arm or gripping
+		visible = actor.probe_piloting or show_aim_arm or gripping
 	if prone_tool or not visible:
 		clear_display_item()
 	else:
@@ -285,6 +293,7 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		core_angles.x += clampf(effort.z / 2200.0, -0.16, 0.16)
 		if not actor.is_on_floor():
 			leg_lift = 0.26 + 0.12 * minf(movement, 1.5)
+			core_angles.x += .12 * actor.physical_grip.swing_input
 	var core_forward := 0.0
 	if climbing:
 		core_height += climb_pose[1].x
@@ -317,6 +326,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var knee_goal := -maxf(0.0, leg_swing) * stride * 0.43
 		var resting := not (crouched or prone or climbing)
 		if resting:
+			hip_goal += .36*actor.physical_grip.swing_input
+			knee_goal -= .33*maxf(0,actor.physical_grip.swing_input)
 			hip_goal += 0.06 + compression * 0.57 + leg_lift * (0.37 + limb.side * (0.09 * jump_lead + 0.09 * forward_jump))
 			knee_goal -= 0.13 + compression * 1.15 + leg_lift * (0.93 + limb.side * (0.16 * jump_lead + 0.13 * forward_jump))
 		if crouched:
@@ -515,7 +526,12 @@ func pose_grip_arm(limb: Dictionary, palm: Vector3) -> void:
 	var toward := origin.direction_to(palm)
 	if toward.is_zero_approx():
 		return
-	var hand_basis := Basis(Quaternion(actor.global_basis * Vector3.DOWN, toward)) * actor.global_basis
+	var normal := actor.physical_grip.surface_normal()
+	var fingers := toward.slide(normal)
+	if fingers.length_squared()<.02: fingers = Vector3.UP.slide(normal)
+	if fingers.length_squared()<.02: fingers = (-actor.global_basis.z).slide(normal)
+	var wrist_y := -fingers.normalized()
+	var hand_basis := Basis(wrist_y.cross(normal).normalized(),wrist_y,normal)
 	var wrist := palm - hand_basis * grip.position
 	var axis := origin.direction_to(wrist)
 	var first := upper.global_position.distance_to(lower.global_position)

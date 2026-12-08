@@ -29,6 +29,7 @@ static func integer(value: Variant, low: int, high: int) -> bool:
 
 static func recipes() -> Dictionary:
 	if _recipes.is_empty():
+		_recipes["op01"] = {"kind":"object"}
 		_recipes[DeliverySkid.ID] = {"kind":"object"}
 		for entry in ScrapCatalog.entries():
 			_recipes[entry.recipe] = {"kind":"object"}
@@ -96,6 +97,11 @@ static func validate(data: Dictionary) -> String:
 					return WorldPersistence.invalid_field("vehicles", id, "charge_wh", row.get("charge_wh"), "charge within the battery's rated Wh capacity")
 			elif row.has("charge_wh"):
 				return "Charge recorded on a component without a battery: " + id
+		if row.definition == "op01":
+			if not valid_probe(row.get("probe"),row.get("where"),id):
+				return "Invalid OP/01 equipment state: " + id
+		elif row.has("probe"):
+			return "Probe state attached to other equipment: " + id
 		var issue := validate_row(id, row, records, slots, orders, rounds)
 		if not issue.is_empty():
 			return issue
@@ -210,3 +216,13 @@ static func validate_row(id: String, row: Dictionary, records: Dictionary, slots
 				return "Duplicate or invalid ammunition serial: " + id
 			serials[int(bolt.id)] = true
 	return ""
+
+static func valid_probe(value: Variant, where: Variant, id: String) -> bool:
+	if not value is Dictionary or value.get("mode") not in ["idle","flight","approach","surface","nested"]:
+		return false
+	if not valid_vec(value.get("heading")) or absf(WorldEntities.vector(value.heading).length()-1.0)>.01:
+		return false
+	if where != "world" and value.mode != "idle": return false
+	if value.mode in ["approach","surface","nested"]:
+		return value.get("support") is String and value.support!=id and valid_vec(value.get("anchor")) and valid_vec(value.get("normal")) and absf(WorldEntities.vector(value.normal).length()-1.0)<.01 and value.get("nesting",false) is bool
+	return true

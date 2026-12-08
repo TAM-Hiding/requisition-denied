@@ -6,6 +6,10 @@ var stock := ItemList.new()
 var detail := Label.new()
 var feedback := Label.new()
 var dispense_button := Button.new()
+signal pilot_requested(probe: ObservationProbe)
+var deployed_probes := Button.new()
+var probe_links := ItemList.new()
+var probe_button := Button.new()
 var reference_button := Button.new()
 var quantity_row := HBoxContainer.new()
 var mode_row := HBoxContainer.new()
@@ -57,6 +61,10 @@ func _ready() -> void:
 	stock.custom_minimum_size.x = 366
 	stock.add_theme_font_size_override("font_size", 17)
 	layout.add_child(stock)
+	probe_links.custom_minimum_size.x = 366
+	probe_links.add_theme_font_size_override("font_size",17)
+	layout.add_child(probe_links)
+	probe_links.hide()
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 6)
@@ -87,6 +95,16 @@ func _ready() -> void:
 	dispense_button.pressed.connect(dispense_selected)
 	reference_button.text = "BUILD REFERENCE CART"
 	right.add_child(reference_button)
+	probe_button.text = "DELIVER OP/01 OBSERVATION PROBE"
+	right.add_child(probe_button)
+	deployed_probes.text = "LINK DEPLOYED OP/01"
+	right.add_child(deployed_probes)
+	deployed_probes.pressed.connect(list_deployed_probes)
+	probe_links.item_clicked.connect(func(index: int, _at: Vector2, button: int) -> void:
+		if button == MOUSE_BUTTON_LEFT: link_probe(index))
+	probe_links.item_activated.connect(link_probe)
+	probe_button.pressed.connect(func() -> void:
+		feedback.text = "OP/01 delivered to the Engineering Test Hall pad." if supply.dispense_probe() != null else "Clear the Hall delivery pad and retry.")
 	reference_button.pressed.connect(build_reference)
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right.add_child(feedback)
@@ -121,7 +139,41 @@ func choice(parent: Control, title: String, callback: Callable) -> Button:
 	button.pressed.connect(callback)
 	return button
 
+func link_probe(index: int) -> void:
+	if not probe_links.visible: return
+	var ref := probe_links.get_item_metadata(index) as WeakRef
+	var item := ref.get_ref() as ObservationProbe if ref else null
+	show_vehicle_catalog(vehicle_mode)
+	if is_instance_valid(item) and item.deployable(): pilot_requested.emit(item)
+
+func list_deployed_probes() -> void:
+	if probe_links.visible:
+		show_vehicle_catalog(vehicle_mode)
+		return
+	probe_links.clear()
+	for item: ObservationProbe in supply.get_tree().get_nodes_in_group(&"observation_probes"):
+		if item.deployable():
+			probe_links.add_item("%s  ·  %s" % [item.definition.object_id,item.mode.capitalize()])
+			probe_links.set_item_metadata(probe_links.item_count-1,weakref(item))
+	stock.hide()
+	probe_links.show()
+	probe_links.grab_focus()
+	if probe_links.item_count > 0: probe_links.select(0)
+	dispense_button.hide()
+	quantity_row.hide()
+	mode_row.hide()
+	total.hide()
+	reference_button.hide()
+	detail.text = "Select a deployed OP/01 to pilot." if probe_links.item_count else "No deployed probes."
+	deployed_probes.text = "BACK TO CATALOGUE"
+	feedback.text = ""
+
 func show_vehicle_catalog(enabled: bool) -> void:
+	stock.show()
+	probe_links.hide()
+	deployed_probes.text = "LINK DEPLOYED OP/01"
+	dispense_button.show()
+	total.show()
 	vehicle_mode = enabled
 	for i in _tabs.size():
 		_tabs[i].set_pressed_no_signal((i == 1) == enabled)

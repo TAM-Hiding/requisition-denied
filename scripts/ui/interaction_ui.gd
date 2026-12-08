@@ -1,4 +1,5 @@
 extends CanvasLayer
+var probe_remote := ProbeRemote.new()
 var service := InteractionService.new()
 var assembly_view := preload("res://scripts/ui/fabrication_inspector.gd").new()
 var inspector_interval := 0.0
@@ -44,6 +45,7 @@ var application_focused := true
 var _mouse_mode_before_focus_loss := Input.MOUSE_MODE_VISIBLE
 
 func _ready() -> void:
+	probe_remote.actor = otis
 	add_child(assembly_view)
 	otis.equipment.presentation.hammer_contact.connect(apply_hammer_contact)
 	otis.locomotion.feedback.connect(show_feedback)
@@ -287,7 +289,23 @@ func vehicle_operation() -> VehicleOperation:
 func _physics_process(delta: float) -> void:
 	comms_time = maxf(0, comms_time - delta)
 	comms.visible = comms_time > 0
+	equipment_readout.visible = not probe_remote.active()
+	location_readout.visible = not probe_remote.active()
 	update_location_readout()
+	if probe_remote.active():
+		probe_remote.tick(delta)
+		if probe_remote.active():
+			var op := probe_remote.probe
+			status.hide()
+			debug_label.hide()
+			crosshair.modulate = Color.WHITE
+			crosshair.position = (get_viewport().get_visible_rect().size-crosshair.size)*.5
+			crosshair.show()
+			prompt.text = op.status
+			help.text = "WASD Move   LMB / RMB Down / Up   Shift Boost   Ctrl Precision   Q / R or wheel tilt Roll\nE Attach / Detach   Space Jump   N Nest   V Optics profile   C Camera   Esc Return"
+			tool_readout.text = "OP/01   %s   ·   %s" % [op.mode.to_upper(), "FPV" if probe_remote.fpv else "Inspection"]
+			wrench_meter.hide()
+			return
 	var operation := vehicle_operation()
 	if operation != null and not operation.last_status.is_empty():
 		show_feedback(operation.last_status)
@@ -663,6 +681,13 @@ func apply_hammer_contact(expected: PhysicsBody3D) -> void:
 		show_feedback("Impact")
 
 func _input(event: InputEvent) -> void:
+	if probe_remote.consume_pilot_release(event):
+		get_viewport().set_input_as_handled()
+		return
+	if probe_remote.active():
+		probe_remote.route(event)
+		get_viewport().set_input_as_handled()
+		return
 	if application_focused and debug_visible and OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_F6:
@@ -1033,6 +1058,9 @@ func open_menu(object: InteractableObject) -> void:
 
 func available_actions(item: InteractableObject) -> Array[StringName]:
 	var result := item.query_actions()
+	if item is ObservationProbe and item.deployable():
+		result.push_front(&"remote_pilot")
+		result.append(&"probe_nest")
 	if item is VehicleModule:
 		result.append_array(vehicle_operation().actions(item))
 	return result
@@ -1048,6 +1076,9 @@ func rebuild_actions() -> void:
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
 		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and action not in VehicleOperation.ACTIONS and not use_terminal and not repair_component
+		if action in [&"probe_nest",&"remote_pilot"]:
+			button.disabled = false
+			button.text = "Nest" if action == &"probe_nest" else "Remote Pilot"
 		if repair_component:
 			button.text += "  [E]"
 		if button.disabled:
@@ -1063,6 +1094,15 @@ func open_container_search(item: InteractableObject) -> void:
 		show_feedback("DENIED · " + issue)
 
 func perform_action(action: StringName) -> void:
+	if menu_target is ObservationProbe and action in [&"remote_pilot",&"probe_nest"]:
+		var item := menu_target as ObservationProbe
+		if not service.permitted(otis,otis.camera,item,otis.interaction_distance): return
+		close_menu()
+		if action == &"remote_pilot":
+			if not probe_remote.start(item): show_feedback("Release the current interaction before piloting.")
+		else:
+			show_feedback("OP/01 nesting" if item.nest() else item.status)
+		return
 	if menu_target is VehicleModule and action in VehicleOperation.ACTIONS:
 		var operation := vehicle_operation()
 		var message := operation.act(menu_target,action)
@@ -1107,6 +1147,7 @@ func close_menu() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and application_focused:
 		application_focused = false
+		probe_remote.finish()
 		if is_instance_valid(otis) and vehicle_operation() != null:
 			vehicle_operation().suspend_input()
 		crane_control.disconnect_remote()

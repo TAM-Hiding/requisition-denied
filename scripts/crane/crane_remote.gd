@@ -13,6 +13,10 @@ func _ready() -> void:
 	definition.mass_kg = 0.65
 	definition.mobility = ObjectDefinition.Mobility.CARRYABLE
 	definition.equipment_slots = [&"tool"]
+	definition.grip = EquipmentGrip.new()
+	definition.grip.pose = EquipmentGrip.Pose.CARRY
+	definition.grip.center = Vector3(.043,-.009,.040)
+	definition.grip.handle_radii = Vector2(.026,.020)
 
 	var envelope := BoxShape3D.new()
 	envelope.size = Vector3(0.125, 0.085, 0.242)
