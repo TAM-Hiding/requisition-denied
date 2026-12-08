@@ -19,6 +19,9 @@ var designating: VehicleModule
 var exterior := true
 var look := Vector2(0, -0.18)
 var keys := {}
+var _mouse_heading := 0.0
+var _steering := false
+var _free_look := false
 var _manual_active := false
 var seated_neutral := false
 var _input_suspended := false
@@ -77,6 +80,7 @@ func select_parking(cluster: VehicleModule, park: bool) -> String:
 	if assignments.has(cluster): assignments[cluster].paused = true
 	if cluster == controller:
 		keys.clear()
+		_steering = false
 		_manual_active = false
 		_input_suspended = false
 		seated_neutral = not park
@@ -138,6 +142,8 @@ func mount(part: VehicleModule, restoring := false) -> String:
 	actor.locomotion.clear_for_seat()
 	actor.camera.get_node("EquipmentAnchor").hide()
 	keys.clear()
+	_steering = false
+	_free_look = false
 	look = Vector2(0,-0.18)
 	if assignments.has(cluster): assignments[cluster].paused = true
 	facility.vehicle_drive.set_operator(seat, actor.supporting_load_kg())
@@ -164,6 +170,14 @@ func _physics_process(_delta: float) -> void:
 			attach_pose()
 			var translation := Vector2(axis("left","right"),axis("back","forward")).limit_length()
 			var yaw := axis("yaw_left","yaw_right")
+			if yaw != 0 or not actor.placement.mechanical_settings.values.controls.vehicle_mouse_yaw or keys.has("brake"):
+				_steering = false
+			if _steering:
+				var error := angle_difference(_mouse_heading, controller.global_rotation.y)
+				if absf(error) < 0.018:
+					_steering = false
+				else:
+					yaw = clampf(error * 1.7, -1, 1)
 			if keys.has("precision"):
 				translation *= VehicleDrive.PRECISION_FACTOR
 				yaw *= VehicleDrive.PRECISION_FACTOR
@@ -281,6 +295,10 @@ func safe_exit(allow_fall := false) -> Dictionary:
 	return {}
 
 func suspend_input() -> void:
+	if _free_look and actor.placement.mechanical_settings.values.controls.vehicle_mouse_yaw:
+		look.x = 0.0
+	_steering = false
+	_free_look = false
 	_input_suspended = not seated_neutral
 	keys.clear()
 	designating = null
@@ -293,11 +311,27 @@ func resume_input() -> void:
 	_manual_active = false
 	_input_suspended = false
 
+func steer_mouse(relative: Vector2) -> void:
+	var turn: float = -relative.x * actor.mouse_sensitivity
+	if _free_look or not actor.placement.mechanical_settings.values.controls.vehicle_mouse_yaw:
+		look.x = wrapf(look.x + turn, -PI, PI)
+	elif not is_zero_approx(turn) and is_instance_valid(controller):
+		var heading := controller.global_rotation.y
+		var prior := angle_difference(heading, _mouse_heading) if _steering else 0.0
+		_mouse_heading = heading + clampf(prior + turn, -PI * 0.75, PI * 0.75)
+		_steering = true
+		_input_suspended = false
+	look.y = clampf(look.y - relative.y * actor.mouse_sensitivity, -1.15, 0.9)
+
 func route(event: InputEvent) -> bool:
 	if actor.vehicle_seated:
 		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			look.x = wrapf(look.x - event.relative.x * actor.mouse_sensitivity, -PI, PI)
-			look.y = clampf(look.y - event.relative.y * actor.mouse_sensitivity, -1.15, 0.9)
+			steer_mouse(event.relative)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
+			_free_look = event.pressed
+			_steering = false
+			if not _free_look and actor.placement.mechanical_settings.values.controls.vehicle_mouse_yaw:
+				look.x = 0
 		elif event is InputEventKey and not event.echo:
 			var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 			if KEYS.has(key):
@@ -349,6 +383,7 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 	var config: Dictionary = facility.vehicle_drive.configuration(cluster)
 	var command := Vector2.ZERO
 	var state := "Stopped"
+	var yaw := 0.0
 	if not entry.paused and config.get("powered", false) and int(config.get("grounded", 0)) > 0:
 		var target: Vector3 = actor.global_position if entry.mode == "follow" else entry.target
 		var offset := target - cluster.global_position
@@ -389,6 +424,11 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 					demand = minf(demand,DETOUR_MPS / VehicleDrive.MAX_SPEED)
 					state = "Avoiding obstruction"
 				var local := cluster.global_basis.inverse() * path
+				if distance > stop + 2.0 and not entry.has("detour_side") and demand > 0.12:
+					var angle := atan2(local.x, -local.z)
+					if absf(angle) > 0.12 and turn_clear(cluster, entry):
+						yaw = clampf(angle * 0.55, -0.38, 0.38)
+						demand *= lerpf(1.0, 0.86, minf(1, absf(angle)))
 				command = Vector2(local.x,-local.z).normalized() * demand
 			else: state = "Route obstructed · checking floor"
 	elif not entry.paused:
@@ -397,7 +437,23 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 	if state in ["Holding follow distance","Destination reached"]:
 		facility.vehicle_drive.set_parking_brake(cluster,true)
 		return
-	facility.vehicle_drive.command(cluster, command, 0.0, command.is_zero_approx(), "autonomous")
+	facility.vehicle_drive.command(cluster, command, yaw, command.is_zero_approx(), "autonomous")
+
+# Reserve clearance for all intermediate orientations around the chassis.
+# The envelope includes bolted extensions and an off-center cluster.
+func turn_clear(cluster: VehicleModule, entry: Dictionary) -> bool:
+	var envelope := entry.envelope as BoxShape3D
+	var room: FacilityRoom = facility.location_at(cluster.global_position)
+	var extent := Vector2(envelope.size.x, envelope.size.z).length() * 0.5
+	extent += Vector2(entry.center.x, entry.center.z).length()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.0 * extent, envelope.size.y, 2.0 * extent)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = 19
+	query.exclude = entry.exclusions
+	query.transform.origin = Vector3(cluster.global_position.x, room.global_position.y + 0.012 + shape.size.y*0.5, cluster.global_position.z)
+	return actor.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 # Inverse of reaction distance plus constant-deceleration stopping distance.
 func approach_speed(deceleration: float, distance: float) -> float:
@@ -465,7 +521,10 @@ func navigation_path(cluster: VehicleModule, entry: Dictionary, direct: Vector3,
 		return direct
 	if not entry.has("detour_start"): entry.detour_start = cluster.global_position
 	if cluster.global_position.distance_to(entry.detour_start) > 4.0:
-		return Vector3.ZERO
+		# Re-evaluate from here. The old distance guard kept returning zero
+		# forever when a second obstruction still covered the direct line.
+		entry.detour_start = cluster.global_position
+		entry.detour_side = -int(entry.get("detour_side", 1))
 	var side := int(entry.get("detour_side",1))
 	for sign_value: int in [side,-side]:
 		for angle: float in [0.67,1.14,1.55]:

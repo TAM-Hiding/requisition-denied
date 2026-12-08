@@ -16,6 +16,7 @@ var tool_aiming := false
 @export var gravity: float = 9.8
 @export var interact_hold_threshold: float = 0.35
 var equipment: EquipmentController
+var physical_grip := PhysicalGrip.new(self)
 var locomotion: OtisLocomotion
 var view_camera: OtisViewCamera
 var knowledge := PlayerKnowledge.new()
@@ -138,5 +139,6 @@ func target_hit(include_probe := true, reach := -1.0) -> Dictionary:
 		if sight.is_empty() or sight.rid != hit.rid or sight.position.distance_to(point) > 0.025:
 			return {}
 	if hit.collider is PhysicsBody3D:
+		hit.solver_body = hit.collider
 		hit.collider = FasteningSystem.logical_body(hit.collider, hit.shape)
 	return hit

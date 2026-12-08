@@ -76,6 +76,7 @@ func _ready() -> void:
 	removal_row.add_child(removal_choice)
 	removal_choice.item_selected.connect(func(index: int) -> void:
 		update_field("controls", "removal_behavior", MechanicalInteractionSettings.REMOVAL_OPTIONS[index]))
+	add_toggle(controls, "controls", "vehicle_mouse_yaw", "Steer seated vehicle with mouse")
 	add_number(controls, "controls", "removal_seconds", "Timed removal (s)",
 		MechanicalInteractionSettings.CONTROL_LIMITS.removal_seconds, 1.0)
 	add_text(controls, CONTROL_REFERENCE)

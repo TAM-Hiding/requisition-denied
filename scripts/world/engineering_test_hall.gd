@@ -249,10 +249,10 @@ func guardrail(title: String, start: Vector3, end: Vector3) -> void:
 	var count := maxi(1, ceili(length / 1.85))
 	for index in count + 1:
 		var at := start.lerp(end, float(index) / count)
-		box($Mezzanine, "RailPost", Vector3(0.065, GUARD_HEIGHT, 0.065), at + Vector3.UP * GUARD_HEIGHT / 2, rail)
+		box($Mezzanine, "RailPost", Vector3(0.065, GUARD_HEIGHT, 0.065), at + Vector3.UP * GUARD_HEIGHT / 2, rail, true)
 	for height in [0.12, 0.57, GUARD_HEIGHT]:
 		var lift: Vector3 = Vector3.UP * height
-		span($Mezzanine, title, start + lift, end + lift, 0.06, 0.054, rail)
+		span($Mezzanine, title, start + lift, end + lift, 0.06, 0.08, rail, true)
 	# A guard's collision fills between the rails, including at crawl height.
 	var guard_height := GUARD_HEIGHT
 	var slope := (end - start).normalized()

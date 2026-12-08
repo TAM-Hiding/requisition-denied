@@ -1,5 +1,7 @@
 # Requisition Denied
 
+[Grab, hang, traverse and test the new steering controls](docs/rd024/README.md) · [Approved development roadmap](docs/ROADMAP.md).
+
 [Release a trapped workpiece, set Aurora’s conversation frequency and audition her offline voices](docs/rd023a/README.md).
 
 [Install Aurora’s optional offline dialogue and voice, or run the Engineering Test Hall playtest](docs/rd023/README.md).

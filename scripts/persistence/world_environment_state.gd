@@ -154,6 +154,8 @@ static func restore(facility: Node3D, data: Dictionary, seated := false) -> Stri
 	var actor_pose: Transform3D = InventoryItem.parse_pose(o.pose)
 	var probe_pose: Transform3D = InventoryItem.parse_pose(a.pose)
 	var posture := int(o.posture) as OtisLocomotion.Posture
+	actor.physical_grip.release()
+	actor.physical_grip.airborne_release = false
 	actor.locomotion.cancel_input()
 	actor.locomotion.posture = posture
 	actor.locomotion.apply_profile()

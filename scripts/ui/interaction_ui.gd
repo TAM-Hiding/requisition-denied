@@ -303,7 +303,7 @@ func _physics_process(delta: float) -> void:
 		crosshair.hide()
 		wrench_meter.hide()
 		prompt.text = ""
-		help.text = "W/S Drive   A/D Strafe   Q/E Turn   Shift Precision   Space Brake   P Park   N Neutral   ·   Mouse Look   C Camera   F Dismount   Esc Controls"
+		help.text = "W/S Drive   A/D Strafe   Q/E Turn   Shift Precision   Space Brake   P Park   N Neutral   ·   MMB Free-look   C Camera   F Dismount   Esc Controls"
 		tool_readout.text = operation.diagnostics(operation.seat) if is_instance_valid(operation.seat) else "Seat detached"
 		feedback_time = maxf(0, feedback_time - delta)
 		status.visible = feedback_time > 0
@@ -347,7 +347,9 @@ func _physics_process(delta: float) -> void:
 	var placing := otis.placement.is_active()
 	var socket := otis.placement.installation_candidate()
 	var mount_issue := ""
-	if crane_active:
+	if otis.physical_grip.active:
+		help.text = "WASD Apply effort  •  Shift+WASD Reposition  •  G / Esc Let go"
+	elif crane_active:
 		help.text = "V Disconnect  •  1 Stow  •  X Drop  •  C Camera"
 	elif strap_mode.active:
 		help.text = "H / Esc Exit Strap Mode  •  LMB Select  •  E Connect at Hook  •  RMB Clear / Release"
@@ -366,7 +368,7 @@ func _physics_process(delta: float) -> void:
 	elif tool != null:
 		help.text = "Hold G Grab  •  1 Stow  •  X Drop Tool  •  E Context  •  F3 Debug"
 	else:
-		help.text = "WASD Move / Shift+W Sprint / Space Jump-Climb / Alt Crouch-Hold Crawl  •  E Context  •  Hold E Stow  •  T Inventory  •  1 Stow  •  G Drop / hold to place or grab  •  Esc Cursor  •  F3 Debug  •  Terminal Settings"
+		help.text = "WASD Move / Shift+W Sprint / Space Jump-Climb / Alt Crouch-Hold Crawl  •  E Context  •  Hold E Stow  •  T Inventory  •  1 Stow  •  Hold G Grip  •  Shift+G Precision fabrication  •  G Drop held item  •  Esc Cursor  •  F3 Debug  •  Terminal Settings"
 	if not crane_active and not strap_mode.active and not placing and not otis.view_camera.orbiting:
 		help.text += "  •  C Camera  •  K Orbit"
 		if otis.view_camera.third_person:
@@ -378,8 +380,10 @@ func _physics_process(delta: float) -> void:
 	status.visible = feedback_time > 0 or tool != null or not placing or not otis.placement.valid or socket != null
 	advance_hold(delta)
 	if gameplay_input_allowed():
+		otis.physical_grip.advance()
 		otis.placement.advance_drop()
 	else:
+		otis.physical_grip.pending = false
 		otis.placement.clear_gesture()
 		if otis.placement.rotating:
 			otis.placement.set_rotating(false)
@@ -414,6 +418,8 @@ func _physics_process(delta: float) -> void:
 		prompt.text = ""
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		prompt.text = "Left-click to resume"
+	elif otis.physical_grip.active:
+		prompt.text = otis.physical_grip.status
 	elif otis.placement.is_supported_grab():
 		prompt.text = "SUPPORTED GRAB"
 	elif otis.placement.is_seating():
@@ -431,7 +437,9 @@ func _physics_process(delta: float) -> void:
 		prompt.text = "[E] Equip service belt  •  [Shift+E] Options" if otis.equipment.workshop.can_wear_from_world(target) else "[E]  " + target.definition.display_name
 	else:
 		prompt.text = ""
-	if gameplay_input_allowed() and not placing and not otis.view_camera.orbiting:
+	if not placing and not otis.physical_grip.active and not otis.view_camera.orbiting and otis.equipment.held_item() == null and otis.physical_grip.in_reach(hit):
+		prompt.text += "   [Hold G] Grip"
+	if gameplay_input_allowed() and not placing and not otis.physical_grip.active and not otis.view_camera.orbiting:
 		var door := hit.get("collider") as LockerDoor
 		var service_hit := otis.target_hit(false) if target is AuroraProbe else hit
 		var panel := service_target(service_hit)
@@ -672,6 +680,18 @@ func _input(event: InputEvent) -> void:
 	if not application_focused:
 		get_viewport().set_input_as_handled()
 		return
+	if otis.physical_grip.active:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("drop_item"):
+			otis.physical_grip.release()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action("drop_item") or event.is_action("interact") or event.is_action("tool_primary") or event.is_action("tool_secondary_aim"):
+			get_viewport().set_input_as_handled()
+			return
+		if equipment_digit(event) > 0 or event.is_action_pressed("inventory_toggle") or event.is_action_pressed("camera_orbit") or event.is_action_pressed(StrapMode.TOGGLE) or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_L):
+			otis.physical_grip.release()
+	if event.is_action_pressed("ui_cancel"):
+		otis.physical_grip.pending = false
 	if event.is_action_pressed("ui_cancel") and otis.placement.is_grabbing():
 		cancel_hold()
 		otis.placement.cancel()
@@ -774,9 +794,15 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("drop_item") and gameplay_input_allowed():
 		cancel_hold()
-		otis.placement.press_drop()
+		if otis.equipment.held_item() == null and not otis.placement.is_active() and not (event is InputEventWithModifiers and event.shift_pressed):
+			otis.physical_grip.press()
+		else:
+			otis.placement.press_drop()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_released("drop_item"):
+		if otis.physical_grip.pending:
+			otis.physical_grip.advance()
+			otis.physical_grip.pending = false
 		if gameplay_input_allowed():
 			otis.placement.release_drop()
 		else:
@@ -1133,6 +1159,8 @@ func show_bolt_failure(bolt: InstalledFastener) -> void:
 
 
 func suspend_tool_input() -> void:
+	if is_instance_valid(otis):
+		otis.physical_grip.release()
 	if is_instance_valid(otis) and is_instance_valid(otis.equipment):
 		var tool := otis.equipped_tool()
 		if tool != null:

@@ -113,6 +113,12 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_assembly_in
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_parking.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_angle_alignment.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_mating_contact.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/operator_grip.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/vehicle_steering.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/grip_lab.gd -- --verify
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/momentum_audit.gd -- --expect-inertia
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/grip_boundaries.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/grip_boundaries.gd -- --restore
 python3 tests/validate_control_restart.py
 python3 tests/validate_custom_restart.py
 python3 tests/validate_rd019_world_compatibility.py

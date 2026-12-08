@@ -36,6 +36,7 @@ var display_meshes: Dictionary
 var original_layers: Dictionary
 var _exterior_mesh_layers: Dictionary
 var _restore_exterior_eye_layer := false
+var _both_eye_arms := false
 @onready var actor := get_parent() as OtisController
 
 func _ready() -> void:
@@ -117,9 +118,13 @@ func _process(delta: float) -> void:
 	var prone_tool := holding and actor.locomotion.posture == OtisLocomotion.Posture.PRONE
 	var show_aim_arm := prone_tool and actor.camera.is_current() and actor.controls_enabled and held is FasteningTool \
 		and (actor.tool_aiming or actor.equipment.presentation.aim_blend > 0.0)
-	update_eye_arm(show_aim_arm)
+	var gripping := actor.physical_grip.active
+	if gripping:
+		for limb in limbs:
+			pose_grip_arm(limb, actor.physical_grip.hand_point(limb.side))
+	update_eye_arm(show_aim_arm or (gripping and actor.camera.is_current()), gripping)
 	if not actor.view_camera.is_current():
-		visible = show_aim_arm
+		visible = show_aim_arm or gripping
 	if prone_tool or not visible:
 		clear_display_item()
 	else:
@@ -135,11 +140,15 @@ func refresh_belt() -> void:
 			_exterior_mesh_layers[mesh] = mesh.layers
 			mesh.layers = EXTERNAL_ONLY
 
-func update_eye_arm(active: bool) -> void:
+func update_eye_arm(active: bool, both := false) -> void:
+	if active and not _exterior_mesh_layers.is_empty() and _both_eye_arms != both:
+		update_eye_arm(false)
 	if active and _exterior_mesh_layers.is_empty():
+		_both_eye_arms = both
 		var right_arm: Node3D = limbs[1].shoulder
+		var left_arm: Node3D = limbs[0].shoulder
 		for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-			if not right_arm.is_ancestor_of(mesh):
+			if not right_arm.is_ancestor_of(mesh) and not (both and left_arm.is_ancestor_of(mesh)):
 				_exterior_mesh_layers[mesh] = mesh.layers
 				mesh.layers = EXTERNAL_ONLY
 		_restore_exterior_eye_layer = (actor.camera.cull_mask & EXTERNAL_ONLY) != 0
@@ -271,6 +280,11 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	var core_angles := Vector3(0.12 if crouched else 0.0, 0, turning * 0.026)
 	core_height -= compression * 0.125
 	core_angles.x -= 0.20 * compression + 0.07 * leg_lift
+	if actor.physical_grip.active:
+		var effort := actor.global_basis.inverse() * actor.physical_grip.force_n
+		core_angles.x += clampf(effort.z / 2200.0, -0.16, 0.16)
+		if not actor.is_on_floor():
+			leg_lift = 0.26 + 0.12 * minf(movement, 1.5)
 	var core_forward := 0.0
 	if climbing:
 		core_height += climb_pose[1].x
@@ -489,3 +503,33 @@ func clear_display_item() -> void:
 	original_layers.clear()
 	display_meshes.clear()
 	displayed_item = null
+
+## Solve the two existing rigid arm links. Lengths come from the installed
+## modules; a replacement forearm does not need new animation data.
+func pose_grip_arm(limb: Dictionary, palm: Vector3) -> void:
+	var upper: Node3D = limb.shoulder
+	var lower: Node3D = limb.forearm
+	var hand: Node3D = limb.hand
+	var grip: Marker3D = hand.get_node("PrimaryGrip")
+	var origin := upper.global_position
+	var toward := origin.direction_to(palm)
+	if toward.is_zero_approx():
+		return
+	var hand_basis := Basis(Quaternion(actor.global_basis * Vector3.DOWN, toward)) * actor.global_basis
+	var wrist := palm - hand_basis * grip.position
+	var axis := origin.direction_to(wrist)
+	var first := upper.global_position.distance_to(lower.global_position)
+	var second := lower.global_position.distance_to(hand.global_position)
+	var distance := clampf(origin.distance_to(wrist), absf(first-second) + 0.001, first + second - 0.001)
+	var along := (first*first + distance*distance - second*second) / (2.0 * distance)
+	var outward := (actor.global_basis.x * float(limb.side) * 0.65 + Vector3.DOWN).slide(axis).normalized()
+	var elbow := origin + axis * along + outward * sqrt(maxf(0, first*first - along*along))
+	aim_link(upper, lower, elbow)
+	aim_link(lower, hand, origin + axis * distance)
+	hand.global_basis = hand_basis
+
+func aim_link(link: Node3D, child: Node3D, destination: Vector3) -> void:
+	var from := link.global_position.direction_to(child.global_position)
+	var to := link.global_position.direction_to(destination)
+	if not from.is_zero_approx() and not to.is_zero_approx():
+		link.global_basis = Basis(Quaternion(from, to)) * link.global_basis
