@@ -41,7 +41,7 @@ func shell_panel(start: float, end: float, mat: Material) -> void:
 				var angle := lerpf(start, end, (col + corner.x) / 4.0)
 				var latitude := lerpf(-1.25, 1.25, (row + corner.y) / 6.0)
 				var n := Vector3(sin(angle) * cos(latitude), sin(latitude), -cos(angle) * cos(latitude))
-				surface.set_normal(n)
+				surface.set_normal((n / Vector3(0.181, 0.144, 0.168)).normalized())
 				surface.add_vertex(n * Vector3(0.181, 0.144, 0.168))
 	var mesh := surface.commit()
 	part(self, mesh, Vector3.ZERO, mat)
@@ -52,9 +52,10 @@ func _ready() -> void:
 	var pearl := FacilityPalette.get_surface(&"ivory").duplicate() as StandardMaterial3D
 	pearl.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var dark := FacilityPalette.get_surface(&"graphite")
-	var steel := FacilityPalette.get_surface(&"machined")
+	var steel := FacilityPalette.get_surface(&"aluminum")
 	var socket := FacilityPalette.get_surface(&"cast")
 	var light := FacilityPalette.get_surface(&"cool_lamp")
+	var gasket := FacilityPalette.get_surface(&"rubber")
 	oval(self, Vector3.ZERO, Vector3(0.349, 0.276, 0.315), dark)
 	for i in 8:
 		shell_panel(i * TAU / 8 + 0.029, (i + 1) * TAU / 8 - 0.029, pearl if i in [2, 5] else ivory)
@@ -63,7 +64,18 @@ func _ready() -> void:
 	add_child(optic)
 	link(optic, Vector3.ZERO, Vector3.FORWARD * 0.047, 0.089, 0.078, socket)
 	link(optic, Vector3.FORWARD * 0.047, Vector3.FORWARD * 0.059, 0.077, 0.072, steel)
-	link(optic, Vector3.FORWARD * 0.059, Vector3.FORWARD * 0.063, 0.063, 0.062, dark)
+	link(optic, Vector3.FORWARD * 0.059, Vector3.FORWARD * 0.063, 0.066, 0.066, gasket)
+	var retainer := TorusMesh.new()
+	retainer.inner_radius = 0.061
+	retainer.outer_radius = 0.070
+	retainer.rings = 32
+	retainer.ring_segments = 8
+	var bezel := part(optic, retainer, Vector3.FORWARD * 0.064, steel)
+	bezel.rotation.x = PI / 2
+	for i in 4:
+		var angle := PI * (0.25 + i * 0.5)
+		var seat := Vector3(cos(angle), sin(angle), 0) * 0.074 + Vector3.FORWARD * 0.05
+		link(optic, seat, seat + Vector3.FORWARD * 0.007, 0.0036, 0.0036, dark)
 	# A broad convex window sits inside the retaining ring. Glancing light
 	# follows its curved surface while the complete instrument pans and tilts.
 	lens = oval(optic, Vector3.FORWARD * 0.062, Vector3(0.121, 0.121, 0.025), FacilityPalette.get_surface(&"sky_lens"))
@@ -73,6 +85,7 @@ func _ready() -> void:
 			var root := Vector3(side * 0.078, y * 0.063, 0.123)
 			var end := Vector3(side * (0.164 if y > 0 else 0.138), y * 0.13, 0.33 if y > 0 else 0.267)
 			link(self, root, root.lerp(end, 0.24), 0.016, 0.012, socket)
+			link(self, root.lerp(end, 0.21), root.lerp(end, 0.31), 0.011, 0.009, steel)
 			link(self, root.lerp(end, 0.22), end, 0.005, 0.0025, steel)
 			oval(self, end, Vector3.ONE * 0.012, light)
 		var fin := Node3D.new()
@@ -88,7 +101,7 @@ func _ready() -> void:
 	mark.font_size = 20
 	mark.modulate = Color("#273b40")
 	mark.outline_size = 0
-	mark.position = Vector3(0.13, 0.055, -0.094)
+	mark.position = Vector3(0.125, 0.058, -0.102)
 	mark.rotation.y = 2.25
 	add_child(mark)
 

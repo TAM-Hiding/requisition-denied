@@ -1,6 +1,9 @@
 extends Node3D
 ## Procedural art for the ICF-01 only. Sockets live in its scenes.
 @export var section: StringName
+const HEAD_WIDTH_SCALE := 1.15
+const THIGH_COVER_WIDTH_SCALE := 0.90
+
 var side := 1.0
 static var palette: Dictionary
 
@@ -12,7 +15,12 @@ func _ready() -> void:
 			palette[key] = FacilityPalette.get_surface(keys[key])
 	match section:
 		&"core": core()
-		&"head": head()
+		&"head":
+			head()
+			# Scale only the exterior; leave the animated head mount alone.
+			for visual: MeshInstance3D in get_children():
+				visual.position.x *= HEAD_WIDTH_SCALE
+				visual.scale.x *= HEAD_WIDTH_SCALE
 		&"upper_arm": upper_arm()
 		&"forearm", &"forearm_service": forearm(section == &"forearm_service")
 		&"hand": hand()
@@ -233,11 +241,12 @@ func thigh() -> void:
 	plate(Vector3(0.092, 0.344, 0.080), 0.012, Vector3(0, -0.208, 0.006), "graphite")
 	# The cover wraps the torque housing and narrows into the exposed knee.
 	# Its rear edge stays ahead of the low outboard holster.
-	housing([
+	var cover := housing([
 		Vector4(0.039, -0.308, 0.044, -0.024), Vector4(0.062, -0.274, 0.065, -0.030),
 		Vector4(0.073, -0.112, 0.086, -0.037), Vector4(0.064, -0.063, 0.072, -0.029),
 		Vector4(0.045, -0.040, 0.051, -0.018),
 	], 0.021, "ivory")
+	cover.scale.x = THIGH_COVER_WIDTH_SCALE
 	plate(Vector3(0.047, 0.070, 0.014), 0.012, Vector3(0, -0.145, -0.124), "cream", Vector3(0.07, 0, 0))
 	block(Vector3(0.023, 0.009, 0.003), Vector3(0, -0.128, -0.132), "yellow")
 	plate(Vector3(0.079, 0.083, 0.037), 0.014, Vector3(0, -0.323, 0.014), "cast")

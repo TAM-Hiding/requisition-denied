@@ -28,8 +28,15 @@ func _ready() -> void:
 	max_contacts_reported = 8
 	collision_layer = 1 | 16
 	collision_mask = InteractableObject.WORLD_COLLISION_MASK | 16
-	_shape(Vector3(0.49, 0.34, 0.38), Vector3(0, 0.061, 0))
-	_shape(Vector3(0.35, 0.39, 0.17), Vector3(0, -0.285, 0))
+	_shape(Vector3(0.46, 0.33, 0.30), Vector3(0, 0.063, 0))
+	for side in [-1.0, 1.0]:
+		_shape(Vector3(0.49, 0.25, 0.045), Vector3(0, 0.060, side * 0.164))
+	_hook_segment(Vector3(0, -0.071, 0), Vector3(0, -0.159, 0), 0.060)
+	_hook_segment(Vector3(-0.010, -0.145, 0), Vector3(-0.072, -0.222, 0), 0.040)
+	for i in 6:
+		var a := CraneGeometry.hook_center(i / 6.0)
+		var b := CraneGeometry.hook_center((i + 1) / 6.0)
+		_hook_segment(a, b, lerpf(0.044, 0.020, pow((i + 0.5) / 6.0, 2.0)))
 
 
 func enforce_cable(anchor: Vector3, paid_length: float, delta: float, supported_mass: float) -> void:
@@ -72,4 +79,15 @@ func _shape(size: Vector3, offset: Vector3) -> void:
 	box.size = size
 	collider.shape = box
 	collider.position = offset
+	add_child(collider)
+
+
+func _hook_segment(a: Vector3, b: Vector3, radius: float) -> void:
+	var collider := CollisionShape3D.new()
+	var segment := CapsuleShape3D.new()
+	segment.radius = radius
+	segment.height = a.distance_to(b) + radius * 2.0
+	collider.shape = segment
+	collider.position = (a + b) / 2.0
+	collider.basis = Basis(Quaternion(Vector3.UP, a.direction_to(b)))
 	add_child(collider)

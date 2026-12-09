@@ -72,6 +72,13 @@ static func apply(facility: Node3D, mode: String) -> void:
 	env.fog_enabled = not low
 	env.fog_density = 0.0045 if neutral else 0.006
 	env.fog_light_energy = 0.48
+	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.ssao_enabled = forward and not low
+	env.ssao_radius = 1.1
+	env.ssao_intensity = 1.2
+	env.glow_enabled = forward and not low
+	env.glow_intensity = 0.22
+	env.glow_strength = 0.65
 	var hall := facility.get_node("EngineeringTestHall")
 	for lamp: SpotLight3D in hall.find_children("WorkLight*", "SpotLight3D", true, false):
 		var position: Vector3 = hall.to_local(lamp.global_position)
@@ -91,6 +98,11 @@ static func apply(facility: Node3D, mode: String) -> void:
 	var bench: SpotLight3D = hall.get_node("BenchLuminaire/TaskLightHead/BenchTaskPool")
 	bench.light_color = Color("e6e9dd") if neutral else Color("ffdb9f")
 	bench.light_energy = 2.1 if neutral else 2.8
+	var extract_pool: SpotLight3D = hall.get_node("BenchVentilation/ExtractServiceLight/ExtractServicePool")
+	extract_pool.light_color = Color("d7e9ed") if neutral else Color("cadce6")
+	extract_pool.light_energy = 1.7 if neutral else 1.45
+	extract_pool.shadow_enabled = forward and not low
+	extract_pool.visible = not low
 	facility.set_meta(&"lighting_mode", mode)
 
 ## Bent-steel diffuser frame. All sizes stay inside the original fixture envelope.

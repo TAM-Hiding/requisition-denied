@@ -175,7 +175,7 @@ func build_steelwork() -> void:
 			var z := depth * index / (BAYS * 3)
 			var y := ceiling_height - 0.094
 			span($Steelwork, "RoofPanelSupport", Vector3(-half_width, y, z),
-				Vector3(half_width, y, z), 0.075, 0.07, flange)
+				Vector3(half_width, y, z), 0.075, 0.07, flange, true)
 	for index in range(1, 10):
 		var x := lerpf(-half_width, half_width, index / 10.0)
 		var y := ceiling_height - 0.16
@@ -326,12 +326,12 @@ func placard(title: String, caption: String, at: Vector3, yaw: float, plaque_wid
 	kit.finish()
 
 func ibeam(parent: Node3D, title: String, start: Vector3, end: Vector3, height: float, breadth: float) -> void:
-	span(parent, title, start, end, height, breadth * 0.27, steel)
+	span(parent, title, start, end, height, breadth * 0.27, steel, true)
 	for side in [-1.0, 1.0]:
 		var along := (end - start).normalized()
 		var up := Vector3.UP.slide(along).normalized()
 		var offset: Vector3 = up * side * height * 0.44
-		span(parent, "Flange", start + offset, end + offset, height * 0.12, breadth, flange)
+		span(parent, "Flange", start + offset, end + offset, height * 0.12, breadth, flange, true)
 
 func span(parent: Node3D, title: String, start: Vector3, end: Vector3, height: float,
 		breadth: float, material: Material, solid := false) -> Node3D:

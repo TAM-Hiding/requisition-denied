@@ -1,9 +1,10 @@
 class_name IndustrialKit
 extends RefCounted
-## A render-only wall bay. Local +Z faces the room, Y is up, dimensions are metres.
+## An industrial wall bay. Local +Z faces the room, Y is up, dimensions are metres.
 ## Each material and primitive gets a single instance batch with bounds local to the bay.
 var mount := Node3D.new()
 var batches: Dictionary = {}
+var support: StaticBody3D
 static var primitives: Dictionary = {}
 static var sign_font: SystemFont
 
@@ -12,6 +13,25 @@ func _init(parent: Node3D, title: String, at: Vector3, yaw := 0.0) -> void:
 	mount.position = at
 	mount.rotation.y = yaw
 	parent.add_child(mount)
+
+func add_support() -> void:
+	support = StaticBody3D.new()
+	support.name = "ServiceStructure"
+	support.collision_mask = 0
+	support.set_meta(PhysicalContactSound.MATERIAL, &"steel")
+	mount.add_child(support)
+
+func collision_shape(shape: Shape3D, at: Vector3, rotation: Basis) -> void:
+	var proxy := CollisionShape3D.new()
+	proxy.shape = shape
+	proxy.transform = Transform3D(rotation, at)
+	support.add_child(proxy)
+
+func solid_box(at: Vector3, size: Vector3, rotation := Basis.IDENTITY) -> void:
+	if support != null:
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collision_shape(shape, at, rotation)
 
 func part(shape: String, finish: String, pose: Transform3D) -> void:
 	if not batches.has(shape):
@@ -84,7 +104,7 @@ func finish() -> void:
 			instance.material_override = FacilityPalette.get_surface(material_key)
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var detail_range: float = {"rivet": 11.0, "seal": 11.0, "conduit": 17.0, "louvre": 19.0, "rung": 18.0}.get(shape, 0.0)
-			if detail_range > 0:
+			if detail_range > 0 and (shape != "rung" or support == null):
 				instance.visibility_range_end = detail_range
 				instance.visibility_range_end_margin = 1.0
 			mount.add_child(instance)
@@ -100,11 +120,20 @@ func pipe(a: Vector3, b: Vector3, radius: float, material_key: String, shape := 
 	var axis := Basis(Quaternion(Vector3.UP, delta.normalized()))
 	if shape == "tube":
 		shape = "conduit" if radius < 0.05 else ("pipe" if radius < 0.20 else "tube")
-	part(shape, material_key, Transform3D(axis * Basis.from_scale(Vector3(radius, delta.length(), radius)), (a + b) / 2.0))
+	var center := (a + b) / 2.0
+	part(shape, material_key, Transform3D(axis * Basis.from_scale(Vector3(radius, delta.length(), radius)), center))
+	if support != null and shape in ["pipe", "tube"]:
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = radius
+		cylinder.height = delta.length()
+		collision_shape(cylinder, center, axis)
 
 func strut(a: Vector3, b: Vector3, breadth: float, depth: float, material_key: String) -> void:
 	var travel := b - a
-	box((a + b) / 2, Vector3(breadth, travel.length(), depth), material_key, Basis(Quaternion(Vector3.UP, travel.normalized())))
+	var rotation := Basis(Quaternion(Vector3.UP, travel.normalized()))
+	var size := Vector3(breadth, travel.length(), depth)
+	box((a + b) / 2, size, material_key, rotation)
+	solid_box((a + b) / 2, size, rotation)
 
 ## Continuous centerline, trimming each corner back to a swept elbow.
 func route(points: Array[Vector3], radius: float, bend: float, material_key: String) -> void:
@@ -141,16 +170,19 @@ func flange(at: Vector3, normal: Vector3, radius: float, studs := false) -> void
 func bracket(at: Vector3, reach: float) -> void:
 	box(at + Vector3.BACK * 0.025, Vector3(0.135, 0.39, 0.05), "graphite")
 	box(at + Vector3(0, 0.13, reach * 0.5), Vector3(0.09, 0.06, reach), "slate")
+	solid_box(at + Vector3(0, 0.13, reach * 0.5), Vector3(0.09, 0.06, reach))
 	strut(at + Vector3(0, -0.12, 0.035), at + Vector3(0, 0.10, reach * 0.82), 0.053, 0.045, "slate")
 
 func conduit_tray(x0: float, x1: float, y: float, z: float) -> void:
 	var middle := (x0 + x1) * 0.5
 	for edge: float in [-0.20, 0.20]:
 		box(Vector3(middle, y, z + edge), Vector3(x1 - x0, 0.115, 0.033), "slate")
+		solid_box(Vector3(middle, y, z + edge), Vector3(x1 - x0, 0.115, 0.033))
 	var spans := maxi(1, ceili((x1 - x0) / 0.46))
 	for i in spans + 1:
 		var x := lerpf(x0, x1, i / float(spans))
 		box(Vector3(x, y - 0.043, z), Vector3(0.035, 0.032, 0.40), "machined", Basis.IDENTITY, "rung")
+		solid_box(Vector3(x, y - 0.043, z), Vector3(0.035, 0.032, 0.40))
 		if i % 5 == 0:
 			bracket(Vector3(x, y - 0.22, 0.0), z + 0.225)
 	for i in 3:
@@ -180,6 +212,7 @@ func fasten_plate(at: Vector3, width: float, height: float) -> void:
 
 func panel_box(at: Vector3, size: Vector2, finish_key: String, machine := &"") -> void:
 	box(at + Vector3.BACK * 0.092, Vector3(size.x, size.y, 0.184), "graphite")
+	solid_box(at + Vector3.BACK * 0.1075, Vector3(size.x, size.y, 0.215))
 	box(at + Vector3.BACK * 0.196, Vector3(size.x - 0.032, size.y - 0.035, 0.038), finish_key)
 	for y in [-0.31, 0.31]:
 		pipe(at + Vector3(-size.x * 0.48, y * size.y - 0.045, 0.20), at + Vector3(-size.x * 0.48, y * size.y + 0.045, 0.20), 0.017, "machined")
@@ -196,6 +229,7 @@ func panel_box(at: Vector3, size: Vector2, finish_key: String, machine := &"") -
 
 func grille(at: Vector3, size: Vector2, finish_key := "slate") -> void:
 	box(at, Vector3(size.x, size.y, 0.10), finish_key)
+	solid_box(at + Vector3.BACK * 0.065, Vector3(size.x, size.y, 0.23))
 	box(at + Vector3.BACK * 0.060, Vector3(size.x - 0.12,size.y - 0.12,0.04), "graphite")
 	var count := maxi(3, int(size.y / 0.13))
 	for i in count:
@@ -208,9 +242,12 @@ func pump(at: Vector3) -> void:
 	for x in [-0.73, 0.45]:
 		bracket(Vector3(at.x + x, at.y - 0.48, 0), at.z + 0.24)
 	box(at + Vector3(0,-0.29,0), Vector3(1.82,0.07,0.53), "slate")
+	solid_box(at + Vector3(0,-0.29,0), Vector3(1.82,0.07,0.53))
 	for x in [-0.72,-0.25,0.48]:
 		box(at + Vector3(x,-0.21,0), Vector3(0.11,0.14,0.41), "cast")
 	var motor := IndustrialKit.new(mount, "PumpMotor", at)
+	if support != null:
+		motor.add_support()
 	motor.pipe(Vector3(-0.91,0,0), Vector3(-0.16,0,0), 0.22, "teal")
 	for i in 12:
 		var angle := i * TAU / 12.0

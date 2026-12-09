@@ -365,7 +365,11 @@ func _outward_step_clear(next: Vector3) -> bool:
 func _chain_path_clear(next: Vector3, moving_inward: bool) -> bool:
 	# The chain has no collision bodies and cannot wrap around structural steel.
 	var eye := hook.to_global(Vector3.UP * 0.23)
-	var query := PhysicsRayQueryParameters3D.create(next, eye, 1, [hook.get_rid()])
+	# The chain originates in this trolley's housing. Ignore the owning
+	# crane while retaining checks against the surrounding structure.
+	var excluded: Array[RID] = [hook.get_rid()]
+	excluded.append_array(geometry.moving_supports)
+	var query := PhysicsRayQueryParameters3D.create(next, eye, 1, excluded)
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(query)
 	if hit.is_empty():
