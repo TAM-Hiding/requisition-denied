@@ -2,16 +2,22 @@ class_name InteractableObject
 extends RigidBody3D
 ## Runtime body. Definitions describe the object; state belongs to this instance.
 enum State { WORLD, HELD, STOWED, MOVING, CARRIED }
+# Otis sweeps against world bodies and supplies his weight and deliberate pushes.
+# Do not also let the rigid solver treat his kinematic collider as infinite mass.
+const WORLD_COLLISION_MASK := 1
 @export var definition: ObjectDefinition
 var state: State = State.WORLD
+var _impact_sound := PhysicalContactSound.new()
 var storage_owner: InventoryContainer
 var equipment_owner: Node
+var last_rigged_support_frame := -3
 var fastened := false
 var fastening_system: FasteningSystem
 var support_carrier: CharacterBody3D
 var _mobility_override: int = -1
 var move_goal: Vector3
 var move_speed_scale := 1.0
+var move_force_newtons := INF
 @export var move_speed: float = 2.5
 @export var move_acceleration: float = 20.0
 
@@ -22,7 +28,7 @@ func _ready() -> void:
 	continuous_cd = true
 	linear_damp = 1.5
 	collision_layer = 1
-	collision_mask = 3
+	collision_mask = WORLD_COLLISION_MASK
 	freeze = mobility() == ObjectDefinition.Mobility.FIXED
 
 func mobility() -> int:
@@ -54,9 +60,21 @@ func assembly_root() -> PhysicsBody3D:
 	return fastening_system.connected_root(self)
 
 func compatible_equipment_slots() -> Array[StringName]:
+	if self is WorkshopWearable or self is PhysicalContainer:
+		if mobility() == ObjectDefinition.Mobility.CARRYABLE:
+			return [&"carry"]
+		return []
 	if not definition.equipment_slots.is_empty():
 		return definition.equipment_slots.duplicate()
-	return [&"tool"] if mobility() == ObjectDefinition.Mobility.CARRYABLE else []
+	if mobility() != ObjectDefinition.Mobility.CARRYABLE:
+		return []
+	if definition.grip != null:
+		return [&"tool"]
+	return [&"carry"]
+
+func can_hand_carry() -> bool:
+	var slots := compatible_equipment_slots()
+	return mobility() == ObjectDefinition.Mobility.CARRYABLE and (&"tool" in slots or &"carry" in slots)
 
 func inventory_state() -> Dictionary:
 	var metadata := {}
@@ -72,6 +90,8 @@ func query_actions() -> Array[StringName]:
 	for action in definition.available_actions:
 		if action not in [&"pick_up", &"move", &"stow", &"lift"]:
 			actions.append(action)
+	if state == State.WORLD and PhysicalContainer.contents_of(self) != null:
+		actions.append(&"open_search")
 	if state == State.WORLD and mobility() != ObjectDefinition.Mobility.FIXED:
 		var root_body := assembly_root() as InteractableObject
 		if not fastened and mobility() == ObjectDefinition.Mobility.CARRYABLE:
@@ -82,17 +102,21 @@ func query_actions() -> Array[StringName]:
 	return actions
 
 func _integrate_forces(body: PhysicsDirectBodyState3D) -> void:
+	_impact_sound.observe(self, body)
 	if state != State.MOVING:
 		return
 	var error := move_goal - body.transform.origin
 	error.y = 0
 	var desired := (error * 4.0).limit_length(move_speed * move_speed_scale)
 	var horizontal := Vector3(body.linear_velocity.x, 0, body.linear_velocity.z)
-	horizontal = horizontal.move_toward(desired, move_acceleration * body.step)
+	var acceleration := minf(move_acceleration, move_force_newtons / mass)
+	horizontal = horizontal.move_toward(desired, acceleration * body.step)
 	body.linear_velocity = Vector3(horizontal.x, body.linear_velocity.y, horizontal.z)
 
 func inspection_information() -> Dictionary:
 	var information := definition.inspection_information()
 	if fastened or mobility() != ObjectDefinition.Mobility.FIXED:
 		information.description += "\n\nFasteners: " + ("Connected assembly" if fastened else "Independent")
+	if PhysicalContainer.contents_of(self) != null:
+		information.description += "\n\n" + PhysicalContainer.exterior(self)
 	return information

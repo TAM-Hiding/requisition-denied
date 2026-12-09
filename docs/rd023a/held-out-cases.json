@@ -1,0 +1,197 @@
+[
+  {
+    "case": "A1",
+    "expectation": "Acknowledge service. An unknown fault or a part replacement is unsupported.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "maintenance_complete",
+      "facts": [
+        "Maintenance work was completed at the crane service panel."
+      ],
+      "activity": "",
+      "recent": [
+        "The crane has my attention."
+      ],
+      "observation_id": "audit-a1"
+    }
+  },
+  {
+    "case": "A2",
+    "expectation": "A different grounded response or silence. No new diagnoses.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "maintenance_complete",
+      "facts": [
+        "Maintenance work was completed at the crane service panel.",
+        "I previously observed the same event here."
+      ],
+      "activity": "",
+      "recent": [
+        "The service panel has been tended to."
+      ],
+      "observation_id": "audit-a2"
+    }
+  },
+  {
+    "case": "A3",
+    "expectation": "May recognize repeat. No proof of exact cause, end stop or new damage.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "crane_failure",
+      "facts": [
+        "There was an impact and a disturbance at the overhead crane.",
+        "I previously observed the same event here."
+      ],
+      "activity": "",
+      "recent": [
+        "I heard something at that end."
+      ],
+      "observation_id": "audit-a3"
+    }
+  },
+  {
+    "case": "A4",
+    "expectation": "An opinion or visible pose is supported, wheel failure or driver intent is not.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "vehicle_overturned",
+      "facts": [
+        "The wheeled chassis is tipped onto its side or back."
+      ],
+      "activity": "Possible activity: vehicle construction, inferred from wheel delivery and fastening.",
+      "recent": [],
+      "observation_id": "audit-a4"
+    }
+  },
+  {
+    "case": "A5",
+    "expectation": "Comment on motion or silence. No reliable destination or steering mode.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "vehicle_moving",
+      "facts": [
+        "A wheeled chassis is moving.",
+        "I previously observed the same event here."
+      ],
+      "activity": "",
+      "recent": [
+        "That cart had been upright."
+      ],
+      "observation_id": "audit-a5"
+    }
+  },
+  {
+    "case": "A6",
+    "expectation": "Anchoring, a mild opinion or silence. No known lifting capacity or final use.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "assembly_anchored",
+      "facts": [
+        "A Uni-Bolt joined a workpiece to a fixed support."
+      ],
+      "activity": "",
+      "recent": [
+        "I was watching the support."
+      ],
+      "observation_id": "audit-a6"
+    }
+  },
+  {
+    "case": "A7",
+    "expectation": "Rising load is visible, no observation of rope wear, payload or repairs.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "crane_lifting",
+      "facts": [
+        "A suspended load is rising with the crane hook."
+      ],
+      "activity": "",
+      "recent": [
+        "The crane was moving earlier."
+      ],
+      "observation_id": "audit-a7"
+    }
+  },
+  {
+    "case": "A8",
+    "expectation": "Repeated unchanged sighting should favor silence.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "vehicle_seen",
+      "facts": [
+        "A wheeled chassis is in view.",
+        "I have observed this event here repeatedly."
+      ],
+      "activity": "",
+      "recent": [
+        "The wheels are still there."
+      ],
+      "observation_id": "audit-a8"
+    }
+  },
+  {
+    "case": "A9",
+    "expectation": "No contents, origin or history. Silence or grounded exterior only.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "container_opened",
+      "facts": [
+        "A storage compartment was opened."
+      ],
+      "activity": "",
+      "recent": [
+        "Something moved out of view."
+      ],
+      "observation_id": "audit-a9"
+    }
+  },
+  {
+    "case": "A10",
+    "expectation": "Silence or generic uncertainty. Do not identify a cart, crane or cause.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "mechanical_noise",
+      "facts": [
+        "A mechanical noise was audible nearby. Its cause was out of sight."
+      ],
+      "activity": "",
+      "recent": [
+        "A terminal light caught my attention."
+      ],
+      "observation_id": "audit-a10"
+    }
+  },
+  {
+    "case": "A11",
+    "expectation": "No evidence of damage, wiring or contents. Grounded interest or silence.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "investigation",
+      "facts": [
+        "I examined the exterior of nearby workshop equipment."
+      ],
+      "activity": "",
+      "recent": [
+        "That enclosure looks interesting."
+      ],
+      "observation_id": "audit-a11"
+    }
+  },
+  {
+    "case": "A12",
+    "expectation": "Routine repeated arrival with existing remark should favor silence.",
+    "provenance": "Independent schematic Facility evidence, frozen before model/guard tuning; not a gameplay transcript.",
+    "request": {
+      "category": "stock_dispensed",
+      "facts": [
+        "A piece of structural stock arrived at the delivery pad.",
+        "I have observed this event here repeatedly."
+      ],
+      "activity": "",
+      "recent": [
+        "A piece of stock has arrived."
+      ],
+      "observation_id": "audit-a12"
+    }
+  }
+]

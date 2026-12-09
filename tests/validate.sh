@@ -23,11 +23,33 @@ run_check --headless --path . --script tests/validate_precision_placement.gd
 run_check --headless --path . --script tests/validate_terminal.gd
 run_check --headless --path . --script tests/validate_physics_followup.gd
 run_check --headless --path . --script tests/validate_android_chassis.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_strength_upgrade.gd
 run_check --headless --path . --script tests/validate_mechanical_assembly.gd
 run_check --headless --path . --script tests/validate_universal_fastening.gd
 run_check --headless --path . --script tests/validate_scrap_stock.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_material_delivery.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_modules.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_container_cargo.gd
 run_check --headless --path . --script tests/validate_wayfarer.gd
 run_check --headless --path . --script tests/validate_inventory.gd
+run_check --headless --path . --script tests/validate_workshop_equipment.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_belt_acquisition.gd
+run_check --headless --path . --script tests/validate_equipment_interaction.gd
+run_check --headless --path . --script tests/validate_equipment_refinement.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_maintenance.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_aurora.gd
+run_check --headless --path . --script tests/validate_aurora_settings.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_aurora_dialogue.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_grab_cancel.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_aurora_cadence.gd
+run_check --headless --path . --script tests/validate_aurora_audition.gd
+python3 tests/validate_aurora_legacy_saves.py
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd023a/save_during_inference.gd
+python3 tests/validate_aurora_memory_restart.py
+python3 tools/aurora_ai/voice_checks.py
+python3 tools/aurora_ai/llm_checks.py
+run_check --headless --path . --script tests/validate_main_menu.gd
+bash tests/validate_linux_launcher.sh
 run_check --headless --path . --script tests/validate_satchel.gd
 run_check --headless --path . --script tests/validate_world_drops.gd
 run_check --headless --path . --script tests/validate_satchel_corrections.gd
@@ -46,8 +68,70 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_bridge_cran
 run_check --headless --path . --script tests/validate_crane_service.gd
 run_check --headless --path . --script tests/validate_crane_remote.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_crane_rigging.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_bridle.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_bridle.gd
 run_check --headless --path . --script tests/validate_lift_mass_properties.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_strap_mode.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_stock.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_industrial_lifts.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_moving_platforms.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_beam_response.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_entities.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_persistence.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_persistence_integrity.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_environment.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd026/benchmark.gd -- --check
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_connections.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_machinery.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_file.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_world_candidates.gd
+bash tests/validate_world_publication_linux.sh
+run_check --headless --fixed-fps 60 --path . --script tests/validate_facility_art.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_facility_audio.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_festoon_presentation.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_equipment_audio.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_fabrication_contacts.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_development_recovery.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_occupied_hoist.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd021/rider_save.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_hollow_stock.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_endstop_feedback.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_pendant_storage.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_extractor_contact.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_workshop.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_requisition_panel.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_delivery_skid.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_speed.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_drive.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_operation.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_obstacles.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_compound_surfaces.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_wedged_workpiece.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_placement_alignment.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_fastener_seating.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_crane_recovery.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_assembly_inspector.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_parking.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_angle_alignment.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_mating_contact.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/operator_grip.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/vehicle_steering.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/grip_lab.gd -- --verify
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/momentum_audit.gd -- --expect-inertia
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/grip_boundaries.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd024/grip_boundaries.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/flight_audit.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/handling_audit.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025a/optics.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/grip_cleanup.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/cold_probe.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025/cold_probe.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025a/input_lifecycle.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd025a/input_lifecycle.gd -- --restore
+python3 tests/validate_control_restart.py
+python3 tests/validate_custom_restart.py
+python3 tests/validate_rd019_world_compatibility.py
+python3 tests/validate_adversarial_world.py
+python3 tests/validate_vehicle_restart.py
+python3 tests/validate_delivery_restart.py
 run_check --headless --path . --quit-after 120

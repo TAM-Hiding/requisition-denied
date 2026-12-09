@@ -16,9 +16,13 @@ var tool_aiming := false
 @export var gravity: float = 9.8
 @export var interact_hold_threshold: float = 0.35
 var equipment: EquipmentController
+var physical_grip := PhysicalGrip.new(self)
 var locomotion: OtisLocomotion
 var view_camera: OtisViewCamera
 var knowledge := PlayerKnowledge.new()
+var survey_probe: AuroraProbe
+var probe_piloting := false
+var vehicle_seated := false
 var controls_enabled: bool = true
 @onready var placement: PrecisionPlacement = $PrecisionPlacement
 @onready var camera: Camera3D = $Camera3D
@@ -47,6 +51,7 @@ func carrying_loads() -> Dictionary:
 		"dragged": 0.0, "total": stored + equipped + external}
 
 func _unhandled_input(event: InputEvent) -> void:
+	if vehicle_seated: return
 	if view_camera.route(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -74,17 +79,67 @@ func set_tool_aiming(active: bool) -> void:
 		placement.resume_workpiece()
 
 func _physics_process(delta: float) -> void:
+	if vehicle_seated: return
 	if tool_aiming and (equipped_tool() == null or not controls_enabled or placement.input_suspended):
 		set_tool_aiming(false)
 	camera.fov = move_toward(camera.fov, tool_aim_fov if tool_aiming else camera_fov, delta * 100.0)
+	# Aurora yields underfoot. The lightweight probe must not carry the
+	# player along with her as she steers out from under the capsule.
+	var floor_layers := platform_floor_layers
+	if standing_on_probe():
+		platform_floor_layers = 0
 	locomotion.tick(delta)
+	platform_floor_layers = floor_layers
 	view_camera.tick(delta)
 
-func target_hit() -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(camera.global_position,
-		camera.global_position - camera.global_basis.z * interaction_distance, 5)
-	query.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty() and hit.collider is PhysicsBody3D:
+func standing_on_probe() -> bool:
+	if not is_on_floor() or not is_instance_valid(survey_probe) or global_position.distance_squared_to(survey_probe.global_position) > 0.65 * 0.65:
+		return false
+	for i in get_slide_collision_count():
+		var slide := get_slide_collision(i)
+		for j in slide.get_collision_count():
+			if slide.get_collider(j) == survey_probe and slide.get_normal(j).dot(up_direction) >= cos(floor_max_angle):
+				return true
+	return false
+
+func physical_tool_exclusions() -> Array[RID]:
+	var excluded: Array[RID] = [get_rid()]
+	if is_instance_valid(survey_probe):
+		excluded.append(survey_probe.get_rid())
+	return excluded
+
+func target_hit(include_probe := true, reach := -1.0) -> Dictionary:
+	if reach < 0:
+		reach = interaction_distance
+	var eye := camera.global_position
+	var shoulder := view_camera != null and view_camera.is_current() and view_camera.third_person and not view_camera.orbiting
+	var view: Camera3D = view_camera if shoulder else camera
+	var origin := view.global_position
+	var mask := 5 | PrecisionPlacement.WORKPIECE_LAYER
+	if include_probe:
+		mask |= AuroraProbe.SENSOR_LAYER
+	if shoulder:
+		mask |= collision_mask
+	var exclusions: Array[RID] = [get_rid()]
+	if not include_probe:
+		exclusions = physical_tool_exclusions()
+	var query := PhysicsRayQueryParameters3D.create(origin, origin - view.global_basis.z * (reach + origin.distance_to(eye)), mask, exclusions)
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return {}
+	if shoulder:
+		var point: Vector3 = hit.position
+		var offset := point - eye
+		if offset.length() > reach or offset.is_zero_approx():
+			return {}
+		query.from = eye
+		query.to = point + offset.normalized() * 0.012
+		query.hit_from_inside = true
+		var sight := space.intersect_ray(query)
+		if sight.is_empty() or sight.rid != hit.rid or sight.position.distance_to(point) > 0.025:
+			return {}
+	if hit.collider is PhysicsBody3D:
+		hit.solver_body = hit.collider
 		hit.collider = FasteningSystem.logical_body(hit.collider, hit.shape)
 	return hit

@@ -37,7 +37,11 @@ func run() -> void:
 	var pad := hall.to_global(ScrapSupply.INDUSTRIAL_PAD)
 	actor.global_position = pad + Vector3.UP * 0.025
 	await frames(4)
-	check(supply.dispense(27) == null, "A person occupying the hall pad blocks industrial delivery")
+	var beside_otis := supply.dispense(27)
+	check(beside_otis != null and absf(beside_otis.global_position.z-pad.z)>0.28,
+		"A long bar can arrive in a separate lane while Otis occupies the middle of the hall pad")
+	if beside_otis != null:
+		beside_otis.queue_free()
 	actor.global_position = Vector3(-4.8, 0.02, 4.05)
 	await frames(4)
 	var rack := facility.get_node("DevelopmentScrapRack") as InteractableObject
@@ -67,6 +71,7 @@ func run() -> void:
 		check(part.query_actions().has(&"inspect") and part.query_actions().has(&"move")
 			and part.definition.description.contains(ScrapSupply.dimensions(data.size)),
 			"Article is inspected and manipulated using the usual stock interaction")
+		check_article_finish(part, data.recipe == "industrial_casting_5t")
 		var colliders := part.find_children("*", "CollisionShape3D", false, false)
 		check(colliders.size() == int(expected[2]), "Article has the intended efficient collider count")
 		var bounds: AABB
@@ -82,7 +87,11 @@ func run() -> void:
 			and props.local_center.length() < 0.0001 and props.world_center().is_equal_approx(part.global_position),
 			"Standard mass properties report a centered, liftable body")
 		await frames(36)
-		check(supply.dispense(index) == null, "The delivery pad detects even thin stock after it settles")
+		var neighbor := supply.dispense(index)
+		check(neighbor != null and neighbor.global_position.distance_to(part.global_position)>0.10,
+			"The delivery reserves a separate position around settled stock including the thin flat bar")
+		if neighbor != null:
+			neighbor.queue_free()
 		var state := PhysicsServer3D.body_get_direct_state(part.get_rid())
 		var inverse_inertia := state.inverse_inertia
 		check(inverse_inertia.is_finite() and inverse_inertia.x > 0.0 and inverse_inertia.y > 0.0 and inverse_inertia.z > 0.0,
@@ -114,6 +123,7 @@ func run() -> void:
 		check(false, "Long bar is available for the drag test")
 	facility.queue_free()
 	await frames(2)
+	await restored_finish_checks()
 	print("RD-015C industrial stock: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -128,3 +138,49 @@ func check_beam_profile(beam: InteractableObject) -> void:
 	check(not hit.is_empty() and hit.collider == beam
 		and absf(beam.to_local(hit.position).z - 0.009398 / 2.0) < 0.002,
 		"The web has a separate contact surface at its nominal thickness")
+
+func check_article_finish(part: InteractableObject, cast_article: bool) -> Vector3:
+	var seed := ScrapSupply.pattern_origin(part.definition.object_id)
+	var correct := true
+	var meshes := part.find_children("*", "MeshInstance3D", false, false)
+	for mesh: MeshInstance3D in meshes:
+		var material := mesh.material_override as ShaderMaterial
+		correct = correct and material != null and material.shader == ScrapSupply.STOCK_SHADER and \
+			material.get_shader_parameter("pattern_origin") == seed and \
+			material.get_shader_parameter("mesh_to_piece") == mesh.transform and \
+			material.get_shader_parameter("cast_finish") == cast_article
+	check(correct and not meshes.is_empty(), "Stock finish uses the original ID, material family and article-local geometry")
+	return seed
+
+func restored_finish_checks() -> void:
+	var old_world := WorldPersistence.load_candidate("res://tests/fixtures/rd019-world-v1.json")
+	var recorded := {}
+	var checkpoint := OS.get_temp_dir().path_join("rd021-finish-%d.json" % OS.get_process_id())
+	for launch in 2:
+		var facility := preload("res://scenes/facility.tscn").instantiate()
+		facility.pending_world = old_world.data.duplicate(true)
+		root.add_child(facility)
+		current_scene = facility
+		await facility.world_restored
+		var bolt: InstalledFastener = facility.fastening.connections[0].bolts[0]
+		var plate := bolt.a as InteractableObject
+		var rod := bolt.b as InteractableObject
+		var seeds := {plate.definition.object_id:check_article_finish(plate,false),rod.definition.object_id:check_article_finish(rod,false)}
+		check(seeds.size() == 2 and seeds.values()[0] != seeds.values()[1], "Joined pieces have distinct stable oxidation patterns")
+		if launch == 0:
+			recorded = seeds
+			var saved := WorldPersistence.save(facility,checkpoint)
+			check(saved.ok, "Write the joined stock through the production v1 writer")
+			if saved.ok:
+				old_world = WorldPersistence.load_candidate(checkpoint)
+				check(old_world.ok, "Read back the same stock identities from disk")
+		else:
+			check(recorded == seeds, "Independent Facility reconstruction reproduces the same material coordinates")
+		check(facility.fastening.remove(bolt), "Detach the two saved stock bodies")
+		rod.global_position += Vector3(0.5,0.2,-0.1)
+		rod.rotate_y(0.84)
+		check(check_article_finish(rod,false) == seeds[rod.definition.object_id], "Detaching, moving and rotating preserves piece-local finish")
+		facility.queue_free()
+		await frames(2)
+	if FileAccess.file_exists(checkpoint):
+		DirAccess.remove_absolute(checkpoint)

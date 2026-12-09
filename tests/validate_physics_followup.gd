@@ -52,7 +52,7 @@ func run() -> void:
 	check(weight.get_instance_id() == weight_id and weight.get_node("CollisionShape3D") == collider
 		and start_basis.is_equal_approx(Basis.IDENTITY), "Fresh and retrieved weight use the same collider and identity")
 	actor.placement.cancel()
-	check(actor.equipment.stow().ok and actor.equipment.equip_first().ok, "Weight can be stowed and retrieved")
+	check(actor.equipment.stow().ok and actor.equipment.carry_item(weight).ok, "Weight can be stowed and carried again")
 	await press_against_crate(actor, crate, weight, "Weight from storage", 1, -84)
 	check(actor.placement.confirm(), "Confirmation releases the placed weight")
 	await frames(40)
@@ -95,7 +95,7 @@ func press_against_crate(actor: OtisController, crate: InteractableObject, item:
 	await frames(28)
 	# Match the controlled starting tilt for first-pickup and re-pickup contact comparisons.
 	var local_axis := Vector3.RIGHT if axis == 0 else Vector3.UP
-	var response := PrecisionPlacement.response_factor(item.mass, placement.lift_capacity())
+	var response := PrecisionPlacement.response_factor(item.mass, placement.manipulation_capacity())
 	item.global_basis = item.global_basis * Basis(local_axis, mouse_input * 0.009 * response)
 	placement.set_rotating(true)
 	var tilted := item.global_basis.get_rotation_quaternion()

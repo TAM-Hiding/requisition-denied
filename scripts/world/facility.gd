@@ -2,9 +2,13 @@ extends Node3D
 ## Primitive-only room. Collision follows the same dimensions as presentation.
 const PLATE_CENTER := Vector3(2.7, 0, 1.4)
 const PLATE_WIDTH := 2.1
+var vehicle_drive: VehicleDrive
+var vehicle_operation: VehicleOperation
+var cleared_bench := true
 var fastening: FasteningSystem
 var bolt_tool: FasteningTool
 var test_ram: StructuralTestRam
+var plant: Dictionary[StringName, PlantSwitch] = {}
 var generator: MechanicalComponent
 var load_plate: PhysicalLoadSensor
 var barrier: PoweredBarrier
@@ -16,6 +20,19 @@ var scrap_session: TerminalInteraction
 var scrap_supply: ScrapSupply
 var overhead_crane: BridgeCrane
 var crane_remote: CraneRemote
+var equipment_bench: WorkshopEquipmentBench
+signal activity(kind: String, point: Vector3)
+var aurora: AuroraProbe
+var enter_at_hall := false
+signal world_restored(issue: String)
+var world_ready := false
+var world_save_path := WorldPersistence.PATH
+var recovery := WorldRecovery.new()
+var pending_world := {}
+var preserve_recovery_copy := false
+var last_world_report := ""
+var resume_equipment_checkpoint := false
+var equipment_checkpoint_path := EquipmentCheckpoint.PATH
 var _barrier_was_blocked := false
 
 
@@ -23,13 +40,33 @@ var _barrier_was_blocked := false
 var chassis_seed: Variant = null
 @export var load_approved_layout := true
 
+var rooms: Array[FacilityRoom] = []
+
+func location_at(point: Vector3) -> FacilityRoom:
+	for room in rooms:
+		if room.contains_point(point):
+			return room
+	return null
+
+func register_room(title: String, id: String, parent: Node3D, region: AABB) -> void:
+	var room := FacilityRoom.new()
+	room.title = title
+	room.room_id = id
+	room.bounds = region
+	parent.add_child(room)
+	rooms.append(room)
+
 func _ready() -> void:
+	var hall := $EngineeringTestHall
+	register_room("SYSTEMS TEST CHAMBER", "RD-001", self, AABB(Vector3(-6.2, -0.1, -6.2), Vector3(12.4, 4.2, 12.4)))
+	register_room("ENGINEERING TEST HALL", "ENG-02", hall,
+		AABB(Vector3(-hall.width / 2.0, -0.1, 0), Vector3(hall.width, hall.ceiling_height + 0.1, hall.depth)))
 	$Otis.chassis = AndroidChassis.generate(randi() if chassis_seed == null else int(chassis_seed))
-	var floor_mat := material(Color("343f46"))
-	var wall_mat := material(Color("697579"))
-	var dark := material(Color("202c33"))
-	var amber := material(Color("c89a43"))
-	var glow := material(Color("a2e7df"), true)
+	var floor_mat := FacilityPalette.get_surface("slate")
+	var wall_mat := FacilityPalette.get_surface("concrete_light")
+	var dark := FacilityPalette.get_surface("graphite")
+	var amber := FacilityPalette.get_surface("yellow")
+	var glow := FacilityPalette.get_surface("cool_lamp")
 	var floor := box(self, "Floor", Vector3(12.4, 0.3, 12.4), Vector3(0, -0.15, 0), floor_mat, true)
 	box(self, "Ceiling", Vector3(12.4, 0.3, 12.4), Vector3(0, 4.15, 0), dark, true)
 	box(self, "NorthWall", Vector3(12.4, 4, 0.2), Vector3(0, 2, -6.1), wall_mat, true)
@@ -46,27 +83,23 @@ func _ready() -> void:
 		for z in [-3.0, 3.0]:
 			box(self, "LightHousing", Vector3(2, 0.12, 0.55), Vector3(x, 3.91, z), dark)
 			box(self, "LightStrip", Vector3(1.8, 0.03, 0.4), Vector3(x, 3.83, z), glow)
-			var light := OmniLight3D.new()
-			light.position = Vector3(x, 3.4, z)
+			var light := SpotLight3D.new()
+			light.name = "ChamberLamp"
+			light.position = Vector3(x, 3.79, z)
+			light.rotation.x = -PI / 2
 			light.light_color = Color("c4e2e9")
 			light.light_energy = 1.5
-			light.omni_range = 8
-			add_child(light)
-	var environment := WorldEnvironment.new()
-	environment.environment = Environment.new()
-	environment.environment.background_mode = Environment.BG_COLOR
-	environment.environment.background_color = Color("27343c")
-	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.environment.ambient_light_color = Color("a8bec8")
-	environment.environment.ambient_light_energy = 0.55
-	add_child(environment)
+			light.spot_range = 8
+			light.spot_angle = 76
+			light.spot_attenuation = 0.55
+			add_child(light, true)
 	var crate := make_object("crate", Vector3(-2.5, 0.65, -0.5), Vector3(1.3, 1.3, 1.3), material(Color("986a43")))
 	for y in [-0.48, 0.48]:
 		box(crate, "CrateBand", Vector3(1.34 if y > 0 else 1.01, 0.1, 1.34), Vector3(0, y, 0), dark)
 	build_machinery(floor as StaticBody3D, dark, amber)
 	var wrench := make_object("wrench", Vector3(1.0, 0.043, -1.25), Vector3(0.11, 0.08, 0.35), dark)
 	wrench.get_node("Model").queue_free()
-	var steel := material(Color("b0bdc4"))
+	var steel := FacilityPalette.get_surface("machined")
 	box(wrench, "Handle", Vector3(0.045, 0.04, 0.25), Vector3(0, 0, 0.035), steel)
 	box(wrench, "JawLeft", Vector3(0.035, 0.05, 0.11), Vector3(-0.0375, 0, -0.11), steel)
 	box(wrench, "JawRight", Vector3(0.035, 0.05, 0.11), Vector3(0.0375, 0, -0.11), steel)
@@ -83,14 +116,95 @@ func _ready() -> void:
 	add_child(terminal_session)
 	terminal_session.configure($Otis, terminal, administration, terminal.screen, terminal.view_anchor, terminal.display)
 	terminal_session.active_changed.connect($InteractionUI.set_terminal_active)
-	label_at(self, "RD / 001   •   SYSTEMS TEST CHAMBER", Vector3(0, 3.05, -5.96), 42)
 	label_at(crate, "STORAGE\n001", Vector3(0, 0, 0.66), 26)
 	build_load_station(floor as StaticBody3D, dark, amber, steel)
 	build_fastening_station(crate, dark, amber, steel)
 	build_scrap_rack(dark, amber, steel)
 	install_overhead_crane(dark, amber, steel)
+	equipment_bench = WorkshopEquipmentBench.new()
+	equipment_bench.name = "EquipmentBench"
+	set_service_bench_clearance(pending_world.is_empty() or pending_world.get("environment", {}).get("cleared_bench", false))
+	$EngineeringTestHall.add_child(equipment_bench)
+	equipment_bench.build(self)
+	equipment_bench.register_item(wrench)
+	equipment_bench.register_item(bolt_tool)
+	if enter_at_hall:
+		$Otis.position = $EngineeringTestHall.position + equipment_bench.position + Vector3(0, 0.06, 2.15)
+	aurora = AuroraProbe.new()
+	aurora.name = "Aurora"
+	aurora.position = equipment_bench.global_position + Vector3(0.95, 1.66, 0.92)
+	add_child(aurora)
+	aurora.transmission.connect($InteractionUI.show_transmission)
+	var sound := FacilitySound.new()
+	sound.name = "FacilityAudio"
+	add_child(sound)
+	IndustrialScenery.install(self)
+	PlantSwitch.connect_machines(self)
+	FacilityLighting.install(self)
+	vehicle_drive = VehicleDrive.new()
+	vehicle_drive.name = "VehicleDrive"
+	add_child(vehicle_drive)
+	vehicle_drive.configure(self)
+	vehicle_operation = VehicleOperation.new()
+	vehicle_operation.name = "VehicleOperation"
+	add_child(vehicle_operation)
+	vehicle_operation.configure(self)
+	WorldEntities.register_authored(self)
+	recovery.name = "WorldRecovery"
+	add_child(recovery)
+	if load_approved_layout or resume_equipment_checkpoint or not pending_world.is_empty():
+		finish_initialization.call_deferred()
+	else:
+		world_ready = true
+
+func set_service_bench_clearance(enabled: bool) -> void:
+	cleared_bench = enabled
+	equipment_bench.position = Vector3(-6.35 if enabled else -6.85, 0, 13.5)
+
+func finish_initialization() -> void:
 	if load_approved_layout:
-		install_approved_layout.call_deferred()
+		await install_approved_layout()
+	var issue := ""
+	if not pending_world.is_empty():
+		var started := Time.get_ticks_msec()
+		issue = WorldPersistence.restore(self, pending_world)
+		if issue.is_empty():
+			last_world_report = "FACILITY STATE RESTORED\n" + WorldPersistence.diagnostics(pending_world, Time.get_ticks_msec() - started, world_save_path)
+			var notes: Array = get_meta(&"world_restore_notes", [])
+			if not notes.is_empty():
+				last_world_report += "\n" + "\n".join(notes)
+			$InteractionUI.show_feedback(last_world_report)
+		pending_world = {}
+	elif resume_equipment_checkpoint:
+		issue = equipment_bench.resume(equipment_checkpoint_path)
+		if issue.is_empty():
+			$InteractionUI.show_feedback("Legacy equipment restored in a fresh Facility. Save the world at the administrative terminal.")
+	world_ready = issue.is_empty()
+	world_restored.emit(issue)
+
+func world_status() -> String:
+	var report := "FACILITY CHECKPOINT\n" + WorldPersistence.describe(WorldPersistence.load_candidate(world_save_path))
+	var backup := WorldPersistence.load_candidate(world_save_path + ".bak")
+	if backup.ok:
+		report += "\nPrevious checkpoint · " + WorldPersistence.describe(backup)
+	if not recovery.status.is_empty():
+		report += "\nDevelopment recovery · " + recovery.status
+	if not last_world_report.is_empty():
+		report += "\n\n" + last_world_report
+	return report
+
+func save_world() -> String:
+	var result := WorldPersistence.save(self, world_save_path)
+	if result.ok:
+		preserve_recovery_copy = false
+		last_world_report = "FACILITY STATE SAVED\n" + WorldPersistence.describe(result) + "\n" + WorldPersistence.diagnostics(result.data, result.ms, world_save_path)
+		if not result.warning.is_empty():
+			last_world_report += "\n" + result.warning
+	else:
+		last_world_report = "SAVE DENIED · " + String(result.error)
+		if WorldPersistence.load_candidate(world_save_path).ok or WorldPersistence.load_candidate(world_save_path + ".bak").ok:
+			last_world_report += "\nPREVIOUS CHECKPOINT PRESERVED"
+	return last_world_report
 
 func install_overhead_crane(dark: Material, amber: Material, steel: Material) -> void:
 	var hall: Node3D = $EngineeringTestHall
@@ -99,6 +213,10 @@ func install_overhead_crane(dark: Material, amber: Material, steel: Material) ->
 	overhead_crane.fastening_system = fastening
 	hall.add_child(overhead_crane)
 	overhead_crane.configure(hall)
+	var feedback := CraneEndstopFeedback.new()
+	feedback.name = "EndstopFeedback"
+	overhead_crane.add_child(feedback)
+	feedback.configure(overhead_crane, $Otis)
 	overhead_crane.rig_disconnected.connect($InteractionUI.show_feedback)
 
 	var cradle := Node3D.new()
@@ -134,6 +252,20 @@ func install_approved_layout() -> void:
 	var issue: String = $InteractionUI.layout_editor.workspace.replace_all(approved.records)
 	if not issue.is_empty():
 		push_error("Approved Engineering Test Hall layout: " + issue)
+		return
+	var locker: LayoutPlaceholder = $InteractionUI.layout_editor.workspace.items.get("99067a5f1e59612450e2360676c29aec")
+	if locker != null:
+		var shelf := locker.to_global(Vector3(-0.25, 0.402, 0.0) * locker._base_size)
+		var other_shelf := locker.to_global(Vector3(0.25, 0.402, 0.0) * locker._base_size)
+		var crate := equipment_bench.make_search_box(self, &"RD017-CRATE", "Storage crate", &"crate",
+			Vector3(0.36, 0.18, 0.24), equipment_bench.to_local(other_shelf + Vector3.UP * 0.11), "EMPTY / RETURNS")
+		crate.global_basis = locker.global_basis
+		var box := equipment_bench.make_search_box(self, &"RD017-TOOLS", "Service toolbox", &"toolbox",
+			Vector3(0.33, 0.13, 0.18), equipment_bench.to_local(shelf + Vector3.UP * 0.085), "SERVICE / 17")
+		box.global_basis = locker.global_basis
+		equipment_bench.make_search_item(self, box.storage, &"RD017-SHIMS", "Spare shim pack", Vector3(0.09, 0.022, 0.06), material(Color("#ad9157")))
+
+	WorldEntities.register_authored(self)
 
 func build_hall_opening(wall_mat: Material, frame: Material) -> void:
 	const CLEAR_HALF_WIDTH := 0.90
@@ -143,13 +275,10 @@ func build_hall_opening(wall_mat: Material, frame: Material) -> void:
 	for side in [-1.0, 1.0]:
 		box(self, "SouthWallWest" if side < 0 else "SouthWallEast", Vector3(side_width, 4, 0.2),
 			Vector3(side * (CLEAR_HALF_WIDTH + side_width / 2), 2, 6.1), wall_mat, true)
-		box(self, "HallDoorJamb", Vector3(TRIM, CLEAR_HEIGHT, 0.27),
-			Vector3(side * (CLEAR_HALF_WIDTH + TRIM / 2), CLEAR_HEIGHT / 2, 6.1), frame)
 	var lintel_height := 4.0 - CLEAR_HEIGHT
 	box(self, "HallDoorLintel", Vector3(2 * CLEAR_HALF_WIDTH, lintel_height, 0.2),
 		Vector3(0, CLEAR_HEIGHT + lintel_height / 2, 6.1), wall_mat, true)
-	box(self, "HallDoorHead", Vector3(2 * (CLEAR_HALF_WIDTH + TRIM), TRIM, 0.27),
-		Vector3(0, CLEAR_HEIGHT + TRIM / 2, 6.1), frame)
+	PersonnelFrame.build(self, Vector3(0, 0, 6.1), 2.0*CLEAR_HALF_WIDTH, CLEAR_HEIGHT, TRIM, 0.27, frame, "HallDoor")
 
 func build_machinery(floor: StaticBody3D, dark: Material, amber: Material) -> void:
 	var foundation := MechanicalAssembly.new()
@@ -168,15 +297,17 @@ func build_machinery(floor: StaticBody3D, dark: Material, amber: Material) -> vo
 	assembly.power_source = PowerSourceDefinition.new()
 	assembly.power_source.stage = PowerSourceDefinition.Stage.INDUSTRIAL
 	generator.add_child(assembly)
-	for y in [-0.3, -0.1, 0.1, 0.3]:
-		box(generator, "Vent", Vector3(0.55, 0.055, 0.04), Vector3(-0.49, y, 0.62), dark)
-	label_at(generator, "AUX / 01", Vector3(-0.48, 0.53, 0.625), 24)
+	var seal := material(Color("#363c3b"))
 	# The service bay projects from the housing face so its empty volume is usable.
 	for x in [0.10, 0.92]:
 		box(generator, "BayRail", Vector3(0.045, 0.85, 0.39), Vector3(x, 0.04, 0.81), dark, true)
+		box(generator, "BayGasket", Vector3(0.045, 0.85, 0.0015), Vector3(x, 0.04, 1.00575), seal)
 	for y in [-0.36, 0.44]:
 		box(generator, "BayRail", Vector3(0.78, 0.045, 0.39), Vector3(0.51, y, 0.81), dark, true)
-	var cover_spec := mount_spec(&"access_panel", Vector3(0.51, 0.04, 1.07), &"aux_cover", 150.0)
+		box(generator, "BayGasket", Vector3(0.78, 0.045, 0.0015), Vector3(0.51, y, 1.00575), seal)
+	# Back skin is +34 mm from the cover datum. It seats on the gasket
+	# while the existing placement sweep clears the rigid rail face.
+	var cover_spec := mount_spec(&"access_panel", Vector3(0.51, 0.04, 0.9725), &"aux_cover", 150.0)
 	var core_spec := mount_spec(&"power_module", Vector3(0.51, 0.04, 0.83), &"aux_power", 500.0)
 	core_spec.requires_vacant = [&"access_panel"]
 	core_spec.approach_distance = 0.18
@@ -185,14 +316,16 @@ func build_machinery(floor: StaticBody3D, dark: Material, amber: Material) -> vo
 	var core := mechanical_part(part_definition(&"RD-GEN-CORE", "Power module", 12.0),
 		&"aux_power", Vector3(0.48, 0.49, 0.32), amber)
 	core.profile.functional_properties = {&"role": &"power_conversion"}
-	label_at(core, "POWER / III", Vector3(0, 0.06, 0.162), 13, Color("202c33"))
 	var module_mount := assembly.add_mount(core_spec)
 	var panel_mount := assembly.add_mount(cover_spec)
 	module_mount.seed(core)
 	var cover := mechanical_part(part_definition(&"RD-GEN-PANEL", "Access panel", 4.0),
-		&"aux_cover", Vector3(0.84, 0.86, 0.08), material(Color("63736d")))
-	label_at(cover, "SERVICE ACCESS", Vector3(0, 0.04, 0.044), 16)
+		&"aux_cover", Vector3(0.84, 0.86, 0.08), FacilityPalette.get_surface(&"teal"))
 	panel_mount.seed(cover)
+	cover.service_panel = ServicePanel.new()
+	cover.add_child(cover.service_panel)
+	cover.service_panel.build(self)
+	GeneratorSkin.build(generator, core, cover)
 
 	var fixture_definition := part_definition(&"RD-FIX-BASE", "Mechanical test fixture", 70.0)
 	fixture_definition.mobility = ObjectDefinition.Mobility.FIXED
@@ -451,35 +584,8 @@ func build_fastening_station(crate: InteractableObject, dark: Material, amber: M
 	add_child(fastening)
 	fastening.bolt_failed.connect($InteractionUI.show_bolt_failure)
 	fastening.set_visual_scale_percent($Otis.placement.mechanical_settings.values[MechanicalInteractionSettings.VISUAL_SCALE_KEY])
-	bolt_tool = FasteningTool.new()
-	bolt_tool.name = "UniBoltTool"
-	bolt_tool.system = fastening
-	bolt_tool.definition = part_definition(&"RD-UNI-BOLT", "Uni-Bolt™ installation tool", 3.0)
-	bolt_tool.definition.mobility = ObjectDefinition.Mobility.CARRYABLE
-	bolt_tool.definition.description = "An industrial two-mode fastening tool. R controls removal mode. Hold RMB for sighting."
-	bolt_tool.position = Vector3(-0.85, 0.14, 1.85)
-	add_child(bolt_tool)
-	box(bolt_tool, "Housing", Vector3(0.15, 0.115, 0.23), Vector3(0, 0.04, 0.045), dark)
-	box(bolt_tool, "Barrel", Vector3(0.069, 0.070, 0.14), Vector3(0, 0.042, -0.12), steel)
-	box(bolt_tool, "Grip", Vector3(0.073, 0.145, 0.072), Vector3(0, -0.035, 0.10), dark)
-	box(bolt_tool, "Magazine", Vector3(0.11, 0.073, 0.12), Vector3(0, -0.055, -0.005), steel)
-	box(bolt_tool, "Identification", Vector3(0.152, 0.026, 0.08), Vector3(0, 0.041, 0.042), amber)
-	bolt_tool.indicator = material(Color("83d6a8"), true)
-	box(bolt_tool, "Status", Vector3(0.020, 0.010, 0.034), Vector3(0.043, 0.101, 0.085), bolt_tool.indicator)
-	build_uni_bolt_sights(dark, steel)
-	add_shape(bolt_tool, Vector3(0.155, 0.236, 0.39), Vector3(0, 0.008, -0.015))
-	var tool_shape := bolt_tool.get_child(bolt_tool.get_child_count() - 1) as CollisionShape3D
-	tool_shape.name = "CollisionShape3D"
-	var tool_profile := HeldItemProfile.new()
-	tool_profile.envelope = tool_shape.shape
-	tool_profile.envelope_transform = tool_shape.transform
-	tool_profile.retraction_offset = Vector3(0, 0, 0.32)
-	tool_profile.lateral_clearance_limit = 0.0
-	tool_profile.anticipation_margin = 0.025
-	bolt_tool.definition.held_profile = tool_profile
-	var controls: Dictionary = $Otis.placement.mechanical_settings.values.controls
-	bolt_tool.configure_removal(controls.removal_behavior, controls.removal_seconds)
-	bolt_tool.replenish()
+	bolt_tool = make_uni_bolt(&"RD-UNI-BOLT", "UniBoltTool", self, Vector3(-0.85, 0.14, 1.85))
+	bolt_tool.definition.display_name = "Uni-Bolt™ / Systems Chamber"
 
 	# Recess the lower sides to expose fastening skids within the crate's
 	# existing footprint. The main body still blocks overlength drill paths.
@@ -582,16 +688,91 @@ func build_ram_pillar(dark: Material, amber: Material) -> void:
 	ram_session.configure_ram($Otis, pillar, test_ram, screen, anchor, display)
 	ram_session.active_changed.connect($InteractionUI.set_terminal_active)
 
-func build_uni_bolt_sights(dark: Material, steel: Material) -> void:
+func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector3, revision_ii := false) -> FasteningTool:
+	var dark := FacilityPalette.get_surface("graphite")
+	var amber := FacilityPalette.get_surface("yellow")
+	var steel := FacilityPalette.get_surface("machined")
+	var tool := FasteningTool.new()
+	tool.name = node_name
+	tool.system = fastening
+	tool.definition = part_definition(id, "Uni-Bolt II™" if revision_ii else "Uni-Bolt™ installation tool", 3.0)
+	tool.definition.grip = preload("res://data/grips/uni_bolt.tres")
+	tool.definition.properties["hud_name"] = "UNI-BOLT II" if revision_ii else "UNI-BOLT"
+	if revision_ii:
+		tool.definition.properties["finish"] = "Cherry red"
+	tool.definition.mobility = ObjectDefinition.Mobility.CARRYABLE
+	tool.definition.description = "An industrial two-mode fastening tool. R controls removal mode. Hold RMB for sighting."
+	tool.position = at
+	parent.add_child(tool)
+	var housing := box(tool, "Housing", Vector3(0.15, 0.115, 0.23), Vector3(0, 0.04, 0.045),
+		material(Color("#b51e3b")) if revision_ii else dark)
+	if revision_ii:
+		var model := housing.get_child(0) as MeshInstance3D
+		model.mesh = revision_housing()
+		for mark in [-0.008, 0.008]:
+			box(tool, "RevisionInlay", Vector3(0.006, 0.002, 0.029),
+				Vector3(mark, 0.098, 0.086), material(Color("#eed3aa")))
+	box(tool, "Barrel", Vector3(0.069, 0.070, 0.14), Vector3(0, 0.042, -0.12), steel)
+	box(tool, "Grip", Vector3(0.038, 0.145, 0.044), Vector3(0, -0.035, 0.10), dark)
+	box(tool, "TriggerPaddle", Vector3(0.014, 0.026, 0.016), Vector3(0, -0.028, 0.071), steel)
+	box(tool, "Magazine", Vector3(0.11, 0.073, 0.12), Vector3(0, -0.055, -0.005), steel)
+	box(tool, "Identification", Vector3(0.152, 0.026, 0.08), Vector3(0, 0.041, 0.042), amber)
+	tool.indicator = material(Color("83d6a8"), true)
+	box(tool, "Status", Vector3(0.020, 0.010, 0.034), Vector3(0.043, 0.101, 0.085), tool.indicator)
+	build_uni_bolt_sights(tool, dark, steel)
+	add_shape(tool, Vector3(0.155, 0.236, 0.39), Vector3(0, 0.008, -0.015))
+	var tool_shape := tool.get_child(tool.get_child_count() - 1) as CollisionShape3D
+	tool_shape.name = "CollisionShape3D"
+	var tool_profile := HeldItemProfile.new()
+	tool_profile.envelope = tool_shape.shape
+	tool_profile.envelope_transform = tool_shape.transform
+	tool_profile.retraction_offset = Vector3(0, 0, 0.32)
+	tool_profile.lateral_clearance_limit = 0.0
+	tool_profile.anticipation_margin = 0.025
+	tool.definition.held_profile = tool_profile
+	var controls: Dictionary = $Otis.placement.mechanical_settings.values.controls
+	tool.configure_removal(controls.removal_behavior, controls.removal_seconds)
+	tool.replenish()
+	return tool
+
+func revision_housing() -> ArrayMesh:
+	# Chamfered cross section with an inset edge band at both ends.
+	var ring := [Vector2(-0.066, -0.0575), Vector2(0.066, -0.0575), Vector2(0.075, -0.0485),
+		Vector2(0.075, 0.0485), Vector2(0.066, 0.0575), Vector2(-0.066, 0.0575),
+		Vector2(-0.075, 0.0485), Vector2(-0.075, -0.0485)]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces := [-0.115, -0.103, 0.103, 0.115]
+	var taper := [0.84, 1.0, 1.0, 0.84]
+	for band in 3:
+		for edge in 8:
+			var a: Vector2 = ring[edge]
+			var b: Vector2 = ring[(edge + 1) % 8]
+			var low_a := Vector3(a.x * taper[band], a.y * taper[band], faces[band])
+			var low_b := Vector3(b.x * taper[band], b.y * taper[band], faces[band])
+			var high_a := Vector3(a.x * taper[band + 1], a.y * taper[band + 1], faces[band + 1])
+			var high_b := Vector3(b.x * taper[band + 1], b.y * taper[band + 1], faces[band + 1])
+			for vertex in [low_a, high_a, high_b, low_a, high_b, low_b]:
+				surface.add_vertex(vertex)
+	for edge in 8:
+		var a: Vector2 = ring[edge] * 0.84
+		var b: Vector2 = ring[(edge + 1) % 8] * 0.84
+		for vertex in [Vector3(0, 0, -0.115), Vector3(a.x, a.y, -0.115), Vector3(b.x, b.y, -0.115),
+				Vector3(0, 0, 0.115), Vector3(b.x, b.y, 0.115), Vector3(a.x, a.y, 0.115)]:
+			surface.add_vertex(vertex)
+	surface.generate_normals()
+	return surface.commit()
+
+func build_uni_bolt_sights(tool: FasteningTool, dark: Material, steel: Material) -> void:
 	var insert := material(Color("78be8e"), true)
 	insert.emission_energy_multiplier = 0.40
-	box(bolt_tool, "ForkBase", Vector3(0.064, 0.012, 0.035), Vector3(0, 0.081, -0.161), steel)
+	box(tool, "ForkBase", Vector3(0.064, 0.012, 0.035), Vector3(0, 0.081, -0.161), steel)
 	for side in [-1, 1]:
-		box(bolt_tool, "ForkEar", Vector3(0.016, 0.038, 0.033), Vector3(side * 0.024, 0.101, -0.161), dark)
-		box(bolt_tool, "ForkInsert", Vector3(0.003, 0.008, 0.018), Vector3(side * 0.015, 0.111, -0.161), insert)
+		box(tool, "ForkEar", Vector3(0.016, 0.038, 0.033), Vector3(side * 0.024, 0.101, -0.161), dark)
+		box(tool, "ForkInsert", Vector3(0.003, 0.008, 0.018), Vector3(side * 0.015, 0.111, -0.161), insert)
 	var tip := FasteningTool.REAR_SIGHT_TIP
-	box(bolt_tool, "RearProng", Vector3(0.009, 0.010, 0.017), tip - Vector3.UP * 0.008, dark)
-	box(bolt_tool, "RearProngTip", Vector3(0.007, 0.004, 0.012), tip - Vector3.UP * 0.002, insert)
+	box(tool, "RearProng", Vector3(0.009, 0.010, 0.017), tip - Vector3.UP * 0.008, dark)
+	box(tool, "RearProngTip", Vector3(0.007, 0.004, 0.012), tip - Vector3.UP * 0.002, insert)
 
 func ram_rod(parent: Node3D, title: String, radius: float, surface: Material) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
@@ -622,7 +803,6 @@ func stock_piece(id: StringName, title: String, kilograms: float, at: Vector3,
 func build_scrap_rack(dark: Material, amber: Material, steel: Material) -> void:
 	scrap_supply = ScrapSupply.new()
 	scrap_supply.name = "ScrapSupply"
-	scrap_supply.finish = steel
 	scrap_supply.industrial_delivery_hall = $EngineeringTestHall
 	add_child(scrap_supply)
 	mark_industrial_delivery_pad(amber)
@@ -685,5 +865,5 @@ func mark_industrial_delivery_pad(amber: Material) -> void:
 				Vector3(x - signf(x) * 0.27, 0.008, z), amber)
 			box(pad, "EndMark", Vector3(0.035, 0.003, 0.32),
 				Vector3(x, 0.008, z - signf(z) * 0.16), amber)
-	label_at(pad, "INDUSTRIAL DELIVERY", Vector3(0, 0.014, -0.8), 20, Color("b59b65"))
-	(pad.get_child(pad.get_child_count() - 1) as Label3D).rotation.x = -PI / 2.0
+	var stencil := IndustrialKit.new(pad, "DeliveryStencil", Vector3(0, 0.013, -0.88))
+	stencil.lettering("INDUSTRIAL DELIVERY", Vector3.ZERO, 1.82, 0.12, Color("bfa65f"), -PI / 2.0)

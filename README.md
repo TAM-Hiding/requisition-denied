@@ -1,5 +1,23 @@
 # Requisition Denied
 
+[Obtain OP/01 and pilot it through the Engineering Test Hall](docs/rd025/README.md).
+
+[Grab, hang, traverse and test the new steering controls](docs/rd024/README.md) · [Approved development roadmap](docs/ROADMAP.md).
+
+[Release a trapped workpiece, set Aurora’s conversation frequency and audition her offline voices](docs/rd023a/README.md).
+
+[Install Aurora’s optional offline dialogue and voice, or run the Engineering Test Hall playtest](docs/rd023/README.md).
+
+[Park or tow a vehicle, drive at the revised speed, and align angle iron](docs/rd022c/README.md).
+
+[Square a frame, seat a Uni-Bolt, inspect connections, and recover an overturned vehicle](docs/rd022b/README.md).
+
+[Build a vehicle, drive in precision mode, and order loose or skidded stock](docs/rd022a/README.md).
+
+[RD-020 visual benchmark, lighting presets and operator playtest](docs/rd020/README.md).
+
+[Save and restore the Facility, import an equipment checkpoint, or test recovery](docs/rd-019-world-persistence.md).
+
 RD-015A adds the OC-01 bridge crane and handheld remote to the Engineering Test Hall. See the [crane controls and maintenance playtest](docs/crane/README.md).
 
 Linux-first, low-poly immersive systems game built with **Godot 4.7.2 / GDScript**.
@@ -45,7 +63,8 @@ godot --path .
 | Escape | Close the terminal or context menu and resume. Cancel placement or release a grabbed load. Otherwise, release the mouse. |
 | Hold E (0.35 s) | Stow the held item; never also triggers a tap |
 | G tap / hold | Hold for 0.2 s to manipulate an equipped item or a targeted movable object. Release the hold to keep manipulating. Tap G to place, or to drop ordinary equipment when idle. |
-| 1 | Retrieve the first compatible stored tool into the active slot |
+| 1 | Stow active equipment and use bare hands |
+| 2–9 | Retrieve equipment from configured belt attachments |
 | T | Open or close personal inventory |
 | Q / E in inventory | Rotate the character preview |
 | F3 | Toggle developer diagnostics |
@@ -208,7 +227,8 @@ ram and preserves damage. F5–F7 remain available as development shortcuts.
 | Right mouse (hold) | Aim down sights and pin a suspended workpiece at its current world pose |
 | R | Activate the configured removal behavior |
 | G (hold / tap) | Acquire a loose workpiece / place the grabbed workpiece while carrying the Uni-Bolt |
-| 1 | Stow the equipped Uni-Bolt or retrieve it from storage, including during a world grab |
+| 1 | Stow the equipped Uni-Bolt, including during a supported world grab |
+| 2 by default | Retrieve the Uni-Bolt from its assigned belt holster |
 | X | Drop the equipped Uni-Bolt using the ordinary collision-safe drop check |
 | F5 | Extend or retract the ram |
 | F6 / Shift+F6 | Increase or decrease the ram force limit |
@@ -346,3 +366,9 @@ pointer assertions are deferred to graphical validation.
 See [final pose/configuration validation](docs/rd-002-final-polish.md),
 [RD-002 architecture, manual testing and limitations](docs/rd-002-testing.md)
 and the [RD-001 regression walkthrough](docs/rd-001-testing.md).
+
+### Linux application and equipment
+
+Install the development checkout in your applications menu with
+`./packaging/linux/install`. See the [RD-016 guide](docs/rd-016-equipment.md)
+for the main menu, modular belt, hotkeys, checkpoints, and Engineering Test Hall playtesting.

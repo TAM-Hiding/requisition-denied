@@ -2,6 +2,7 @@ class_name BridgeCrane
 extends Node3D
 ## OC-01's original powered axes pay out a tension-only suspension in world space.
 
+signal endstop_contact(axis: StringName, signed_speed: float)
 signal rig_disconnected(reason: String)
 
 const NOMINAL_CAPACITY_KG := 50000
@@ -27,12 +28,14 @@ const NOMINAL_CAPACITY_KG := 50000
 @export var bridge_impact_speed := 1.25
 @export var trolley_impact_speed := 0.98
 
+var audio := CraneAudio.new()
 var geometry: CraneGeometry
 var maintenance: CraneMaintenance
 var bridge: CraneTravelAxis
 var trolley: CraneTravelAxis
 var suspension: CraneSuspension
 var hook: CraneHook
+var load_obstruction := CraneLoadObstruction.new()
 var rigging: CraneRigging
 var fastening_system: FasteningSystem
 var mass_properties := LiftMassProperties.new()
@@ -42,6 +45,8 @@ var _bridge_demand := 0.0
 var _precise := false
 var _hoist_precise := false
 var _obstruction_time := 0.0
+var _second_target: WeakRef
+var _second_point := Vector3.ZERO
 var _rig_target: WeakRef
 var _rig_point := Vector3.ZERO
 var _rig_refresh_time := 0.0
@@ -70,6 +75,7 @@ func configure(hall: Node3D) -> void:
 	maintenance.name = "Maintenance"
 	add_child(maintenance)
 	maintenance.configure(geometry.component_anchors)
+	audio.configure(geometry.component_anchors)
 	maintenance.install_service_access(hall)
 
 
@@ -104,24 +110,107 @@ func rigged_body() -> RigidBody3D:
 	return rigging.load_body if rigging.is_attached() else null
 
 
+func structural_lift_issue(body: PhysicsBody3D) -> String:
+	if not is_instance_valid(body) or not is_instance_valid(fastening_system):
+		return ""
+	var support := fastening_system.structural_anchor(body)
+	if support == null:
+		return ""
+	var label := String(support.name).capitalize()
+	if support is InteractableObject and support.definition != null:
+		label = support.definition.display_name
+	return "Structurally anchored to %s. Remove the connecting fasteners before lifting." % label
+
 func rig_candidate(body: RigidBody3D, world_point: Vector3) -> String:
 	if not is_instance_valid(body) or body == hook or not world_point.is_finite():
 		return "Choose a physical load and attachment point."
+	var anchor_issue := structural_lift_issue(body)
+	if not anchor_issue.is_empty():
+		return anchor_issue
 	var properties := mass_properties.resolve(body)
 	if not properties.is_liftable():
-		return "Load is fixed or its mass is unknown."
+		var root_body := properties.root as InteractableObject
+		if root_body and (root_body.state == InteractableObject.State.MOVING or (root_body.state == InteractableObject.State.CARRIED and is_instance_valid(root_body.support_carrier))):
+			return "Assembly under manipulation. Release the workpiece before rigging."
+		if root_body and root_body.freeze:
+			return "Invalid load state: the physical root is frozen."
+		if properties.solver_member_count != properties.members.size():
+			return "Invalid load state: assembly and physical member counts differ."
+		return "Load is fixed, unavailable or has no verified physical mass."
 	if properties.mass_kg > NOMINAL_CAPACITY_KG:
 		return "Load exceeds OC-01 rated capacity."
 	return ""
 
 
-func attach_load(body: RigidBody3D, world_point: Vector3) -> String:
+static func eye_marker(body: RigidBody3D) -> Marker3D:
+	return body.get_node_or_null("LiftingEyePoint") as Marker3D if is_instance_valid(body) else null
+
+static func leg_capacity(body: RigidBody3D) -> float:
+	if body is VehicleModule and eye_marker(body):
+		return clampf(body.rated_capacity_kg * 9.80665, 0.0, CraneRigging.FULL_LEG_N)
+	return CraneRigging.FULL_LEG_N
+
+func lift_diagnostic(target: PhysicsBody3D) -> String:
+	if not is_instance_valid(target):
+		return "No physical load selected."
+	var anchor := structural_lift_issue(target)
+	if not anchor.is_empty():
+		return anchor
+	var body := target as RigidBody3D
+	if body == null:
+		return "Fixed Facility surface."
+	var issue := rig_candidate(body, body.global_position)
+	if not issue.is_empty():
+		return issue
+	var info := mass_properties.resolve(body)
+	if info.root != rigged_body():
+		return "Ready to rig (sleeping)." if info.root.sleeping else "Ready to rig."
+	var snag := load_obstruction.message()
+	if not snag.is_empty():
+		return snag
+	return "Connected · %.2f kN resultant" % (rigging.tension_newtons / 1000.0)
+
+func attach_load(body: RigidBody3D, world_point: Vector3, other: RigidBody3D = null,
+		other_world := Vector3.ZERO, extra_slack := 0.0) -> String:
 	var issue := rig_candidate(body, world_point)
 	if not issue.is_empty():
 		return issue
 	var info := mass_properties.resolve(body)
+	if eye_marker(body):
+		world_point = eye_marker(body).global_position
+	var limit := leg_capacity(body)
+	var paid := 0.0
+	if other != null:
+		issue = rig_candidate(other, other_world)
+		if not issue.is_empty():
+			return issue
+		if mass_properties.resolve(other).root != info.root:
+			return "Select two points on the same connected assembly."
+		if eye_marker(other):
+			other_world = eye_marker(other).global_position
+		if not is_finite(extra_slack) or extra_slack < 0.0 or extra_slack > 1.0:
+			return "Second-leg adjustment must be within 0–1 m."
+		var distance := hook_attachment().origin.distance_to(other_world)
+		if distance > rigging.connect_distance_m or other_world.y > hook_attachment().origin.y + 0.06 or other_world.distance_to(world_point) < CraneRigging.MIN_SPREAD:
+			return "Separate both points and position the hook within reach above them."
+		paid = clampf(distance + rigging.initial_slack_m, rigging.minimum_length_m, rigging.connect_distance_m) + extra_slack
+		if paid > rigging.connect_distance_m:
+			return "Second-leg length exceeds the 5 m reach."
+		limit += leg_capacity(other)
+	if info.mass_kg * 9.80665 > limit + 0.001:
+		return "Load exceeds the selected lifting eye capacity."
 	issue = rigging.attach(hook, hook_attachment().origin, info.root, world_point, info.mass_kg, info.local_center)
 	if issue.is_empty():
+		rigging.first_limit_n = leg_capacity(body)
+		if other != null:
+			issue = rigging.add_leg(other_world, paid, leg_capacity(other))
+			if not issue.is_empty():
+				rigging.detach()
+				return issue
+			_second_target = weakref(other)
+			_second_point = other.to_local(other_world)
+		else:
+			_second_target = null
 		_rig_target = weakref(body)
 		_rig_point = body.to_local(world_point)
 		_rig_refresh_time = 0.0
@@ -132,7 +221,9 @@ func detach_load() -> String:
 	if not rigging.is_attached():
 		return "No strap is connected."
 	rigging.detach()
+	load_obstruction.reset()
 	_rig_target = null
+	_second_target = null
 	return ""
 
 
@@ -143,6 +234,16 @@ func outlet_position() -> Vector3:
 func swing_angle() -> float:
 	return _swing_angle_at(outlet_position())
 
+
+func bridle_readout() -> String:
+	if rigging.second_length_m <= 0:
+		return ""
+	return "A %.2f m  %s   B %.2f m  %s" % [
+		rigging.length_m, _leg_state(rigging.first_tension_n, rigging.slack_m),
+		rigging.second_length_m, _leg_state(rigging.second_tension_n, rigging.second_slack_m)]
+
+func _leg_state(newtons: float, slack: float) -> String:
+	return "%.2f kN" % (newtons / 1000.0) if newtons > 1.0 else "slack %.2f m" % slack
 
 func status_text() -> String:
 	var text := "OC-01 / CONNECTED\nBRIDGE  %s    TROLLEY  %s\nHOOK TARGET  %.2f m    %s" % [
@@ -155,8 +256,13 @@ func status_text() -> String:
 		text += "\nHOOK PATH OBSTRUCTED"
 	if swing_angle() >= deg_to_rad(normal_angle_degrees):
 		text += "\nSWING  %.0f°" % rad_to_deg(swing_angle())
-	if rigging.is_attached():
+	if rigging.second_length_m > 0:
+		text += "\n" + bridle_readout()
+	elif rigging.is_attached():
 		text += "\nSTRAP  %s" % ("TAUT" if rigging.slack_m < 0.03 else "SLACK")
+	var obstruction := load_obstruction.message()
+	if rigging.is_attached() and not obstruction.is_empty():
+		text += "\n" + obstruction
 	var warning := maintenance.status_text()
 	return text if warning.is_empty() else text + "\n" + warning
 
@@ -189,10 +295,16 @@ func _physics_process(delta: float) -> void:
 			or absf(suspension.target - suspension.height) > 0.01):
 		_obstruction_time = 0.8
 	_limit_outward_swing(anchor, delta)
+	geometry.festoon.accelerate(delta, Vector2(trolley.velocity - previous_velocity.x, bridge.velocity - previous_velocity.z) / delta)
 	_present()
+	audio.tick(self, delta)
 
 
 func _step_motor(delta: float, distance: float) -> void:
+	if load_obstruction.stop_raising(self, delta):
+		suspension.velocity = 0.0
+		suspension.request_height(suspension.height)
+		return
 	var direction := signf(suspension.target - suspension.height)
 	var can_raise := maintenance.motion_allowed(&"hoist", 1.0)
 	var can_lower := maintenance.motion_allowed(&"hoist", -1.0)
@@ -223,6 +335,8 @@ func _advance_horizontal(axis: CraneTravelAxis, id: StringName, demand: float, m
 			command *= 1.0 - smoothstep(deg_to_rad(soft_angle_degrees), deg_to_rad(maximum_angle_degrees), angle)
 			_obstruction_time = 0.8
 	var impact := axis.advance(delta, command, max_speed, acceleration, braking, can_move)
+	if not is_zero_approx(impact):
+		endstop_contact.emit(id, impact)
 	if absf(impact) >= impact_speed:
 		maintenance.register_impact(id, 1 if impact > 0.0 else -1, absf(impact))
 
@@ -251,7 +365,11 @@ func _outward_step_clear(next: Vector3) -> bool:
 func _chain_path_clear(next: Vector3, moving_inward: bool) -> bool:
 	# The chain has no collision bodies and cannot wrap around structural steel.
 	var eye := hook.to_global(Vector3.UP * 0.23)
-	var query := PhysicsRayQueryParameters3D.create(next, eye, 1, [hook.get_rid()])
+	# The chain originates in this trolley's housing. Ignore the owning
+	# crane while retaining checks against the surrounding structure.
+	var excluded: Array[RID] = [hook.get_rid()]
+	excluded.append_array(geometry.moving_supports)
+	var query := PhysicsRayQueryParameters3D.create(next, eye, 1, excluded)
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(query)
 	if hit.is_empty():
@@ -297,7 +415,24 @@ func _refresh_rig(delta: float) -> void:
 		return
 	var info := mass_properties.resolve(member)
 	if not info.is_liftable() or info.mass_kg > NOMINAL_CAPACITY_KG:
-		_release_changed_load("Rigging released. The assembly is now fixed or ineligible.")
+		var issue := structural_lift_issue(member)
+		_release_changed_load("Rigging released. " + (issue if not issue.is_empty() else "The assembly is now fixed or ineligible."))
+		return
+	if rigging.second_length_m > 0:
+		var other := _second_target.get_ref() as RigidBody3D if _second_target != null else null
+		if other == null or mass_properties.resolve(other).root != info.root or info.root != rigging.load_body:
+			_release_changed_load("Bridle released. The selected points no longer share their suspended assembly.")
+			return
+	var rating := rigging.first_limit_n + (rigging.second_limit_n if rigging.second_length_m > 0 else 0.0)
+	if info.mass_kg * 9.80665 > rating + 0.001:
+		_release_changed_load("Rigging released. The assembly exceeds the selected lifting capacity.")
+		return
+	# If a rated leg remains fully loaded while stretching well past its paid
+	# length, open the arrangement before the load can hang from an invisible line.
+	if _leg_overstretched(rigging.load_point(), rigging.length_m, rigging.first_tension_n, rigging.first_limit_n) \
+			or (rigging.second_length_m > 0 and _leg_overstretched(rigging.load_body.to_global(rigging.second_local),
+				rigging.second_length_m, rigging.second_tension_n, rigging.second_limit_n)):
+		_release_changed_load("Rigging released. Sling tension exceeded the available lifting capacity.")
 		return
 	if info.root != rigging.load_body:
 		if not rigging.rebind_load(info.root, member.to_global(_rig_point), info.mass_kg, info.local_center):
@@ -305,6 +440,11 @@ func _refresh_rig(delta: float) -> void:
 		return
 	rigging.update_load_properties(info.mass_kg, info.local_center)
 
+
+func _leg_overstretched(point: Vector3, length: float, tension: float, limit: float) -> bool:
+	if rigging.second_length_m == 0 and limit >= CraneRigging.FULL_LEG_N:
+		return false
+	return tension >= limit * 0.995 and rigging.hook_point().distance_to(point) - length > 0.12
 
 func _release_changed_load(reason: String) -> void:
 	detach_load()

@@ -147,8 +147,11 @@ func run() -> void:
 		ui.advance_hold(0.4)
 		input_action(&"interact", false)
 		check(wrench.state == InteractableObject.State.STOWED and not ui.menu_open, "Long E stows without tap menu")
-		input_action(&"equip_first", true)
-		check(equipment.held_item() == wrench, "1 retrieves through input")
+		ui.inventory.show_inventory(ui.hud)
+		ui.inventory.select_item(wrench)
+		ui.inventory.perform_action(0)
+		ui.inventory.hide_inventory()
+		check(equipment.held_item() == wrench, "Satchel inventory equips a stored wrench")
 		# Focus loss cancels pending tap/hold and releases environmental control.
 		input_action(&"interact", true)
 		ui._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)

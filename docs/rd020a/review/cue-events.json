@@ -1,0 +1,226 @@
+{
+  "coolant-cycle": [
+    [
+      "switch",
+      "/root/Facility/EngineeringTestHall/WestServiceWall/Disconnect",
+      "(-8.835001, 1.48, 16.46)"
+    ],
+    [
+      "motor_start",
+      "/root/Facility/EngineeringTestHall/WestServiceWall/PumpMotor",
+      "(-8.459001, 3.06, 21.03)"
+    ],
+    [
+      "coolant",
+      "/root/Facility/EngineeringTestHall/WestServiceWall/PumpMotor",
+      "(-8.458829, 3.060064, 21.03)"
+    ],
+    [
+      "switch",
+      "/root/Facility/EngineeringTestHall/WestServiceWall/Disconnect",
+      "(-8.835001, 1.48, 16.46)"
+    ],
+    [
+      "motor_stop",
+      "/root/Facility/EngineeringTestHall/WestServiceWall/PumpMotor",
+      "(-8.458366, 3.063793, 21.03)"
+    ],
+    [
+      "settle",
+      "/root/Facility/FacilityAudio/DeepVent",
+      "(7.8, 6.2, 28.1)"
+    ]
+  ],
+  "equipment": [
+    [
+      "tool_stow",
+      "/root/Facility/Otis",
+      "(-0.049509, 1.002016, -4.239188)"
+    ],
+    [
+      "dock_out",
+      "/root/Facility/Otis",
+      "(0.204909, 0.604727, -4.070111)"
+    ],
+    [
+      "dock_in",
+      "/root/Facility/Otis",
+      "(0.204909, 0.604727, -4.070111)"
+    ],
+    [
+      "tool_draw",
+      "/root/Facility/Otis",
+      "(-0.049509, 1.002016, -4.239188)"
+    ]
+  ],
+  "extractor-cycle": [
+    [
+      "switch",
+      "/root/Facility/EngineeringTestHall/RearVentilationExchange/Disconnect",
+      "(-4.56, 4.84, 30.269)"
+    ],
+    [
+      "motor_start",
+      "/root/Facility/EngineeringTestHall/RearVentilationExchange/ExtractorRotor",
+      "(-1.7, 7.4, 30.194)"
+    ],
+    [
+      "extractor",
+      "/root/Facility/EngineeringTestHall/RearVentilationExchange/ExtractorRotor",
+      "(-1.7, 7.4, 30.194)"
+    ],
+    [
+      "switch",
+      "/root/Facility/EngineeringTestHall/RearVentilationExchange/Disconnect",
+      "(-4.56, 4.84, 30.269)"
+    ],
+    [
+      "motor_stop",
+      "/root/Facility/EngineeringTestHall/RearVentilationExchange/ExtractorRotor",
+      "(-1.7, 7.4, 30.194)"
+    ]
+  ],
+  "generator-cycle": [
+    [
+      "switch",
+      "/root/Facility/ChamberDistribution/Disconnect",
+      "(-5.702001, 1.56, -3.92)"
+    ],
+    [
+      "generator_start",
+      "/root/Facility/Floor/FacilityMounts/floor_anchors/Generator/CoolingFan",
+      "(2.22, 0.812, -1.902)"
+    ],
+    [
+      "generator",
+      "/root/Facility/Floor/FacilityMounts/floor_anchors/Generator/CoolingFan",
+      "(2.22, 0.812, -1.902)"
+    ],
+    [
+      "switch",
+      "/root/Facility/ChamberDistribution/Disconnect",
+      "(-5.702001, 1.56, -3.92)"
+    ],
+    [
+      "motor_stop",
+      "/root/Facility/Floor/FacilityMounts/floor_anchors/Generator/CoolingFan",
+      "(2.22, 0.812, -1.902)"
+    ]
+  ],
+  "hammer-concrete": [
+    [
+      "hammer_concrete",
+      "/root/Facility/EngineeringTestHall/Shell/SlabCollider",
+      "(-1.479091, 0.0, 14.36519)"
+    ],
+    [
+      "hammer_concrete",
+      "/root/Facility/EngineeringTestHall/Shell/SlabCollider",
+      "(-1.482755, -0.0, 14.59082)"
+    ],
+    [
+      "hammer_concrete",
+      "/root/Facility/EngineeringTestHall/Shell/SlabCollider",
+      "(-1.477722, 0.0, 14.59767)"
+    ]
+  ],
+  "hammer-steel": [
+    [
+      "hammer_steel",
+      "/root/Facility/EngineeringTestHall/Mezzanine/Deck",
+      "(-7.033417, 3.35, 29.384)"
+    ],
+    [
+      "hammer_steel",
+      "/root/Facility/EngineeringTestHall/Mezzanine/Deck",
+      "(-7.033417, 3.35, 29.384)"
+    ],
+    [
+      "hammer_steel",
+      "/root/Facility/EngineeringTestHall/Mezzanine/Deck",
+      "(-7.033417, 3.35, 29.384)"
+    ]
+  ],
+  "pump-01m": [],
+  "pump-08m": [],
+  "pump-24m": [],
+  "pump-adjacent-room": [],
+  "pump-minus12": [],
+  "pump-muted": [],
+  "pump-off": [],
+  "pump-side--2": [],
+  "pump-side-2": [],
+  "walk-concrete": [
+    [
+      "step_concrete",
+      "/root/Facility/Otis",
+      "(-1.6, -0.0, 17.03829)"
+    ],
+    [
+      "step_concrete",
+      "/root/Facility/Otis",
+      "(-1.4, -0.0, 15.92873)"
+    ],
+    [
+      "step_concrete",
+      "/root/Facility/Otis",
+      "(-1.6, -0.0, 14.81917)"
+    ]
+  ],
+  "walk-grate": [
+    [
+      "step_grate",
+      "/root/Facility/Otis",
+      "(7.05, 0.593515, 19.77388)"
+    ],
+    [
+      "step_grate",
+      "/root/Facility/Otis",
+      "(7.25, 1.176032, 20.88675)"
+    ],
+    [
+      "step_grate",
+      "/root/Facility/Otis",
+      "(7.05, 1.758549, 21.99961)"
+    ]
+  ],
+  "walk-steel": [
+    [
+      "step_steel",
+      "/root/Facility/Otis",
+      "(-2.961724, 3.35, 29.284)"
+    ],
+    [
+      "step_steel",
+      "/root/Facility/Otis",
+      "(-4.071288, 3.35, 29.484)"
+    ],
+    [
+      "step_steel",
+      "/root/Facility/Otis",
+      "(-5.180855, 3.35, 29.284)"
+    ],
+    [
+      "step_steel",
+      "/root/Facility/Otis",
+      "(-6.290423, 3.35, 29.484)"
+    ]
+  ],
+  "hammer-sheet": [
+    [
+      "hammer_sheet",
+      "/root/Facility/Floor/FacilityMounts/floor_anchors/Generator/Assembly/access_panel/@RigidBody3D@709",
+      "(3.21, 0.831889, -1.4875)"
+    ],
+    [
+      "hammer_sheet",
+      "/root/Facility/Floor/FacilityMounts/floor_anchors/Generator/Assembly/access_panel/@RigidBody3D@709",
+      "(3.21, 0.831889, -1.4875)"
+    ],
+    [
+      "hammer_sheet",
+      "/root/Facility/Floor/FacilityMounts/floor_anchors/Generator/Assembly/access_panel/@RigidBody3D@709",
+      "(3.21, 0.831889, -1.4875)"
+    ]
+  ]
+}

@@ -77,20 +77,22 @@ func concurrent_work() -> void:
 		"Empty rays reject fastening")
 	var single := system.probe(Vector3(3.3, 1.4, 3.3), Vector3.BACK, 2.0)
 	check(single.issue == "NO SECONDARY MATERIAL IN CONTACT", "Air gap rejects two visible bodies")
-	check(actor.equipment.pick_up(tool).ok and actor.equipment.stow().ok, "Tool can be stored before grabbing a part")
+	var bench: WorkshopEquipmentBench = facility.equipment_bench
+	var workshop := actor.equipment.workshop
+	var holster := bench.registry[WorkshopEquipmentBench.UNI_HOLSTER] as WorkshopWearable
+	check(actor.equipment.pick_up(bench.packed_belt).ok and workshop.wear(bench.packed_belt).is_empty(),
+		"Equip the configured belt")
+	check(workshop.choose(2).is_empty() and actor.equipment.drop().ok,
+		"Free the holster for the original test tool")
+	check(actor.equipment.pick_up(tool).ok and workshop.store_in(tool, holster).is_empty(),
+		"Tool can be holstered before grabbing a part")
 	actor.camera.look_at(panel.global_position)
 	check(actor.placement.begin_world(panel), "A lightweight panel enters precision manipulation")
 	actor.placement.set_physics_process(false)
 	panel.global_position = Vector3(3.3, 1.4, 4.47)
 	var pinned := panel.global_transform
 	var ui := facility.get_node("InteractionUI")
-	var equip := InputEventAction.new()
-	equip.action = &"equip_first"
-	equip.pressed = true
-	if DisplayServer.get_name() != "headless":
-		check(ui.handle_fastening_input(equip), "Equipment input is routed while precision manipulation is active")
-	else:
-		actor.equipment.equip_first()
+	ui.use_equipment_hotkey(2)
 	check(actor.equipped_tool() == tool and actor.placement.is_grabbing() and panel.global_transform == pinned,
 		"Equipping while grabbing preserves the workpiece")
 	var aim := InputEventAction.new()
@@ -280,6 +282,8 @@ func rig() -> void:
 	var bolt := install(approach, Vector3(-3.105, 0.05, -0.5) - approach, 2)
 	await frames(4)
 	check(crate.fastened and system.physics_root(crate) == facility.get_node("Floor"), "Thin crate skid supports direct floor attachment")
+	check(facility.overhead_crane.rig_candidate(crate, crate.global_position).contains("Structurally anchored to Floor"),
+		"The strap identifies the existing floor connection before attempting a lift")
 	var closed_rod_length := ram.rod_sleeve.scale.y + ram.rod_core.scale.y
 	ram.travel = 1.70
 	ram.face.position.x = ram.travel
@@ -447,13 +451,14 @@ func repeated_construction() -> void:
 		var at := Vector3(3.3 + 0.025 * (cycle % 3), 1.40, 4.52)
 		var initial := Transform3D(Basis(Vector3.BACK, -0.22 + 0.02 * cycle), at)
 		panel.global_transform = initial
-		backing.global_transform = Transform3D(Basis.IDENTITY, at + Vector3.BACK * 0.128)
+		var bore_spacing := 0.126 if cycle == 1 else 0.128
+		backing.global_transform = Transform3D(Basis.IDENTITY, at + Vector3.BACK * bore_spacing)
 		for body in [panel, backing]:
 			body.linear_velocity = Vector3.ZERO
 			body.angular_velocity = Vector3.ZERO
 		await frames(2)
 		if reverse:
-			ui.handle_fastening_input(action(&"equip_first"))
+			ui.use_equipment_hotkey(1)
 		actor.camera.look_at(panel.global_position)
 		placement.press_drop(1000000)
 		placement.release_drop(1300000)
@@ -462,8 +467,8 @@ func repeated_construction() -> void:
 		if not placement.is_grabbing():
 			break
 		if reverse:
-			ui.handle_fastening_input(action(&"equip_first"))
-		check(actor.equipped_tool() == tool, "1 equips the tool during cycle %d" % cycle)
+			ui.use_equipment_hotkey(2)
+		check(actor.equipped_tool() == tool, "2 retrieves the holstered tool during cycle %d" % cycle)
 		var original_pose := panel.global_transform
 		var original_range := placement.distance
 		placement.adjust_distance(1)
@@ -493,8 +498,13 @@ func repeated_construction() -> void:
 			await frames(2)
 		var committed := tool.use(actor.camera, actor)
 		var group := system.between(panel, backing)
+		var expected_pose := original_pose
+		if cycle == 1:
+			expected_pose.origin += Vector3.BACK * (0.006-FastenerSeating.FACE_CLEARANCE)
+			check(committed.contains("SEATED") and panel.collision_layer == 0,
+				"Lifted preview seats during handoff and becomes a physical compound follower")
 		check(committed.begins_with("INSTALLED") and group != null and panel.fastened and not placement.is_active()
-			and panel.global_transform.is_equal_approx(original_pose), "Commit transfers the exact pose once: " + committed)
+			and panel.global_transform.is_equal_approx(expected_pose), "Commit transfers the verified pose once: " + committed)
 		if group == null:
 			placement.cancel()
 			break
@@ -550,6 +560,7 @@ func pose_and_gusset() -> void:
 	gusset.global_position = Vector3(-4.10, 0.011, 3.60)
 	var model := gusset.get_children().filter(func(child: Node) -> bool: return child is MeshInstance3D)[0] as MeshInstance3D
 	var mesh := model.mesh
+	var finish := model.material_override as ShaderMaterial
 	var hull := gusset.get_node("CollisionShape3D").shape as ConvexPolygonShape3D
 	var faces := mesh.get_faces()
 	var top_visible := false
@@ -557,18 +568,20 @@ func pose_and_gusset() -> void:
 		if faces[offset].y > 0 and faces[offset + 1].y > 0 and faces[offset + 2].y > 0:
 			top_visible = (faces[offset + 2] - faces[offset]).cross(faces[offset + 1] - faces[offset]).y > 0
 	check(top_visible and hull.points.size() == 6 and faces.size() == 24
-		and model.material_override.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED,
+		and finish != null and finish.shader == ScrapSupply.STOCK_SHADER
+		and is_zero_approx(model.transparency) and not finish.shader.code.contains("ALPHA"),
 		"Gusset is an opaque outward-wound prism with matching hull")
 	actor.global_position = Vector3(-3.65, 0.01, 4.7)
 	await frames(3)
 	actor.camera.look_at(gusset.global_position)
-	check(actor.placement.begin_world(gusset) and model.mesh == mesh, "Held gusset keeps the original model")
+	check(actor.placement.begin_world(gusset) and model.mesh == mesh and model.material_override == finish
+		and is_zero_approx(model.transparency), "Held gusset keeps its original opaque model")
 	actor.placement.cancel()
 	gusset.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.55, 0.026, 2.7))
 	await frames(3)
 	var bolt := install(Vector3(0.50, 1.3, 2.65), Vector3.DOWN)
-	check(gusset.fastened and model.mesh == mesh, "Installed gusset has the same triangle")
-	check(system.remove(bolt) and not gusset.fastened and model.mesh == mesh, "Detached gusset has the same triangle")
+	check(gusset.fastened and model.mesh == mesh and model.material_override == finish, "Installed gusset has the same triangle and finish")
+	check(system.remove(bolt) and not gusset.fastened and model.mesh == mesh and model.material_override == finish, "Detached gusset has the same triangle and finish")
 
 	actor.global_position = Vector3(1.0, 0.02, 3.30)
 	await frames(3)
@@ -678,7 +691,9 @@ func terminal_preferences() -> void:
 	var screen := station.screen_ui
 	screen.show_section("Settings")
 	var panel := screen.settings_panel
-	check(panel.visible and panel.tabs.get_child_count() == 4, "CRT Settings exposes all four pages")
+	check(panel.visible and panel.tabs.get_child_count() == 6
+		and (panel.tabs.get_child(4) as Button).text == "AUDIO"
+		and (panel.tabs.get_child(5) as Button).text == "AURORA", "CRT Settings exposes the Audio and Aurora pages")
 	panel.show_settings(1)
 	check(panel.pages[1].visible and panel.fields.has("snap_distance_m") and panel.fields.has("snap_duration_seconds"),
 		"Mechanical fields remain accessible")

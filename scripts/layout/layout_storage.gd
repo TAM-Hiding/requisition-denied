@@ -18,7 +18,10 @@ static func encode(records: Array[Dictionary]) -> String:
 	if not _validate_records(records).is_empty():
 		return ""
 	var entries: Array[Dictionary] = []
-	for record in records:
+	# Godot 4.7.2 can corrupt JSON when parallel encoders read the same
+	# read-only dictionary. Give each writer its own metadata and units.
+	for source in records:
+		var record := source.duplicate(true)
 		entries.append({
 			"id": String(record.id),
 			"type": String(record.type),
@@ -31,7 +34,7 @@ static func encode(records: Array[Dictionary]) -> String:
 	return JSON.stringify({
 		"schema_version": SCHEMA_VERSION,
 		"coordinate_space": COORDINATE_SPACE,
-		"units": UNITS,
+		"units": UNITS.duplicate(),
 		"records": entries,
 	}, "\t", true, true) + "\n"
 
@@ -130,7 +133,7 @@ static func _validate_records(records: Array[Dictionary]) -> String:
 			return "%s has a duplicate ID: %s." % [label, id]
 		ids[id] = true
 		var type: Variant = record.get("type")
-		if not _nonempty_text(type) or LayoutCatalog.definition(String(type)).is_empty():
+		if not _nonempty_text(type) or not LayoutCatalog.DEFINITIONS.has(String(type)):
 			return "%s has an unknown catalog type." % label
 		var position: Variant = record.get("position")
 		if not position is Vector3 or not position.is_finite() or position.y < 0.0:
@@ -176,7 +179,7 @@ static func _json_value(value: Variant, depth: int) -> bool:
 		return true
 	if value is Dictionary:
 		for key: Variant in value:
-			if not (key is String or key is StringName) or not _json_value(value[key], depth + 1):
+			if not (key is String or key is StringName) or not _json_value(value.get(key), depth + 1):
 				return false
 		return true
 	return false

@@ -4,6 +4,7 @@ extends Node
 signal feedback(message: String)
 signal changed
 var container: InventoryContainer
+var workshop: WorkshopEquipment
 var world_drops := WorldDropPlacement.new()
 var dumping := false
 @export var dump_stagger_frames := 3
@@ -16,6 +17,9 @@ var presentation: HeldItemPresentation
 var _world_parent: Node3D
 @onready var actor: OtisController = get_parent() as OtisController
 @onready var anchor: Node3D = actor.get_node("Camera3D/EquipmentAnchor")
+
+func rig() -> WayfarerRig:
+	return actor.get_node("ICF01_Wayfarer") as WayfarerRig
 
 func held_item() -> InteractableObject:
 	return _held
@@ -33,6 +37,9 @@ func _ready() -> void:
 	presentation.name = "HeldPresentation"
 	add_child(presentation)
 	presentation.configure(actor, anchor)
+	workshop = WorkshopEquipment.new()
+	workshop.equipment = self
+	add_child(workshop)
 
 func result(ok: bool, message: String) -> Dictionary:
 	feedback.emit(message)
@@ -47,14 +54,18 @@ func pick_up(item: InteractableObject) -> Dictionary:
 		return result(false, "Finish emptying the satchel first.")
 	if not is_instance_valid(item) or item.fastened or item.mobility() != ObjectDefinition.Mobility.CARRYABLE or item.state != InteractableObject.State.WORLD or item.storage_owner != null or item.equipment_owner != null:
 		return result(false, "That object cannot be picked up.")
-	if _held != null or not item.compatible_equipment_slots().has(&"tool") or not slot_interfaces.has(&"tool"):
+	if _held != null or not item.can_hand_carry():
 		return result(false, "Free your active equipment slot first.")
+	if item.mass > actor.placement.available_capacity():
+		return result(false, "Insufficient free lift capacity. Unload equipment or move the object on the floor.")
 	_world_parent = actor.get_tree().current_scene as Node3D
 	if _world_parent == null:
 		return result(false, "No world available for equipment.")
-	_held = item
-	attach(item)
-	return result(true, "Equipped %s. Hold E to stow; G to drop." % item.definition.display_name)
+	var pickup_position := item.global_position
+	equip_from_storage(item)
+	FacilitySound.play(actor, &"pickup", 0.57, pickup_position)
+	var verb := "Equipped" if equipment_slot(item) == &"tool" else "Carrying"
+	return result(true, "%s %s. Hold E to stow; G to drop." % [verb, item.definition.display_name])
 
 func attach(item: InteractableObject) -> void:
 	item.equipment_owner = self
@@ -74,7 +85,8 @@ func inventory_mass_kg() -> float:
 	return container.mass_kg()
 
 func equipped_mass_kg() -> float:
-	return _held.mass if is_instance_valid(_held) else 0.0
+	var socket_mass := workshop.thigh_socket.mass if is_instance_valid(workshop.thigh_socket) else 0.0
+	return socket_mass + (_held.mass if is_instance_valid(_held) else 0.0) + (workshop.belt.mass if workshop.available() else 0.0)
 
 func store_world(item: InteractableObject) -> Dictionary:
 	if is_instance_valid(item) and item.has_meta(CraneRigging.ATTACHED_META):
@@ -84,6 +96,8 @@ func store_world(item: InteractableObject) -> Dictionary:
 	if actor.placement.is_active():
 		return result(false, "Place or cancel the manipulated object first.")
 	var issue := container.insert(item)
+	if issue.is_empty():
+		FacilitySound.play(actor, &"tool_stow", 0.48, rig().satchel_visual.global_position)
 	return result(issue.is_empty(), "Stored %s." % item.definition.display_name if issue.is_empty() else issue)
 
 func stow() -> Dictionary:
@@ -96,17 +110,21 @@ func stow() -> Dictionary:
 	var item := _held
 	if item.state != InteractableObject.State.HELD or item.equipment_owner != self:
 		return result(false, "Equipment ownership unavailable.")
-	var issue := container.admission(item)
-	if not issue.is_empty():
-		return result(false, issue)
-	if item is FasteningTool:
-		item.update_removal(0.0, false)
+	var issue := workshop.stow_hand()
+	return result(issue.is_empty(), "Stowed %s." % item.definition.display_name if issue.is_empty() else issue)
+
+func release_hand() -> void:
+	if _held is FasteningTool:
+		_held.update_removal(0.0, false)
+	actor.set_tool_aiming(false)
+	_held.equipment_owner = null
 	_held = null
-	item.equipment_owner = null
+	workshop.hand_origin = null
 	presentation.clear()
-	container.commit_insert(item)
-	container.changed.emit()
-	return result(true, "Stowed %s. Press 1 to retrieve." % item.definition.display_name)
+
+func equip_from_storage(item: InteractableObject) -> void:
+	_held = item
+	attach(item)
 
 func equipment_slot(item: InteractableObject) -> StringName:
 	for slot in item.compatible_equipment_slots():
@@ -115,6 +133,12 @@ func equipment_slot(item: InteractableObject) -> StringName:
 	return &""
 
 func equip_item(item: InteractableObject) -> Dictionary:
+	return take_stored(item, false)
+
+func carry_item(item: InteractableObject) -> Dictionary:
+	return take_stored(item, true)
+
+func take_stored(item: InteractableObject, carrying: bool) -> Dictionary:
 	if dumping:
 		return result(false, "Finish emptying the satchel first.")
 	if not actor.get_tree().current_scene is Node3D:
@@ -122,29 +146,13 @@ func equip_item(item: InteractableObject) -> Dictionary:
 	if placing or not container.accessible or not container.contains(item) or item.storage_owner != container \
 			or item.state != InteractableObject.State.STOWED or item.equipment_owner != null:
 		return result(false, "Stored equipment unavailable.")
-	if equipment_slot(item) != &"tool" or item.mobility() != ObjectDefinition.Mobility.CARRYABLE:
+	if not item.can_hand_carry() or (not carrying and equipment_slot(item) != &"tool"):
 		return result(false, "No compatible equipment slot.")
 	if actor.placement.is_active() and (not actor.placement.is_grabbing() or not item is FasteningTool):
 		return result(false, "Place or cancel the current object first.")
-	if _held != null:
-		var issue := container.admission(_held, item)
-		if not issue.is_empty():
-			return result(false, "Cannot store displaced equipment. " + issue)
-	# All checks precede the transfer. No signal is emitted until both owners
-	# and the scene hierarchy agree.
-	var displaced := _held
-	container.commit_remove(item)
-	if displaced != null:
-		if displaced is FasteningTool:
-			displaced.update_removal(0.0, false)
-		displaced.equipment_owner = null
-		presentation.clear()
-		container.commit_insert(displaced)
-	_world_parent = actor.get_tree().current_scene as Node3D
-	_held = item
-	attach(item)
-	container.changed.emit()
-	return result(true, "Equipped %s." % item.definition.display_name)
+	var issue := workshop.equip_stored(container, item, carrying)
+	var verb := "Carrying" if carrying else "Equipped"
+	return result(issue.is_empty(), "%s %s." % [verb, item.definition.display_name] if issue.is_empty() else issue)
 
 func first_equippable() -> InteractableObject:
 	for item in container.items():
@@ -269,15 +277,17 @@ func finish_placement(pose: Transform3D) -> Dictionary:
 		return result(false, "No object in placement mode.")
 	return release_to_world(pose, true)
 
-func restore_world(item: InteractableObject, pose: Transform3D, precision: bool) -> void:
-	var parent := actor.get_tree().current_scene as Node3D
+func restore_world(item: InteractableObject, pose: Transform3D, precision: bool, parent: Node3D = null) -> void:
+	if parent == null:
+		parent = actor.get_tree().current_scene as Node3D
+	item.process_mode = Node.PROCESS_MODE_INHERIT
 	item.reparent(parent)
 	item.top_level = false
 	item.global_transform = pose
 	item.state = InteractableObject.State.WORLD
 	item.equipment_owner = null
 	item.collision_layer = 1
-	item.collision_mask = 3
+	item.collision_mask = InteractableObject.WORLD_COLLISION_MASK
 	item.lock_rotation = not precision
 	item.freeze = false
 	item.sleeping = false
@@ -287,9 +297,10 @@ func restore_world(item: InteractableObject, pose: Transform3D, precision: bool)
 
 func release_to_world(pose: Transform3D, precision: bool) -> Dictionary:
 	var item := _held
+	release_hand()
 	restore_world(item, pose, precision)
-	_held = null
 	placing = false
-	presentation.clear()
+	if precision:
+		PhysicalContactSound.placed(item)
 	var verb := "Placed" if precision else "Dropped"
 	return result(true, "%s %s." % [verb, item.definition.display_name])

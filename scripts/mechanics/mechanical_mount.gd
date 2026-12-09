@@ -2,7 +2,12 @@ class_name MechanicalMount
 extends Node3D
 ## A fixed attachment retains the original live body and its children.
 @export var definition: MountDefinition
-var occupant: MechanicalComponent
+signal occupancy_changed
+var occupant: MechanicalComponent:
+	set(value):
+		if occupant != value:
+			occupant = value
+			occupancy_changed.emit()
 var pending: MechanicalComponent
 
 func _ready() -> void:
@@ -174,6 +179,10 @@ func _detach() -> String:
 	if not is_instance_valid(occupant):
 		return "Mount vacant."
 	var component := occupant
+	if component.service_panel != null:
+		var issue := component.service_panel.retention_issue()
+		if not issue.is_empty():
+			return issue
 	if component.fastened:
 		return "Remove freeform fasteners first."
 	if not is_instance_valid(component.loose_parent):

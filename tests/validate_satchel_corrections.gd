@@ -52,10 +52,10 @@ func run() -> void:
 	var ammo := tool.inventory_state()
 	var mass := eq.container.mass_kg()
 	screen.show_inventory(facility.get_node("InteractionUI").hud)
-	screen.toggle_view()
+	check(screen.bag.active, "T opens Bag View by default")
 	var bag := screen.bag
 	await frames(20)
-	check(screen._preview_column.visible == false and bag.size.x > 500, "Bag View temporarily borrows character preview space")
+	check(screen._preview_column.visible and bag.size.x > 390, "Bag View and chassis preview remain visible together")
 	var pointer := point_for(bag, wrench)
 	mouse(bag, MOUSE_BUTTON_RIGHT, true, pointer)
 	check(not bag.interior.plowing, "Stationary RMB begins a pending click")
@@ -86,7 +86,7 @@ func run() -> void:
 	preview_core = screen.preview.pivot.get_child(0)
 	var hand_path := rig.core.get_path_to(rig.limbs[1].hand)
 	check(eq.held_item() == null and absf((preview_core.get_node(shoulder_path) as Node3D).rotation.x) < 0.001
-		and (preview_core.get_node(hand_path) as Node3D).basis.is_equal_approx(WayfarerRig.resting_wrist(1)),
+		and (preview_core.get_node(hand_path) as Node3D).basis.is_equal_approx(WayfarerRig.standing_wrist(1)),
 		"Unequip immediately restores neutral preview arm and correct hand orientation")
 	check(tool.inventory_state() == ammo, "Direct context transfers preserve the actual magazine and grade")
 	screen.hide_inventory()
@@ -95,7 +95,7 @@ func run() -> void:
 	var gusset := facility.scrap_supply.dispense(17) as InteractableObject
 	check(gusset != null and eq.store_world(gusset).ok, "Dispenser-generated triangular gusset enters the same bag")
 	screen.show_inventory(facility.get_node("InteractionUI").hud)
-	screen.toggle_view()
+	check(screen.bag.active, "T opens Bag View by default")
 	bag = screen.bag
 	await frames(25)
 	var proxy: RigidBody3D = bag.interior.proxies[gusset]
@@ -155,7 +155,7 @@ func run() -> void:
 		and gusset.state == InteractableObject.State.WORLD and gusset.storage_owner == null,
 		"The dump closes inventory and releases the same physical gusset")
 	screen.show_inventory(facility.get_node("InteractionUI").hud)
-	screen.toggle_view()
+	check(screen.bag.active, "T opens Bag View by default")
 	bag = screen.bag
 	bag.orbiting = true
 	bag.view_tilt = 1.3
@@ -171,7 +171,7 @@ func run() -> void:
 	bag.advance_gestures(0.01)
 	screen.hide_inventory()
 	screen.show_inventory(facility.get_node("InteractionUI").hud)
-	screen.toggle_view()
+	check(screen.bag.active, "T opens Bag View by default")
 	bag.orbiting = true
 	bag.advance_gestures(0.01)
 	check(bag.bag_angle == 0, "Reopening cannot reuse an old inversion angle")

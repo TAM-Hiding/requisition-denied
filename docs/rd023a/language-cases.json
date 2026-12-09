@@ -1,0 +1,172 @@
+[
+  {
+    "case": "A seated joint",
+    "request": {
+      "observation_id": "obs-1",
+      "category": "fastener_installed",
+      "facts": [
+        "A Uni-Bolt seated in the assembly."
+      ],
+      "activity": "",
+      "recent": []
+    }
+  },
+  {
+    "case": "A crane service",
+    "request": {
+      "observation_id": "obs-2",
+      "category": "maintenance_complete",
+      "facts": [
+        "Maintenance work was completed at the crane service panel."
+      ],
+      "activity": "",
+      "recent": []
+    }
+  },
+  {
+    "case": "A second crane service",
+    "request": {
+      "observation_id": "obs-3",
+      "category": "maintenance_complete",
+      "facts": [
+        "Maintenance work was completed at the crane service panel.",
+        "I previously observed the same event here."
+      ],
+      "activity": "",
+      "recent": [
+        "That adjustment looks promising."
+      ]
+    }
+  },
+  {
+    "case": "A repair after an observed impact",
+    "request": {
+      "observation_id": "obs-4",
+      "category": "maintenance_complete",
+      "facts": [
+        "Maintenance work was completed at the crane service panel.",
+        "I previously observed a disturbance at this crane."
+      ],
+      "activity": "",
+      "recent": [
+        "The crane has my attention."
+      ]
+    }
+  },
+  {
+    "case": "A further crane impact",
+    "request": {
+      "observation_id": "obs-5",
+      "category": "crane_failure",
+      "facts": [
+        "There was an impact and a disturbance at the overhead crane.",
+        "I previously observed maintenance at this crane."
+      ],
+      "activity": "",
+      "recent": [
+        "That adjustment looks promising."
+      ]
+    }
+  },
+  {
+    "case": "Three similar impacts",
+    "request": {
+      "observation_id": "obs-6",
+      "category": "crane_failure",
+      "facts": [
+        "There was an impact and a disturbance at the overhead crane.",
+        "I have observed this event here repeatedly."
+      ],
+      "activity": "",
+      "recent": [
+        "Another interesting noise from the crane."
+      ]
+    }
+  },
+  {
+    "case": "A tipped vehicle",
+    "request": {
+      "observation_id": "obs-7",
+      "category": "vehicle_overturned",
+      "facts": [
+        "The wheeled chassis is tipped onto its side or back."
+      ],
+      "activity": "Possible activity: vehicle construction, inferred from wheel delivery and fastening.",
+      "recent": []
+    }
+  },
+  {
+    "case": "The same chassis upright again",
+    "request": {
+      "observation_id": "obs-8",
+      "category": "vehicle_seen",
+      "facts": [
+        "A wheeled chassis is in view.",
+        "I previously observed this chassis tipped over. It is upright now."
+      ],
+      "activity": "",
+      "recent": []
+    }
+  },
+  {
+    "case": "Cart moving while Otis works",
+    "request": {
+      "observation_id": "obs-9",
+      "category": "vehicle_moving",
+      "facts": [
+        "A wheeled chassis is moving."
+      ],
+      "activity": "Possible activity: vehicle construction, inferred from wheel delivery and fastening.",
+      "recent": []
+    }
+  },
+  {
+    "case": "A constructed lifting cage",
+    "request": {
+      "observation_id": "obs-10",
+      "category": "assembly_anchored",
+      "facts": [
+        "A Uni-Bolt joined a workpiece to a fixed support."
+      ],
+      "activity": "",
+      "recent": []
+    }
+  },
+  {
+    "case": "A familiar exterior",
+    "request": {
+      "observation_id": "obs-11",
+      "category": "investigation",
+      "facts": [
+        "I examined the exterior of nearby workshop equipment.",
+        "I previously observed the same event here."
+      ],
+      "activity": "",
+      "recent": []
+    }
+  },
+  {
+    "case": "Inactive Otis",
+    "request": {
+      "observation_id": "obs-12",
+      "category": "idle",
+      "facts": [
+        "Otis has remained in place for an extended interval."
+      ],
+      "activity": "",
+      "recent": []
+    }
+  },
+  {
+    "case": "An unseen fault",
+    "request": {
+      "observation_id": "obs-13",
+      "category": "mechanical_noise",
+      "facts": [
+        "A mechanical noise was audible nearby. Its cause was out of sight."
+      ],
+      "activity": "",
+      "recent": []
+    }
+  }
+]

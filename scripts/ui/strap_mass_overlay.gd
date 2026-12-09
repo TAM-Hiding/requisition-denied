@@ -9,6 +9,7 @@ const POINT_COLOR := Color("6edfe7")
 
 var center_marker: MeshInstance3D
 var vertical_line: MeshInstance3D
+var second_marker: MeshInstance3D
 var strap_marker: MeshInstance3D
 
 
@@ -16,6 +17,8 @@ func _ready() -> void:
 	top_level = true
 	center_marker = _sphere("MassCenter", 0.041)
 	strap_marker = _sphere("StrapPoint", 0.032)
+	second_marker = _sphere("SecondPoint", 0.032)
+	_finish(second_marker, Color("f8b573"), 0.90)
 	var shaft := CylinderMesh.new()
 	shaft.top_radius = 0.006
 	shaft.bottom_radius = 0.006
@@ -50,6 +53,7 @@ func clear_center() -> void:
 
 func clear_strap() -> void:
 	strap_marker.hide()
+	second_marker.hide()
 
 
 static func confidence_color(confidence: int) -> Color:

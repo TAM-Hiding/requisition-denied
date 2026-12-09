@@ -3,6 +3,7 @@ extends RefCounted
 ## Queries use the original collider and its local offset.
 const SWEEP_MARGIN := 0.008
 const RELEASE_MARGIN := 0.001
+const WORLD_CONTACT_EPSILON := 0.00002
 const PICKUP_LIMIT := 0.025
 const MAX_SLIDE_STEPS := 4
 const MOTION_EPSILON := 0.00001
@@ -74,9 +75,46 @@ func sweep_fractions(pose: Transform3D, motion: Vector3, margin: float) -> Vecto
 
 ## Check the real occupied volume without the manipulation margin.
 func physically_clear(pose: Transform3D) -> bool:
-	return clear(pose, 3, -RELEASE_MARGIN)
+	return clear(pose, 2, -RELEASE_MARGIN) and world_clear(pose)
 
-## Leave a resting contact using the physical shape before resuming padded placement.
+func release_clear(pose: Transform3D) -> bool:
+	# Retain the personal-space margin around Otis; only world fixtures may touch.
+	return clear(pose, 2) and world_clear(pose)
+
+func world_clear(pose: Transform3D) -> bool:
+	return clear(pose, 1, -RELEASE_MARGIN) or overlap_depth(pose) <= WORLD_CONTACT_EPSILON
+
+func overlap_depth(pose: Transform3D) -> float:
+	return penetration(pose).x
+
+## Peak depth and sum of manifold depths. A corner can improve along one
+## face while another face remains tangent to the requested direction.
+func penetration(pose: Transform3D) -> Vector2:
+	var depths := Vector2.ZERO
+	for part in shapes:
+		var params := query(pose, 1, -RELEASE_MARGIN, part)
+		var contacts := space.collide_shape(params, 32)
+		if contacts.size() >= 64 or (contacts.is_empty() and not space.intersect_shape(params, 1).is_empty()):
+			return Vector2(INF, INF)
+		for i in range(0, contacts.size(), 2):
+			var depth := contacts[i].distance_to(contacts[i + 1])
+			depths.x = maxf(depths.x, depth)
+			depths.y += depth
+	return depths
+
+func blocked_reason(pose: Transform3D) -> String:
+	if not clear(pose, 2):
+		return "Placement blocked by Otis. Step clear of the workpiece."
+	for part in shapes:
+		var hits := space.intersect_shape(query(pose, 1, -RELEASE_MARGIN, part), 1)
+		if not hits.is_empty():
+			var body := FasteningSystem.logical_body(hits[0].collider, hits[0].shape)
+			var label := String(body.name).capitalize()
+			if body is InteractableObject and body.definition != null:
+				label = body.definition.display_name
+			return "Placement blocked by %s. Move away from the intersecting surface." % label
+	return "Placement blocked."
+
 func depart_resting_pose(pose: Transform3D, displacement: Vector3) -> Transform3D:
 	if not physically_clear(pose):
 		return pose
@@ -190,7 +228,9 @@ static func _pickup_blocker(body: Object) -> String:
 func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform3D:
 	_contact_normal = Vector3.ZERO
 	if not clear(pose, mask):
-		return pose
+		if physically_clear(pose):
+			return depart_resting_pose(pose, displacement)
+		return withdraw_overlap(pose, displacement)
 	var parameters := PhysicsTestMotionParameters3D.new()
 	parameters.margin = SWEEP_MARGIN
 	parameters.max_collisions = MAX_SLIDE_STEPS
@@ -237,6 +277,58 @@ func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform
 		if displacement.dot(normal) < displacement.dot(_contact_normal):
 			_contact_normal = normal
 	return pose
+
+## A moving support may enter a held item between ticks. Only withdraw along
+## the operator's requested direction, away from every existing intersection.
+func withdraw_overlap(pose: Transform3D, displacement: Vector3) -> Transform3D:
+	var direction := displacement.normalized()
+	var travel := minf(displacement.length(), PICKUP_LIMIT)
+	var before := penetration(pose)
+	if before.x > PICKUP_LIMIT:
+		return pose
+	for part in shapes:
+		var contacts := space.collide_shape(query(pose, 3, -RELEASE_MARGIN, part), 32)
+		if contacts.size() >= 64:
+			return pose
+		# A tilted face can produce speculative manifold corners just
+		# outside the floor. Their reversed separation points out of the
+		# moving convex shape. Only penetrating corners constrain escape.
+		var local_interior := Vector3.ZERO
+		if part.shape is ConvexPolygonShape3D:
+			var hull := part.shape as ConvexPolygonShape3D
+			for vertex in hull.points:
+				local_interior += vertex
+			local_interior /= maxf(1, hull.points.size())
+		var interior := pose * part.transform * local_interior
+		for i in range(0, contacts.size(), 2):
+			var separation := contacts[i + 1] - contacts[i]
+			if separation.dot(interior - contacts[i]) <= 0.0:
+				continue
+			var depth := separation.length()
+			if depth <= MOTION_EPSILON:
+				continue
+			var projection := direction.dot(separation / depth)
+			if projection < -MOTION_EPSILON:
+				return pose
+	var motion := direction * travel
+	var end := pose.translated(motion)
+	if sweep_fractions(pose, motion, 0.0).x < 1.0 or not clear(end, 2):
+		return pose
+	if release_clear(end):
+		return end
+	# A small operator step may improve penetration without clearing it in
+	# one go. Keep every new shape owner out, including on the same compound.
+	var after := penetration(end)
+	if after.x > before.x + MOTION_EPSILON or after.y >= before.y - MOTION_EPSILON:
+		return pose
+	for part in shapes:
+		var existing := {}
+		for hit: Dictionary in space.intersect_shape(query(pose, 1, -RELEASE_MARGIN, part), 32):
+			existing[[hit.rid, hit.shape]] = true
+		for hit: Dictionary in space.intersect_shape(query(end, 1, -RELEASE_MARGIN, part), 32):
+			if not existing.has([hit.rid, hit.shape]):
+				return pose
+	return end
 
 func clear_fraction(pose: Transform3D, motion: Vector3, upper: float, mask: int) -> float:
 	var lower := 0.0
@@ -351,10 +443,38 @@ func scaled_radius(pose: Transform3D) -> float:
 	var scale := pose.basis.get_scale().abs()
 	return radius * maxf(scale.x, maxf(scale.y, scale.z))
 
-func rotation_clear(from: Transform3D, to: Transform3D, radians: float) -> bool:
+func rotation_clear(from: Transform3D, to: Transform3D, radians: float, manual_turn := false) -> bool:
 	# Cover the arc and any concurrent motion of its reference point.
 	var arc_margin := (scaled_radius(from) * absf(radians) + from.origin.distance_to(to.origin)) * 0.5
-	return clear(from.interpolate_with(to, 0.5), 3, arc_margin) and clear(to)
+	var mid := from.interpolate_with(to, 0.5)
+	if clear(mid, 3, arc_margin) and clear(to):
+		return true
+	if not manual_turn or not from.origin.is_equal_approx(to.origin) or radians > 0.04 or not release_clear(to):
+		return false
+	# A uniform margin extends underneath a flush flange even for a turn
+	# parallel to it. Bound each box's arc along its own three axes instead.
+	var spin := (to.basis.orthonormalized() * from.basis.orthonormalized().inverse()).get_rotation_quaternion()
+	var axis := spin.get_axis().normalized()
+	for part in shapes:
+		var box := part.shape as BoxShape3D
+		if box == null:
+			return false
+		var params := query(mid, 1, -RELEASE_MARGIN, part)
+		var basis := params.transform.basis
+		var extra := Vector3.ZERO
+		for i in 3:
+			var side := basis[i]
+			extra[i] = arc_margin * axis.cross(side.normalized()).length() / side.length()
+		var hull := BoxShape3D.new()
+		hull.size = box.size + 2.0 * extra
+		params.shape = hull
+		if not space.intersect_shape(params, 1).is_empty():
+			return false
+		params.collision_mask = 2
+		params.margin = RELEASE_MARGIN
+		if not space.intersect_shape(params, 1).is_empty():
+			return false
+	return true
 
 ## Check rotation in small increments so a clear arc can approach a socket.
 func turn_path_clear(from: Transform3D, to: Transform3D) -> bool:
@@ -372,3 +492,51 @@ func turn_path_clear(from: Transform3D, to: Transform3D) -> bool:
 
 func translation_path_clear(from: Transform3D, to: Transform3D) -> bool:
 	return clear(from) and sweep_translation(from, to.origin - from.origin).origin.is_equal_approx(to.origin)
+
+## The preview carries no solver mass. Check a short look-ahead shell so a
+## falling assembly can dislodge an overloaded grip before physical contact.
+func incoming_overload(pose: Transform3D, spare_newtons: float) -> bool:
+	for part in shapes:
+		var q := query(pose, 1, 0.035, part)
+		for i in 4:
+			var hit := space.get_rest_info(q)
+			if hit.is_empty():
+				break
+			var excluded := q.exclude
+			excluded.append(hit.rid)
+			q.exclude = excluded
+			var body := instance_from_id(hit.collider_id) as RigidBody3D
+			if body == null or body.freeze or body.sleeping:
+				continue
+			var speed := ContactPush.point_velocity(body, hit.point).dot(hit.normal)
+			if speed > 0.14 and ContactPush.effective_mass(body, hit.point, hit.normal) * speed > spare_newtons * 0.045:
+				return true
+	return false
+
+## One contact gets one bounded budget per physics step, irrespective of
+## compound shape count. Apply at the surface so real leverage is preserved.
+func push_contact(pose: Transform3D, blocked: Vector3, lift_n: float, floor_n: float, delta: float) -> Dictionary:
+	for part in shapes:
+		var hit := space.get_rest_info(query(pose, 1, SWEEP_MARGIN + 0.003, part))
+		if hit.is_empty():
+			continue
+		var body := instance_from_id(hit.collider_id) as RigidBody3D
+		if body == null or body.freeze or body is AuroraProbe:
+			continue
+		var direction: Vector3 = -hit.normal
+		var into := blocked.dot(direction)
+		if into <= MOTION_EPSILON:
+			continue
+		var speed := ContactPush.point_velocity(body, hit.point).dot(direction)
+		# Fine positioning spends a fraction of the deliberate floor-push
+		# budget and does not accelerate surrounding stock to walking speed.
+		var desired := minf(0.18, into / maxf(delta,0.001))
+		var budget := lerpf(floor_n * 0.2, lift_n, absf(direction.y))
+		# The vertical component may never exceed the available lift budget.
+		if absf(direction.y) > 0.001:
+			budget = minf(budget, lift_n / absf(direction.y))
+		var amount := minf(budget * delta, ContactPush.effective_mass(body,hit.point,direction) * maxf(0,desired-speed))
+		if amount > 0:
+			body.apply_impulse(direction * amount, hit.point - body.global_position)
+		return {"impulse":amount, "body":String(body.name)}
+	return {}
