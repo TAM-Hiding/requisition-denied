@@ -72,9 +72,10 @@ func shell_checks() -> void:
 		var node := hall.get_node_or_null(group)
 		check(node != null and node.get_child_count() > 0, "Hall provides the authored %s group" % group)
 	var floor := solid_ray(hall_point(0, 2, 8), hall_point(0, -1, 8))
-	var roof := solid_ray(hall_point(0, 9.5, 8), hall_point(0, 12.5, 8))
+	# Sample between purlins and transverse supports, where the slab is exposed.
+	var roof := solid_ray(hall_point(0.90, 9.5, 8.50), hall_point(0.90, 12.5, 8.50))
 	check(not floor.is_empty() and absf(floor.position.y) < 0.015, "Hall slab meets chamber floor elevation")
-	check(not roof.is_empty() and absf(roof.position.y - 11.35) < 0.05,
+	check(roof.get("collider") == hall.get_node("Shell/RoofDeck") and absf(roof.position.y - 11.35) < 0.05,
 		"Roof has a collidable underside at the design height")
 	for side in [-1.0, 1.0]:
 		var wall := solid_ray(hall_point(0, 1.5, 8), hall_point(side * (HALL_HALF_WIDTH + 1), 1.5, 8))
