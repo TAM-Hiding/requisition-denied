@@ -6,8 +6,8 @@ static var palette: Dictionary
 
 func _ready() -> void:
 	if palette.is_empty():
-		var keys := {"ivory": &"ivory", "cream": &"cream", "replacement": &"olive", "graphite": &"graphite", "gunmetal": &"slate",
-			"steel": &"machined", "visor": &"plastic", "cyan": &"sky_lens", "amber": &"warm_lamp", "yellow": &"yellow"}
+		var keys := {"ivory": &"ivory", "cream": &"cream", "graphite": &"graphite", "gunmetal": &"slate",
+			"steel": &"machined", "visor": &"plastic", "cyan": &"sky_lens", "yellow": &"yellow", "cast": &"cast", "seal": &"rubber"}
 		for key in keys:
 			palette[key] = FacilityPalette.get_surface(keys[key])
 	match section:
@@ -50,19 +50,39 @@ func plate(size: Vector3, bevel: float, at: Vector3, material: String, angles :=
 			Vector3(-x + cut, -y, z), Vector3(x - cut, -y, z), Vector3(x, -y + cut, z), Vector3(x, y - cut, z),
 			Vector3(x - cut, y, z), Vector3(-x + cut, y, z), Vector3(-x, y - cut, z), Vector3(-x, -y + cut, z),
 		]))
+	return mesh(housing_surface(rings), at, material, angles)
+
+func housing(profile: Array[Vector4], corner: float, material: String) -> MeshInstance3D:
+	# Each section gives half-width, height, half-depth and fore/aft offset.
+	var rings: Array[PackedVector3Array] = []
+	for section_profile in profile:
+		var x := section_profile.x
+		var y := section_profile.y
+		var z := section_profile.z
+		var center := section_profile.w
+		var cut := minf(corner, minf(x, z) * 0.65)
+		rings.append(PackedVector3Array([
+			Vector3(-x + cut, y, center + z), Vector3(x - cut, y, center + z),
+			Vector3(x, y, center + z - cut), Vector3(x, y, center - z + cut),
+			Vector3(x - cut, y, center - z), Vector3(-x + cut, y, center - z),
+			Vector3(-x, y, center - z + cut), Vector3(-x, y, center + z - cut),
+		]))
+	return mesh(housing_surface(rings), Vector3.ZERO, material)
+
+func housing_surface(rings: Array[PackedVector3Array]) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_smooth_group(-1)
 	for i in range(1, 7):
-		for v in [rings[0][0], rings[0][i], rings[0][i + 1], rings[3][0], rings[3][i + 1], rings[3][i]]:
+		for v in [rings[0][0], rings[0][i], rings[0][i + 1], rings[-1][0], rings[-1][i + 1], rings[-1][i]]:
 			surface.add_vertex(v)
-	for band in 3:
+	for band in rings.size() - 1:
 		for i in 8:
 			var j := (i + 1) % 8
 			for v in [rings[band][j], rings[band][i], rings[band + 1][i], rings[band][j], rings[band + 1][i], rings[band + 1][j]]:
 				surface.add_vertex(v)
 	surface.generate_normals()
-	return mesh(surface.commit(), at, material, angles)
+	return surface.commit()
 
 func cylinder(radius: float, height: float, at: Vector3, material: String, angles := Vector3.ZERO,
 		top_scale := 1.0) -> MeshInstance3D:
@@ -87,70 +107,97 @@ func link(start: Vector3, end: Vector3, radius: float, material: String) -> void
 		visual.basis = Basis(axis.normalized(), Vector3.UP.angle_to(end - start))
 
 func core() -> void:
-	plate(Vector3(0.217, 0.126, 0.174), 0.026, Vector3(0, 0.055, 0), "graphite")
-	plate(Vector3(0.147, 0.071, 0.027), 0.013, Vector3(0, 0.061, -0.091), "cream")
-	cylinder(0.059, 0.112, Vector3(0, 0.17, 0.027), "steel")
-	block(Vector3(0.078, 0.385, 0.103), Vector3(0, 0.365, 0.058), "graphite")
+	# The belt wraps the hip crossmember. The separate spine carries the
+	# shoulder yoke, leaving a visible waist joint above the belt.
+	housing([
+		Vector4(0.086, -0.065, 0.045, 0.006), Vector4(0.132, -0.014, 0.075, 0.006),
+		Vector4(0.133, 0.064, 0.083, 0.006), Vector4(0.109, 0.101, 0.074, 0.006),
+	], 0.023, "cast")
+	plate(Vector3(0.131, 0.057, 0.029), 0.014, Vector3(0, 0.026, -0.077), "cream")
+	cylinder(0.064, 0.034, Vector3(0, 0.12, 0.018), "steel")
+	cylinder(0.047, 0.136, Vector3(0, 0.191, 0.032), "seal")
 	for i in 3:
-		block(Vector3(0.104, 0.021, 0.122), Vector3(0, 0.198 + i * 0.035, 0.054), "gunmetal")
-	plate(Vector3(0.367, 0.075, 0.147), 0.022, Vector3(0, 0.525, 0), "gunmetal")
-	plate(Vector3(0.268, 0.229, 0.161), 0.035, Vector3(0, 0.425, -0.014), "graphite")
-	# The upper enameled cover is removable. The smaller lower cover exposes
-	# only the service connector and leaves the waist and hip drives open.
-	plate(Vector3(0.289, 0.124, 0.063), 0.028, Vector3(0, 0.475, -0.103), "ivory",
-		Vector3(0.14, 0, 0))
-	plate(Vector3(0.191, 0.076, 0.041), 0.014, Vector3(0, 0.366, -0.094), "cream")
-	plate(Vector3(0.082, 0.039, 0.012), 0.007, Vector3(0.021, 0.366, -0.116), "visor")
-	block(Vector3(0.027, 0.009, 0.003), Vector3(-0.078, 0.477, -0.137), "yellow")
+		cylinder(0.055, 0.015, Vector3(0, 0.156 + i * 0.031, 0.029), "graphite")
+	plate(Vector3(0.090, 0.33, 0.090), 0.02, Vector3(0, 0.37, 0.072), "graphite")
+	plate(Vector3(0.369, 0.08, 0.119), 0.018, Vector3(0, 0.524, 0.013), "cast")
 	for direction in [-1.0, 1.0]:
-		cylinder(0.008, 0.005, Vector3(direction * 0.11, 0.447, -0.135), "steel", Vector3(PI / 2, 0, 0))
-		link(Vector3(direction * 0.143, 0.481, 0.065), Vector3(direction * 0.06, 0.17, 0.086), 0.013, "graphite")
-		link(Vector3(direction * 0.086, 0.344, -0.044), Vector3(direction * 0.047, 0.178, -0.038), 0.009, "steel")
-		link(Vector3(direction * 0.059, 0.556, 0.008), Vector3(direction * 0.027, 0.701, -0.025), 0.010, "steel")
-	cylinder(0.035, 0.171, Vector3(0, 0.641, -0.025), "steel", Vector3(0.18, 0, 0))
-	cylinder(0.053, 0.036, Vector3(0, 0.572, -0.014), "graphite")
-	cylinder(0.041, 0.028, Vector3(0, 0.694, -0.033), "gunmetal")
-	plate(Vector3(0.144, 0.161, 0.039), 0.015, Vector3(0, 0.417, 0.137), "gunmetal")
+		link(Vector3(direction * 0.10, 0.327, 0.047), Vector3(direction * 0.046, 0.12, 0.081), 0.014, "steel")
+		link(Vector3(direction * 0.117, 0.484, 0.088), Vector3(direction * 0.055, 0.247, 0.081), 0.011, "seal")
+	# Cast backing and a tapered enameled cover form one equipment enclosure.
+	housing([
+		Vector4(0.088, 0.292, 0.057, 0.003), Vector4(0.117, 0.341, 0.089, -0.010),
+		Vector4(0.160, 0.474, 0.093, -0.013), Vector4(0.156, 0.530, 0.077, -0.009),
+		Vector4(0.101, 0.570, 0.055, -0.003),
+	], 0.030, "graphite")
+	housing([
+		Vector4(0.086, 0.324, 0.027, -0.072), Vector4(0.116, 0.346, 0.047, -0.082),
+		Vector4(0.145, 0.478, 0.063, -0.069), Vector4(0.141, 0.518, 0.053, -0.064),
+		Vector4(0.099, 0.549, 0.036, -0.057),
+	], 0.022, "ivory")
+	plate(Vector3(0.101, 0.040, 0.014), 0.009, Vector3(-0.033, 0.384, -0.131), "seal", Vector3(0.10, 0, 0))
 	for i in 3:
-		block(Vector3(0.085, 0.007, 0.003), Vector3(0, 0.447 + i * 0.015, 0.157), "graphite")
+		block(Vector3(0.066, 0.004, 0.004), Vector3(-0.033, 0.375 + i * 0.009, -0.140), "cast")
+	block(Vector3(0.049, 0.016, 0.003), Vector3(0.075, 0.467, -0.132), "yellow")
+	plate(Vector3(0.153, 0.105, 0.032), 0.014, Vector3(0, 0.481, 0.106), "cream")
+	for x in [-0.052, 0.052]:
+		cylinder(0.007, 0.007, Vector3(x, 0.510, 0.122), "steel", Vector3(PI / 2, 0, 0))
+	plate(Vector3(0.097, 0.028, 0.026), 0.007, Vector3(0, 0.446, 0.117), "seal")
+	cylinder(0.051, 0.027, Vector3(0, 0.575, -0.019), "cast")
+	cylinder(0.026, 0.127, Vector3(0, 0.634, -0.023), "graphite", Vector3(0.14, 0, 0))
+	for direction in [-1.0, 1.0]:
+		link(Vector3(direction * 0.052, 0.565, 0.006), Vector3(direction * 0.029, 0.697, -0.022), 0.009, "steel")
+	cylinder(0.047, 0.023, Vector3(0, 0.693, -0.028), "cast")
 
 func head() -> void:
-	# Layered instrument housing. The dark seam reads around the whole head,
-	# while a single forward lens identifies the viewing direction.
-	cylinder(0.048, 0.074, Vector3(0, 0.033, 0), "graphite")
-	cylinder(0.106, 0.037, Vector3(0, 0.072, 0.003), "cream", Vector3.ZERO, 1.12).scale.z = 0.83
-	cylinder(0.12, 0.032, Vector3(0, 0.107, 0.003), "visor").scale.z = 0.83
-	cylinder(0.12, 0.045, Vector3(0, 0.145, 0.003), "ivory", Vector3.ZERO, 0.84).scale.z = 0.83
-	plate(Vector3(0.119, 0.043, 0.032), 0.011, Vector3(0, 0.105, -0.092), "graphite")
-	cylinder(0.019, 0.009, Vector3(0.018, 0.106, -0.11), "steel", Vector3(PI / 2, 0, 0))
-	var optic := block(Vector3(0.026, 0.014, 0.006), Vector3(0.018, 0.106, -0.117), "cyan")
-	optic.name = "Optic"
-	block(Vector3(0.024, 0.006, 0.003), Vector3(-0.032, 0.107, -0.109), "yellow")
-	plate(Vector3(0.093, 0.034, 0.025), 0.008, Vector3(0, 0.105, 0.088), "gunmetal")
-	for direction in [-1.0, 1.0]:
-		cylinder(0.010, 0.010, Vector3(direction * 0.101, 0.085, 0.027), "steel", Vector3(0, 0, PI / 2))
+	# A flat instrument pod has a tapered crown and a removable lower tray.
+	# One optic sits in a forward-facing brow separate from the body seam.
+	cylinder(0.044, 0.057, Vector3(0, 0.024, 0.018), "cast")
+	cylinder(0.111, 0.035, Vector3(0, 0.069, 0.009), "cream", Vector3.ZERO, 1.13).scale.z = 0.93
+	cylinder(0.127, 0.017, Vector3(0, 0.095, 0.009), "seal").scale.z = 0.93
+	cylinder(0.128, 0.037, Vector3(0, 0.122, 0.009), "ivory", Vector3.ZERO, 0.98).scale.z = 0.93
+	cylinder(0.125, 0.023, Vector3(0, 0.152, 0.009), "ivory", Vector3.ZERO, 0.76).scale.z = 0.93
+	plate(Vector3(0.143, 0.045, 0.030), 0.011, Vector3(0, 0.104, -0.103), "graphite")
+	cylinder(0.021, 0.009, Vector3(-0.034, 0.104, -0.121), "steel", Vector3(PI / 2, 0, 0))
+	cylinder(0.0165, 0.008, Vector3(-0.034, 0.104, -0.125), "seal", Vector3(PI / 2, 0, 0))
+	cylinder(0.013, 0.003, Vector3(-0.034, 0.104, -0.130), "cyan", Vector3(PI / 2, 0, 0)).name = "Optic"
+	plate(Vector3(0.049, 0.018, 0.005), 0.004, Vector3(0.034, 0.103, -0.119), "seal")
+	block(Vector3(0.022, 0.005, 0.003), Vector3(0.032, 0.103, -0.122), "yellow")
+	plate(Vector3(0.093, 0.030, 0.016), 0.006, Vector3(0, 0.089, 0.118), "cast")
+	for x in [-0.026, 0.0, 0.026]:
+		block(Vector3(0.008, 0.014, 0.003), Vector3(x, 0.089, 0.127), "seal")
 
 func upper_arm() -> void:
-	cylinder(0.063, 0.105, Vector3.ZERO, "gunmetal", Vector3(0, 0, PI / 2))
-	cylinder(0.048, 0.013, Vector3(side * 0.055, 0, 0), "steel", Vector3(0, 0, PI / 2))
-	cylinder(0.022, 0.016, Vector3(side * 0.060, 0, 0), "graphite", Vector3(0, 0, PI / 2))
-	block(Vector3(0.067, 0.238, 0.075), Vector3(0, -0.139, 0), "graphite")
-	plate(Vector3(0.032, 0.111, 0.103), 0.009, Vector3(side * 0.053, -0.065, 0),
-		"ivory" if side < 0 else "replacement", Vector3(0, 0, side * 0.16))
-	link(Vector3(0, -0.05, 0.05), Vector3(0, -0.232, 0.042), 0.014, "steel")
+	cylinder(0.056, 0.100, Vector3.ZERO, "cast", Vector3(0, 0, PI / 2))
+	cylinder(0.039, 0.013, Vector3(side * 0.052, 0, 0), "steel", Vector3(0, 0, PI / 2))
+	cylinder(0.014, 0.014, Vector3(side * 0.057, 0, 0), "seal", Vector3(0, 0, PI / 2))
+	# The split rail exposes a drive link in side view.
+	for z in [-0.025, 0.026]:
+		plate(Vector3(0.047, 0.205, 0.021), 0.008, Vector3(0, -0.137, z), "graphite")
+	plate(Vector3(0.057, 0.072, 0.089), 0.014, Vector3(0, -0.044, 0), "cast")
+	plate(Vector3(0.057, 0.067, 0.076), 0.012, Vector3(0, -0.239, 0), "cast")
+	plate(Vector3(0.030, 0.093, 0.101), 0.016, Vector3(side * 0.038, -0.067, -0.006), "ivory",
+		Vector3(0, 0, side * 0.19))
+	link(Vector3(side * 0.023, -0.081, 0), Vector3(side * 0.029, -0.227, 0.004), 0.010, "steel")
 
 func forearm(service: bool) -> void:
-	cylinder(0.043, 0.088, Vector3.ZERO, "steel", Vector3(0, 0, PI / 2))
-	block(Vector3(0.071, 0.26, 0.067), Vector3(0, -0.158, 0), "graphite")
+	cylinder(0.041, 0.078, Vector3.ZERO, "cast", Vector3(0, 0, PI / 2))
+	cylinder(0.026, 0.012, Vector3(side * 0.041, 0, 0), "steel", Vector3(0, 0, PI / 2))
 	if service:
+		block(Vector3(0.071, 0.26, 0.067), Vector3(0, -0.158, 0), "graphite")
 		cylinder(0.056, 0.17, Vector3(0, -0.133, 0), "gunmetal", Vector3.ZERO, 0.84)
 		for i in 3:
 			block(Vector3(0.108, 0.019, 0.073), Vector3(0, -0.07 - i * 0.058, -0.023), "yellow")
 	else:
-		plate(Vector3(0.084, 0.177, 0.044), 0.012, Vector3(0, -0.135, -0.046),
-			"replacement" if side > 0 else "ivory", Vector3(0.09, 0, side * 0.055))
-		block(Vector3(0.042, 0.017, 0.004), Vector3(0, -0.182, -0.071), "yellow")
-	link(Vector3(side * 0.039, -0.054, 0.041), Vector3(side * 0.033, -0.265, 0.032), 0.013, "steel")
+		housing([
+			Vector4(0.023, -0.285, 0.026, 0.0), Vector4(0.032, -0.225, 0.033, 0.003),
+			Vector4(0.040, -0.104, 0.041, 0.003), Vector4(0.028, -0.048, 0.026, 0.0),
+		], 0.014, "graphite")
+		housing([
+			Vector4(0.020, -0.245, 0.012, -0.024), Vector4(0.032, -0.211, 0.023, -0.032),
+			Vector4(0.037, -0.117, 0.025, -0.034), Vector4(0.026, -0.083, 0.016, -0.023),
+		], 0.012, "ivory" if side < 0 else "cream")
+		link(Vector3(side * 0.024, -0.079, 0.035), Vector3(side * 0.019, -0.263, 0.027), 0.008, "steel")
+	cylinder(0.025, 0.018, Vector3(0, -0.285, 0), "cast")
 
 func hand() -> void:
 	for id in ["PrimaryGrip", "ToolAlignment"]:
@@ -181,28 +228,43 @@ func hand() -> void:
 		"graphite", Vector3(0.42, 0, -thumb_side * 0.56)).name = "ThumbTip"
 
 func thigh() -> void:
-	cylinder(0.060, 0.104, Vector3.ZERO, "gunmetal", Vector3(0, 0, PI / 2))
-	cylinder(0.035, 0.012, Vector3(side * 0.056, 0, 0), "steel", Vector3(0, 0, PI / 2))
-	block(Vector3(0.091, 0.348, 0.089), Vector3(0, -0.207, 0), "graphite")
-	# Forward shell clears the rear/outboard holster and stops above the knee.
-	plate(Vector3(0.117, 0.225, 0.068), 0.025, Vector3(0, -0.159, -0.049), "ivory",
-		Vector3(0.13, 0, 0))
-	plate(Vector3(0.032, 0.141, 0.091), 0.013, Vector3(side * 0.047, -0.135, 0.011), "cream")
-	block(Vector3(0.032, 0.008, 0.003), Vector3(0, -0.114, -0.090), "yellow")
-	link(Vector3(-side * 0.042, -0.06, 0.037), Vector3(-side * 0.042, -0.229, 0.048), 0.019, "gunmetal")
-	link(Vector3(-side * 0.042, -0.221, 0.047), Vector3(-side * 0.043, -0.377, 0.057), 0.012, "steel")
+	cylinder(0.061, 0.110, Vector3.ZERO, "cast", Vector3(0, 0, PI / 2))
+	cylinder(0.037, 0.014, Vector3(side * 0.055, 0, 0), "steel", Vector3(0, 0, PI / 2))
+	plate(Vector3(0.092, 0.344, 0.080), 0.012, Vector3(0, -0.208, 0.006), "graphite")
+	# The cover wraps the torque housing and narrows into the exposed knee.
+	# Its rear edge stays ahead of the low outboard holster.
+	housing([
+		Vector4(0.039, -0.308, 0.044, -0.024), Vector4(0.062, -0.274, 0.065, -0.030),
+		Vector4(0.073, -0.112, 0.086, -0.037), Vector4(0.064, -0.063, 0.072, -0.029),
+		Vector4(0.045, -0.040, 0.051, -0.018),
+	], 0.021, "ivory")
+	plate(Vector3(0.047, 0.070, 0.014), 0.012, Vector3(0, -0.145, -0.124), "cream", Vector3(0.07, 0, 0))
+	block(Vector3(0.023, 0.009, 0.003), Vector3(0, -0.128, -0.132), "yellow")
+	plate(Vector3(0.079, 0.083, 0.037), 0.014, Vector3(0, -0.323, 0.014), "cast")
+	# The shroud hides the upper drive in front while leaving the rod
+	# and its mounting eye visible from behind.
+	link(Vector3(0, -0.092, 0.049), Vector3(0, -0.230, 0.062), 0.025, "cast")
+	link(Vector3(0, -0.223, 0.062), Vector3(0, -0.371, 0.069), 0.012, "steel")
+	cylinder(0.024, 0.063, Vector3(0, -0.371, 0.054), "gunmetal", Vector3(0, 0, PI / 2))
 
 func shin() -> void:
-	cylinder(0.052, 0.12, Vector3.ZERO, "steel", Vector3(0, 0, PI / 2))
-	block(Vector3(0.092, 0.091, 0.04), Vector3(0, -0.024, -0.055), "gunmetal")
-	block(Vector3(0.085, 0.321, 0.087), Vector3(0, -0.215, 0.013), "graphite")
-	plate(Vector3(0.09, 0.216, 0.052), 0.014, Vector3(0, -0.202, -0.052), "ivory", Vector3(0.05, 0, 0))
-	link(Vector3(side * 0.046, -0.092, 0.053), Vector3(side * 0.034, -0.368, 0.031), 0.017, "steel")
+	cylinder(0.049, 0.109, Vector3.ZERO, "cast", Vector3(0, 0, PI / 2))
+	cylinder(0.031, 0.014, Vector3(side * 0.056, 0, 0), "steel", Vector3(0, 0, PI / 2))
+	plate(Vector3(0.084, 0.077, 0.047), 0.016, Vector3(0, -0.019, -0.037), "cream")
+	housing([
+		Vector4(0.025, -0.378, 0.033, 0.006), Vector4(0.031, -0.297, 0.043, 0.007),
+		Vector4(0.044, -0.099, 0.048, 0.013), Vector4(0.031, -0.055, 0.031, 0.012),
+	], 0.015, "graphite")
+	plate(Vector3(0.034, 0.190, 0.020), 0.009, Vector3(-side * 0.012, -0.215, -0.029), "cream",
+		Vector3(0.07, 0, side * 0.045))
+	link(Vector3(side * 0.025, -0.075, 0.067), Vector3(side * 0.019, -0.376, 0.043), 0.010, "steel")
+	plate(Vector3(0.065, 0.039, 0.064), 0.009, Vector3(0, -0.361, 0.007), "cast")
 
 func foot() -> void:
-	cylinder(0.041, 0.092, Vector3.ZERO, "gunmetal", Vector3(0, 0, PI / 2))
-	block(Vector3(0.134, 0.036, 0.257), Vector3(0, -0.072, -0.058), "graphite")
-	block(Vector3(0.124, 0.052, 0.17), Vector3(0, -0.038, -0.099), "gunmetal")
-	plate(Vector3(0.105, 0.038, 0.095), 0.008, Vector3(0, -0.025, -0.124), "ivory", Vector3(0.13, 0, 0))
-	for i in 2:
-		block(Vector3(0.018, 0.005, 0.043), Vector3(-0.029 + i * 0.055, -0.005, -0.144), "yellow")
+	cylinder(0.040, 0.087, Vector3.ZERO, "cast", Vector3(0, 0, PI / 2))
+	plate(Vector3(0.134, 0.029, 0.254), 0.012, Vector3(0, -0.075, -0.058), "seal")
+	housing([
+		Vector4(0.061, -0.064, 0.118, -0.058), Vector4(0.056, -0.033, 0.111, -0.061),
+		Vector4(0.044, -0.004, 0.077, -0.033),
+	], 0.019, "graphite")
+	plate(Vector3(0.091, 0.024, 0.103), 0.008, Vector3(0, -0.026, -0.117), "cream", Vector3(0.12, 0, 0))
