@@ -80,6 +80,7 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_world_entit
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_persistence.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_persistence_integrity.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_environment.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd026/benchmark.gd -- --check
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_connections.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_machinery.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_file.gd

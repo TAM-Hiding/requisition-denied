@@ -1,6 +1,6 @@
 class_name IndustrialScenery
 extends RefCounted
-## Render-only installations use the shell's coordinates, independent of saved layout bodies.
+## Authored installations use the shell's coordinates, independent of saved layout bodies.
 static func install(facility: Node3D) -> void:
 	var hall: Node3D = facility.get_node("EngineeringTestHall")
 	bench_bay(hall)
@@ -11,6 +11,7 @@ static func install(facility: Node3D) -> void:
 static func bench_bay(hall: Node3D) -> void:
 	# The personnel bench and mill share the western perimeter beneath this service run.
 	var k := IndustrialKit.new(hall, "WestServiceWall", Vector3(-hall.width * 0.5 + 0.025, 0, 13.5), PI / 2)
+	k.add_support()
 	k.conduit_tray(-8.8, 11.8, 5.36, 0.73)
 	for level in 2:
 		var y := 4.32 + level * 0.36
@@ -37,9 +38,62 @@ static func bench_bay(hall: Node3D) -> void:
 	k.enamel(Vector3(-0.25,1.95,0.0),Vector2(2.7,0.36),"PERSONNEL EQUIPMENT","02")
 	k.grille(Vector3(-3.49,3.23,0.09),Vector2(2.05,1.05),"slate")
 	k.finish()
+	bench_ventilation(hall)
+
+static func bench_ventilation(hall: Node3D) -> void:
+	var k := IndustrialKit.new(hall, "BenchVentilation", Vector3(-hall.width * 0.5 + 0.026, 0, 13.5), PI / 2)
+	k.add_support()
+	var center := Vector3(-0.65, 3.96, 1.62)
+	var duct_size := Vector3(6.8, 0.58, 0.86)
+	k.box(center, duct_size, "galvanized")
+	k.solid_box(center, duct_size)
+	for x: float in [-4.04, -2.34, -0.64, 1.06, 2.74]:
+		var seam_size := Vector3(0.036, 0.625, 0.91)
+		var seam := Vector3(x, center.y, center.z)
+		k.box(seam, seam_size, "stainless")
+		k.solid_box(seam, seam_size)
+		for y in [-0.24, 0.24]:
+			var stud := seam + Vector3(0.01, y, 0.454)
+			k.pipe(stud, stud + Vector3.BACK * 0.014, 0.013, "cast", "rivet")
+	for x: float in [-3.91, 2.60]:
+		var elbow := Vector3(x, center.y, 0.61)
+		var size := Vector3(0.79, duct_size.y, 1.19)
+		k.box(elbow, size, "galvanized")
+		k.solid_box(elbow, size)
+		k.bracket(Vector3(x, 3.50, 0.0), 1.94)
+	var hatch := Vector3(0.80, center.y, 2.058)
+	k.box(hatch, Vector3(0.66, 0.42, 0.009), "rubber")
+	k.box(hatch + Vector3.BACK * 0.010, Vector3(0.62, 0.38, 0.022), "slate")
+	# The lip and pull show bare metal at the two service contact points.
+	k.box(hatch + Vector3(-0.236, -0.174, 0.025), Vector3(0.115, 0.013, 0.010), "stainless")
+	k.box(hatch + Vector3(0.233, 0, 0.040), Vector3(0.025, 0.11, 0.035), "stainless")
+	for x in [-1.5, -1.03]:
+		k.strut(Vector3(x - 0.10, center.y - 0.22, 2.053),
+			Vector3(x + 0.10, center.y + 0.22, 2.053), 0.014, 0.011, "stainless")
+	k.fasten_plate(hatch + Vector3.BACK * 0.021, 0.52, 0.29)
+	k.enamel(Vector3(-0.9, center.y, 2.05), Vector2(1.12, 0.19), "BENCH EXTRACT", "VE 04")
+	# A sealed surface patch marks the bench service footprint on the slab.
+	k.box(Vector3(-0.32, 0.0005, 2.55), Vector3(2.88, 0.001, 1.24), "concrete_sealed")
+	k.box(Vector3(-0.32, 0.004, 3.14), Vector3(3.42, 0.006, 0.055), "floor_yellow")
+	k.finish()
+	var lamp := Node3D.new()
+	lamp.name = "ExtractServiceLight"
+	k.mount.add_child(lamp)
+	lamp.position = Vector3(-0.4, 3.62, 1.73)
+	FacilityLighting.build_luminaire(lamp, Vector2(1.18, 0.24))
+	var pool := SpotLight3D.new()
+	pool.name = "ExtractServicePool"
+	pool.rotation.x = -PI / 2
+	pool.position.y = -0.11
+	pool.spot_range = 5.3
+	pool.spot_angle = 53.0
+	pool.spot_attenuation = 0.72
+	pool.spot_angle_attenuation = 1.4
+	lamp.add_child(pool)
 
 static func east_run(hall: Node3D) -> void:
 	var k := IndustrialKit.new(hall,"EastHighLevelServices",Vector3(hall.width * 0.5 - 0.025,0,0.8),-PI/2)
+	k.add_support()
 	var finish_z: float = hall.depth - 1.5
 	# The east run stays outboard of the crane runway and above the stair head.
 	k.conduit_tray(0.4,finish_z,6.85,0.71)
