@@ -172,6 +172,10 @@ func run() -> void:
 			await physics_frame
 			if world.world_ready: break
 		if check(world.world_ready, "Ready"): await construct(world)
+	# Release ambient playback before shutting down the headless audio driver.
+	if current_scene != null: current_scene.queue_free()
+	await process_frame
+	OS.delay_msec(100)
 	await process_frame
 	print("RD027B COMPLEX checks=", checks, " failures=", failures)
 	quit(int(failures > 0))
