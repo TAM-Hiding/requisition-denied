@@ -113,7 +113,10 @@ func finish() -> void:
 			instance.multimesh = batch
 			# Permanent service structures retain the same physical grain on
 			# short fittings and on nonuniformly scaled twenty-metre pipe runs.
-			instance.material_override = FacilityPalette.get_metric_surface(material_key) if support != null else FacilityPalette.get_surface(material_key)
+			if material_key in ["concrete_sealed", "floor_yellow"]:
+				instance.material_override = FacilityPalette.architecture(material_key)
+			else:
+				instance.material_override = FacilityPalette.get_metric_surface(material_key) if support != null else FacilityPalette.get_surface(material_key)
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var detail_range: float = {"rivet": 11.0, "seal": 11.0, "conduit": 17.0, "louvre": 19.0, "rung": 18.0}.get(shape, 0.0)
 			if detail_range > 0 and (shape != "rung" or support == null):

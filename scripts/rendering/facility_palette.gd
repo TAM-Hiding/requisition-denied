@@ -51,6 +51,7 @@ const FAMILY := {
 static var _cache := {}
 static var _metric := {}
 static var _formed := {}
+static var _architecture := {}
 static var _detail_maps := {}
 static var _economy := false
 
@@ -143,3 +144,25 @@ static func get_formed_surface(key: String) -> StandardMaterial3D:
 			finish.roughness = clampf(finish.roughness, 0.34, 0.47)
 		_formed[key] = finish
 	return _formed[key]
+
+## Broad fixed surfaces use constant roughness and no tiled colour or relief.
+## Keep this cache independent of the detail toggles on machines and props.
+## The darker backing remains visible in the gaps between precast faces.
+static func architecture(key: String, backing := false) -> StandardMaterial3D:
+	var slot := key + ("_backing" if backing else "_architecture")
+	if not _architecture.has(slot):
+		var finish := StandardMaterial3D.new()
+		var values: Array = SWATCHES[key]
+		var tint := Color(values[0])
+		var gain := 0.96
+		if FAMILY.get(key) == "concrete":
+			gain = 0.80 if backing else 0.94
+		elif FAMILY.get(key) in ["zinc","cast"]:
+			gain = 0.91
+		finish.resource_name = slot
+		finish.albedo_color = Color(tint.r*gain,tint.g*gain,tint.b*gain)
+		finish.vertex_color_use_as_albedo = true
+		finish.roughness = values[1]
+		finish.metallic = values[2]
+		_architecture[slot] = finish
+	return _architecture[slot]

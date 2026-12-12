@@ -22,17 +22,17 @@ const STORAGE_CELL_SIZE := Vector3(4.0, 2.80, 5.0)
 ## Offsets from the right wall keep the stair and rail slot aligned on resize.
 @export var stair_center_inset := 1.994
 
-var concrete := FacilityPalette.get_metric_surface("concrete")
-var wall := FacilityPalette.get_metric_surface("concrete_light")
-var dado := FacilityPalette.get_surface("teal")
-var roof := FacilityPalette.get_surface("slate")
-var steel := FacilityPalette.get_surface("graphite")
-var flange := FacilityPalette.get_surface("cast")
-var primer := FacilityPalette.get_surface("olive")
+var concrete := FacilityPalette.architecture("concrete", true)
+var wall := FacilityPalette.architecture("concrete_light", true)
+var dado := FacilityPalette.architecture("teal")
+var roof := FacilityPalette.architecture("slate")
+var steel := FacilityPalette.architecture("graphite")
+var flange := FacilityPalette.architecture("cast")
+var primer := FacilityPalette.architecture("olive")
 var rail := FacilityPalette.get_surface("machined")
 var amber := FacilityPalette.get_surface("yellow")
 var fixture := FacilityPalette.get_surface("cool_lamp")
-var shadow_line := FacilityPalette.get_surface("slate")
+var shadow_line := FacilityPalette.architecture("slate")
 
 @onready var half_width := width * 0.5
 @onready var deck_front := depth - deck_depth

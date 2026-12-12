@@ -44,10 +44,20 @@ func finish_batch(title: String) -> void:
 	var mesh := skin.fit(root,title)
 	for i in mesh.mesh.get_surface_count():
 		var used := mesh.mesh.surface_get_material(i)
-		mesh.set_surface_override_material(i, FacilityPalette.get_metric_surface(used.resource_name))
+		var key := used.resource_name
+		if key in ["concrete", "concrete_light", "concrete_sealed", "floor_yellow",
+				"service_green", "graphite", "roof_steel", "slate", "cast", "galvanized"]:
+			mesh.set_surface_override_material(i, FacilityPalette.architecture(key))
+		else:
+			mesh.set_surface_override_material(i, FacilityPalette.get_metric_surface(key))
 	skin = MachineSkin.new()
 
 func box(at: Vector3, size: Vector3, finish: String, solid := false, basis := Basis.IDENTITY) -> void:
+	# One muted tone per pour. The existing vertices carry the tint, so
+	# joints stay visible without a repeating image or extra draw calls.
+	if finish in ["concrete", "concrete_light", "concrete_sealed"]:
+		var tone := 0.98 + 0.018 * sin(at.dot(Vector3(3.17, 1.91, 4.63)))
+		skin._surface(finish).set_color(Color(tone, tone, tone))
 	skin.block(at,size,finish,basis)
 	if solid:
 		solid_box(at,size,basis)
@@ -92,8 +102,7 @@ func floor_panels(bay: int) -> void:
 		for column in 2:
 			var center := side*(1.11+column*2.22)
 			box(Vector3(center,.0008,middle),Vector3(2.201,.0016,span-.024),"concrete_sealed" if column == 0 else "concrete")
-		# Edge work pads have independent expansion joints. Salt and wheeled
-		# traffic wear along the aisle are handled by the shared finish.
+		# Edge work pads have independent expansion joints.
 		for row in 2:
 			if side > 0 and bay == 1 and row == 1:
 				preload("res://scripts/visual/benchmark_section.gd").install(
