@@ -7,6 +7,7 @@ static func lathe(parent: Node3D) -> void:
 	if MachineSkin.cached(parent, "GearedEngineLathe", "engine_lathe"):
 		return
 	var s := MachineSkin.new()
+	s.metres_per_unit = LayoutCatalog.definition("engine_lathe").size
 	# The wall bay opens onto +Z. Keep the headstock on the operator's left.
 	s.mirror_depth = true
 	for x in [-0.354, 0.358]:
@@ -45,12 +46,28 @@ static func lathe(parent: Node3D) -> void:
 	s.casting(Vector3(0.348, 0.747, 0.020), Vector3(0.160, 0.132, 0.237), &"teal", 0.022)
 	s.tube(Vector3(0.258, 0.792, 0), Vector3(0.43, 0.792, 0), 0.058, &"teal", 20)
 	s.tube(Vector3(0.217, 0.792, 0), Vector3(0.266, 0.792, 0), 0.030, &"machined", 16)
+	# Folded coolant splashback, drain return and a tray with rolled edges.
+	s.casting(Vector3(0.105,0.643,0.292),Vector3(0.766,0.268,0.024),&"olive",0.008)
+	s.block(Vector3(0.105,0.782,0.281),Vector3(0.768,0.014,0.046),&"slate")
+	for x: float in [-0.18,0.03,0.24,0.45]:
+		s.block(Vector3(x,0.656,0.277),Vector3(0.009,0.164,0.010),&"olive")
+	s.block(Vector3(0.02,0.520,-0.395),Vector3(0.925,0.025,0.018),&"slate")
+	for i in 7:
+		s.block(Vector3(-0.438+i*0.005,0.735,-0.274),Vector3(0.002,0.020,0.002),&"cast")
+	var tail := Vector3(0.448,0.792,0)
+	s.tube(tail-Vector3.RIGHT*0.021,tail+Vector3.RIGHT*0.017,0.020,&"machined")
+	s.tube(tail+Vector3.RIGHT*0.013,tail+Vector3.RIGHT*0.022,0.077,&"graphite",24,0.063)
+	for i in 3:
+		var spoke := Vector3(0,cos(TAU*i/3),sin(TAU*i/3))*0.068
+		s.tube(tail+Vector3.RIGHT*0.017,tail+Vector3.RIGHT*0.017+spoke,0.007,&"machined",8)
+	s.tube(tail+Vector3(0.017,0.068,0),tail+Vector3(0.043,0.068,0),0.012,&"graphite",10)
 	s.fit(parent, "GearedEngineLathe", "engine_lathe")
 
 static func mill(parent: Node3D) -> void:
 	if MachineSkin.cached(parent, "VerticalKneeMill", "milling_machine"):
 		return
 	var s := MachineSkin.new()
+	s.metres_per_unit = LayoutCatalog.definition("milling_machine").size
 	s.casting(Vector3(0, 0.032, 0.03), Vector3(0.69, 0.064, 0.91), &"graphite", 0.052)
 	s.casting(Vector3(0, 0.098, 0.11), Vector3(0.57, 0.091, 0.69), &"teal", 0.044)
 	s.casting(Vector3(0, 0.416, 0.268), Vector3(0.32, 0.59, 0.38), &"teal", 0.048)
@@ -82,7 +99,114 @@ static func mill(parent: Node3D) -> void:
 		var d := Vector3(0, cos(i*TAU/3), sin(i*TAU/3))
 		s.tube(boss, boss+Vector3.RIGHT*0.027+d*0.089, 0.006, &"machined", 8)
 		s.tube(boss+Vector3.RIGHT*0.027+d*0.087, boss+Vector3.RIGHT*0.029+d*0.108, 0.012, &"graphite", 10)
+	# Bellows over the column way, motor cooling fins and the independently
+	# cantilevered three-axis readout retain a clear sightline to the spindle.
+	for i in 8:
+		s.casting(Vector3(0,0.523+i*0.021,0.063),Vector3(0.221,0.013,0.040),&"rubber",0.004)
+	for i in 16:
+		var theta := TAU*i/16
+		var fin := Vector3(cos(theta)*0.079,0.936,sin(theta)*0.079-0.165)
+		s.block(fin,Vector3(0.012,0.078,0.012),&"cast")
+	s.block(Vector3(-0.170,0.693,0.214),Vector3(0.050,0.090,0.085),&"cast")
+	var elbow := Vector3(-0.320,0.734,0.214)
+	s.tube(Vector3(-0.179,0.719,0.214),elbow,0.022,&"machined")
+	s.tube(elbow,Vector3(-0.320,0.734,-0.022),0.019,&"machined")
+	s.casting(Vector3(-0.320,0.755,-0.063),Vector3(0.238,0.159,0.087),&"cream",0.022)
+	s.block(Vector3(-0.320,0.754,-0.109),Vector3(0.208,0.127,0.009),&"graphite")
+	for row in 3:
+		var y := 0.791 - row*0.036
+		s.block(Vector3(-0.331,y,-0.115),Vector3(0.136,0.024,0.005),&"service_green")
+		for digit in 4:
+			var x := -0.373 + digit*0.027
+			s.block(Vector3(x,y,-0.1185),Vector3(0.015,0.015,0.002),&"cream")
+			s.block(Vector3(x,y,-0.120),Vector3(0.008,0.010,0.002),&"service_green")
+		s.tube(Vector3(-0.245,y,-0.114),Vector3(-0.245,y,-0.120),0.009,&"yellow" if row == 0 else &"slate",12)
+	var lamp := Vector3(0.218,0.667,-0.188)
+	s.tube(Vector3(0.130,0.728,0.005),Vector3(0.223,0.762,-0.057),0.013,&"graphite")
+	s.tube(Vector3(0.223,0.762,-0.057),lamp,0.012,&"machined")
+	s.tube(lamp,lamp+Vector3(0,-0.025,-0.01),0.052,&"teal",24)
+	s.tube(lamp+Vector3(0,-0.025,-0.01),lamp+Vector3(0,-0.028,-0.011),0.045,&"ivory",24)
 	s.fit(parent, "VerticalKneeMill", "milling_machine")
+
+## Bench drill with a separate column collar, rack lift, chuck, depth stop,
+## and pulley cover. All dimensions remain inside the catalog's unit envelope.
+static func drill_press(parent: Node3D) -> void:
+	if MachineSkin.cached(parent, "BeltDrivePillarDrill", "drill_press"):
+		return
+	var s := MachineSkin.new()
+	s.metres_per_unit = LayoutCatalog.definition("drill_press").size
+	s.casting(Vector3(0, 0.030, 0), Vector3(0.81, 0.060, 0.94), &"cast", 0.095)
+	s.casting(Vector3(0, 0.065, 0.21), Vector3(0.41, 0.070, 0.44), &"teal", 0.075)
+	s.tube(Vector3(0, 0.084, 0.205), Vector3(0, 0.817, 0.205), 0.083, &"machined", 32)
+	for x: float in [-0.27, 0.27]:
+		for z: float in [-0.34, 0.32]:
+			s.tube(Vector3(x, 0.058, z), Vector3(x, 0.068, z), 0.026, &"graphite", 6)
+	s.block(Vector3(0.076, 0.405, 0.238), Vector3(0.024, 0.59, 0.035), &"cast")
+	for i in 27:
+		s.block(Vector3(0.088, 0.155 + i * 0.018, 0.238), Vector3(0.010, 0.006, 0.038), &"machined")
+	s.tube(Vector3(0, 0.39, 0.205), Vector3(0, 0.465, 0.205), 0.114, &"teal", 24)
+	s.casting(Vector3(0, 0.421, 0.034), Vector3(0.198, 0.086, 0.41), &"teal", 0.028)
+	s.casting(Vector3(0, 0.473, -0.128), Vector3(0.64, 0.043, 0.52), &"machined", 0.052)
+	for x: float in [-0.192, 0, 0.192]:
+		s.block(Vector3(x, 0.495, -0.128), Vector3(0.022, 0.002, 0.39), &"graphite")
+	var crank := Vector3(0.12, 0.421, 0.19)
+	s.tube(crank, crank + Vector3.RIGHT * 0.037, 0.023, &"machined")
+	s.block(crank + Vector3(0.044,-0.03,0), Vector3(0.018,0.078,0.024), &"teal")
+	s.tube(crank + Vector3(0.044,-0.061,0), crank + Vector3(0.11,-0.061,0), 0.014, &"graphite")
+	s.casting(Vector3(0, 0.805, -0.012), Vector3(0.36, 0.153, 0.66), &"teal", 0.07)
+	s.casting(Vector3(0, 0.922, 0.010), Vector3(0.55, 0.119, 0.91), &"olive", 0.13)
+	s.casting(Vector3(0, 0.87, 0.010), Vector3(0.558, 0.018, 0.916), &"graphite", 0.13)
+	s.tube(Vector3(0, 0.651, 0.311), Vector3(0, 0.850, 0.311), 0.116, &"cast", 24)
+	for i in 12:
+		var theta := TAU * i / 12.0
+		var offset := Vector3(cos(theta), 0, sin(theta)) * 0.116
+		s.block(Vector3(0, 0.752, 0.311) + offset, Vector3(0.017, 0.142, 0.015), &"teal")
+	for i in 5:
+		s.block(Vector3(-0.106 + i * 0.053, 0.982, 0.267), Vector3(0.018, 0.002, 0.143), &"graphite")
+	var spindle := Vector3(0, 0.793, -0.218)
+	s.tube(spindle - Vector3.UP * 0.104, spindle, 0.062, &"machined", 24)
+	s.tube(spindle - Vector3.UP * 0.148, spindle - Vector3.UP * 0.091, 0.053, &"graphite", 20)
+	s.tube(spindle - Vector3.UP * 0.169, spindle - Vector3.UP * 0.142, 0.033, &"machined", 16)
+	s.tube(spindle - Vector3.UP * 0.216, spindle - Vector3.UP * 0.162, 0.009, &"cast", 8)
+	s.tube(spindle + Vector3.LEFT * 0.101, spindle + Vector3(-0.101,-0.094,0), 0.010, &"machined", 10)
+	s.block(spindle + Vector3(-0.065,-0.093,0), Vector3(0.095,0.012,0.03), &"slate")
+	var hub := spindle + Vector3.RIGHT * 0.189
+	s.tube(hub - Vector3.RIGHT * 0.026, hub + Vector3.RIGHT * 0.055, 0.048, &"cast", 20)
+	for i in 3:
+		var theta := TAU * i / 3.0 + 0.32
+		var ray := Vector3(0.36, cos(theta) * 0.61, sin(theta)).normalized()
+		var origin := hub + Vector3.RIGHT * 0.044
+		s.tube(origin, origin + ray * 0.142, 0.009, &"machined", 10)
+		s.tube(origin + ray * 0.135, origin + ray * 0.172, 0.019, &"graphite", 12)
+	s.casting(Vector3(0,0.809,-0.345), Vector3(0.175,0.078,0.034), &"ivory", 0.009)
+	for i in 2:
+		var button := Vector3(-0.043 + i * 0.086,0.81,-0.363)
+		s.tube(button, button + Vector3.FORWARD * 0.013, 0.022, &"red" if i == 0 else &"teal", 16)
+	s.fit(parent, "BeltDrivePillarDrill", "drill_press")
+
+static func saw_drive(parent: Node3D) -> void:
+	if MachineSkin.cached(parent, "SawWheelCovers", "saw_drive"):
+		return
+	var s := MachineSkin.new()
+	s.metres_per_unit = LayoutCatalog.definition("horizontal_bandsaw").size
+	# The two formed covers rotate with the fixed bow's slope. A slender
+	# cutting run crosses the opening underneath and clears the stock rests.
+	for x: float in [-0.298, 0.249]:
+		var hub := Vector3(x, 0.866 - x * 0.10, -0.072)
+		s.tube(hub, hub + Vector3.FORWARD * 0.028, 0.109, &"cast", 32)
+		s.tube(hub + Vector3.FORWARD * 0.032, hub + Vector3.FORWARD * 0.026, 0.096, &"teal", 32)
+		for i in 4:
+			var theta := TAU * (i + 0.5) / 4
+			var bolt := hub + Vector3(cos(theta)*0.078, sin(theta)*0.078,-0.032)
+			s.tube(bolt, bolt + Vector3.FORWARD * 0.006, 0.009, &"machined", 6)
+	s.block(Vector3(-0.03,0.757,0.012),Vector3(0.51,0.012,0.009),&"machined",Basis(Vector3.BACK,-0.10))
+	for x: float in [-0.18,0.11]:
+		s.casting(Vector3(x,0.781-x*0.1,0.012),Vector3(0.036,0.054,0.060),&"yellow",0.006)
+	s.casting(Vector3(-0.004,0.370,-0.365),Vector3(0.62,0.297,0.016),&"slate",0.008)
+	for i in 6:
+		s.block(Vector3(-0.122,0.297+i*0.027,-0.378),Vector3(0.230,0.009,0.013),&"graphite")
+	flywheel(s, Vector3(-0.16,0.675,-0.302),0.060)
+	s.fit(parent, "SawWheelCovers", "saw_drive")
 
 static func flywheel(s: MachineSkin, hub: Vector3, r: float) -> void:
 	s.tube(hub, hub+Vector3.FORWARD*0.015, r, &"graphite", 24, r*0.80)
@@ -120,6 +244,19 @@ static func door(parent: Node3D, size: Vector3, side: float, locker: bool) -> vo
 	else:
 		for x in [-0.23, 0.23]:
 			s.casting(Vector3(x*size.x, 0, z-0.0005), Vector3(0.021, size.y*0.74, 0.006), face, 0.002)
+	# Captive inventory card sleeve and rivets. The pressed channel, lock rod
+	# and guides on the inside become visible with the real hinged door open.
+	var card := Vector3(-side * size.x * 0.17, size.y * 0.178, z)
+	var sleeve_w := minf(size.x * 0.32, 0.148)
+	s.block(card + Vector3.FORWARD * 0.003, Vector3(sleeve_w,0.053,0.006), &"machined")
+	s.block(card + Vector3.FORWARD * 0.0065, Vector3(sleeve_w-0.012,0.039,0.001), &"ivory")
+	for i in (3 if side > 0 else 2):
+		s.block(card + Vector3(-sleeve_w * 0.27 + i * 0.012,0,-0.0075),Vector3(0.006,0.021,0.001),&"graphite")
+	var rod := Vector3(side * size.x * 0.37, 0, -z + 0.008)
+	s.tube(rod - Vector3.UP * size.y * 0.455, rod + Vector3.UP * size.y * 0.455, 0.005, &"machined", 8)
+	for y: float in [-0.32, 0.32]:
+		s.block(rod + Vector3.UP * size.y * y, Vector3(0.030,0.020,0.017), &"cast")
+	s.block(Vector3(-side*size.x*0.17,0,-z+0.006),Vector3(0.029,size.y*0.87,0.012),face)
 	s.fit(parent, "StampedDoor", key)
 
 static func bench(parent: Node3D, bench_type: String) -> void:
@@ -127,6 +264,7 @@ static func bench(parent: Node3D, bench_type: String) -> void:
 	if MachineSkin.cached(parent, "ChannelFrame", key):
 		return
 	var s := MachineSkin.new()
+	s.metres_per_unit = LayoutCatalog.definition(bench_type).size
 	var long_table := bench_type == "fabrication_table_long"
 	var leg_width := 0.035 if long_table else 0.062
 	var stations := [-0.44, -0.15, 0.15, 0.44] if long_table else [-0.42, 0.42]
@@ -141,10 +279,44 @@ static func bench(parent: Node3D, bench_type: String) -> void:
 			s.tube(at, at+Vector3.BACK*signf(z)*0.01, 0.009, &"machined", 6)
 	s.fit(parent, "ChannelFrame", key)
 
+## This is the actual equipment issue station. Its mat, lower shelf and two
+## pressed standards follow the original contact surfaces on both approach sides.
+static func issue_station(parent: Node3D) -> void:
+	var s := MachineSkin.new()
+	for side: float in [-1,1]:
+		var x := side * 1.06
+		s.casting(Vector3(x,0.024,0),Vector3(0.165,0.048,0.69),&"graphite",0.015)
+		for z: float in [-0.30,0.30]:
+			s.casting(Vector3(x,0.445,z),Vector3(0.136,0.782,0.041),&"olive",0.011)
+		var panel := Vector3(x + side*0.063,0.438,0)
+		s.block(panel,Vector3(0.006,0.655,0.476),&"olive")
+		for i in 8:
+			var louvre := panel + Vector3(side*0.006,0.161-i*0.031,0)
+			s.block(louvre,Vector3(0.008,0.012,0.295),&"graphite")
+			s.block(louvre+Vector3(side*0.005,0.008,0),Vector3(0.010,0.010,0.304),&"olive",Basis(Vector3.BACK,side*-0.23))
+		for z: float in [-0.208,0.208]:
+			for y: float in [-0.285,0.285]:
+				var stud := panel + Vector3(side*0.003,y,z)
+				s.tube(stud,stud+Vector3.RIGHT*side*0.006,0.009,&"machined",8)
+	for zsign: float in [-1,1]:
+		var z := zsign*0.412
+		s.casting(Vector3(0,0.912,z),Vector3(2.492,0.074,0.010),&"teal",0.003)
+		s.block(Vector3(0,0.949,z+zsign*0.003),Vector3(2.475,0.009,0.007),&"machined")
+		for x: float in [-1.15,-0.66,0.66,1.15]:
+			var stud := Vector3(x,0.905,z+zsign*0.005)
+			s.tube(stud,stud+Vector3.BACK*zsign*0.005,0.008,&"machined",8)
+		# Rolled lip of the original shelf, below the item support plane.
+		s.block(Vector3(0,0.426,zsign*0.352),Vector3(1.89,0.052,0.009),&"slate")
+	s.fit(parent,"StationPressings")
+	var plate := Vector3(-0.93,0.907,0.419)
+	case_badge(parent,"EQUIPMENT  /  02",plate,0.282)
+	case_badge(parent,"ISSUE   •   RETURNS",Vector3(0.46,0.427,0.358),0.26)
+
 static func shelving(parent: Node3D) -> void:
 	if MachineSkin.cached(parent, "ShelfBraces", "shelf_braces"):
 		return
 	var s := MachineSkin.new()
+	s.metres_per_unit = LayoutCatalog.definition("material_storage_rack").size
 	for x in [-0.475, 0.475]:
 		for z in [-0.44, 0.44]:
 			s.casting(Vector3(x, 0.013, z), Vector3(0.057, 0.026, 0.095), &"graphite", 0.004)

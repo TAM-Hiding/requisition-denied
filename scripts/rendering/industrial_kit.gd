@@ -83,9 +83,19 @@ static func impeller_blade() -> ArrayMesh:
 	for i in outline.size():
 		var a := outline[i]
 		var b := outline[(i + 1) % outline.size()]
-		for point: Vector3 in [center,b,a, center-thickness,a-thickness,b-thickness, a,b,b-thickness,a,b-thickness,a-thickness]:
-			surface.add_vertex(point)
-	surface.generate_normals()
+		var triangles := PackedVector3Array([center,b,a, center-thickness,a-thickness,b-thickness,
+			a,b,b-thickness, a,b-thickness,a-thickness])
+		for first in range(0, triangles.size(), 3):
+			var direction := triangles[first+1]-triangles[first]
+			var normal := (triangles[first+2]-triangles[first]).cross(direction).normalized()
+			var along := Vector3.RIGHT.slide(normal).normalized() if absf(normal.x)<.9 else Vector3.UP.slide(normal).normalized()
+			var across := normal.cross(along)
+			for j in 3:
+				var vertex := triangles[first+j]
+				surface.set_uv(Vector2(vertex.dot(along),vertex.dot(across))/FacilityPalette.tile_metres("cream"))
+				surface.set_normal(normal)
+				surface.add_vertex(vertex)
+	surface.generate_tangents()
 	return surface.commit()
 
 func finish() -> void:
@@ -101,7 +111,9 @@ func finish() -> void:
 			var instance := MultiMeshInstance3D.new()
 			instance.name = shape.capitalize() + "_" + material_key
 			instance.multimesh = batch
-			instance.material_override = FacilityPalette.get_surface(material_key)
+			# Permanent service structures retain the same physical grain on
+			# short fittings and on nonuniformly scaled twenty-metre pipe runs.
+			instance.material_override = FacilityPalette.get_metric_surface(material_key) if support != null else FacilityPalette.get_surface(material_key)
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var detail_range: float = {"rivet": 11.0, "seal": 11.0, "conduit": 17.0, "louvre": 19.0, "rung": 18.0}.get(shape, 0.0)
 			if detail_range > 0 and (shape != "rung" or support == null):
@@ -227,6 +239,31 @@ func panel_box(at: Vector3, size: Vector2, finish_key: String, machine := &"") -
 		for i in 3:
 			box(at + Vector3(-size.x * 0.20 + i * 0.055, size.y * 0.30, 0.22), Vector3(0.035,0.03,0.014), "plastic")
 
+	# Sheet-metal service doors have recessed instrument apertures, a folded
+	# sill and captive lid screws, all inside the existing support envelope.
+	var trim := MachineSkin.new()
+	trim.block(Vector3(0,-size.y*0.456,0.216),Vector3(size.x*0.86,0.010,0.008),&"slate")
+	for side: float in [-1,1]:
+		for level: float in [-1,1]:
+			var screw := Vector3(size.x*0.423*side,size.y*0.438*level,0.215)
+			trim.tube(screw,screw+Vector3.BACK*0.007,0.010,&"machined",8)
+	if machine == &"":
+		# Unlit moving-iron ammeter window. The disconnects use their real
+		# status lights and levers in this same face area instead.
+		var face := Vector3(-size.x*0.13,size.y*0.093,0.218)
+		trim.casting(face,Vector3(size.x*0.44,size.y*0.177,0.020),&"graphite",0.008)
+		trim.block(face+Vector3.BACK*0.012,Vector3(size.x*0.36,size.y*0.127,0.005),&"ivory")
+		var pivot := face + Vector3(0,-size.y*0.040,0.016)
+		for i in 9:
+			var theta := -0.89 + i*0.2225
+			var ray := Vector3(sin(theta),cos(theta),0)
+			trim.tube(pivot+ray*size.y*0.079,pivot+ray*size.y*0.092,0.002,&"cast",6)
+		trim.tube(pivot,pivot+Vector3(-size.y*0.043,size.y*0.064,0),0.003,&"graphite",6)
+	else:
+		for row in 3:
+			trim.block(Vector3(-size.x*0.29,size.y*0.01-row*0.025,0.218),Vector3(size.x*0.18,0.009,0.007),&"graphite")
+	trim.fit(mount,"EnclosurePressings").position = at
+
 func grille(at: Vector3, size: Vector2, finish_key := "slate") -> void:
 	box(at, Vector3(size.x, size.y, 0.10), finish_key)
 	solid_box(at + Vector3.BACK * 0.065, Vector3(size.x, size.y, 0.23))
@@ -255,10 +292,47 @@ func pump(at: Vector3) -> void:
 		motor.pipe(Vector3(-0.80,0,0) + ridge, Vector3(-0.24,0,0) + ridge, 0.020,"teal")
 	motor.flange(Vector3(-0.87,0,0), Vector3.LEFT, 0.227)
 	motor.box(Vector3(-0.56,0.245,0), Vector3(0.24,0.12,0.20), "graphite")
+	# TEFC end bell, terminal box lid, lifting lug, fan intake and gland.
+	# All these pressings follow the original moving motor node.
+	var detail := MachineSkin.new()
+	detail.casting(Vector3(-0.56,0.314,0),Vector3(0.256,0.026,0.220),&"teal",0.022)
+	detail.tube(Vector3(-0.43,0.255,0.008),Vector3(-0.377,0.255,0.008),0.038,&"machined",6)
+	detail.tube(Vector3(-0.72,0.226,-0.012),Vector3(-0.72,0.226,0.012),0.050,&"cast",20,0.027)
+	detail.tube(Vector3(-0.924,0,0),Vector3(-0.895,0,0),0.201,&"graphite",32)
+	for i in 3:
+		var radius := 0.062 + i * 0.054
+		detail.tube(Vector3(-0.928,0,0),Vector3(-0.924,0,0),radius,&"slate",32,radius-0.009)
+	for i in 6:
+		var ray := Vector3(0,cos(i*TAU/6),sin(i*TAU/6))
+		detail.tube(Vector3(-0.931,0,0)+ray*0.037,Vector3(-0.931,0,0)+ray*0.185,0.006,&"slate",6)
+	detail.fit(motor.mount,"MotorEndBell")
 	motor.finish()
 	pipe(at + Vector3(-0.16,0,0), at + Vector3(0.29,0,0), 0.11, "yellow")
 	pipe(at + Vector3(0.26,0,0), at + Vector3(0.60,0,0), 0.26, "cast")
 	flange(at + Vector3(0.61,0,0), Vector3.RIGHT, 0.20, true)
+
+	# The split volute has its own joint and fasteners. Guard bands visually
+	# distinguish the coupling cover from the shaft and outlet pressure casing.
+	var casing := MachineSkin.new()
+	for x: float in [-0.12,0.22]:
+		casing.tube(Vector3(x,0,0),Vector3(x+0.022,0,0),0.118,&"graphite",24)
+	casing.tube(Vector3(0.501,0,0),Vector3(0.524,0,0),0.276,&"slate",32)
+	for i in 8:
+		var ray := Vector3(0,cos(TAU*i/8),sin(TAU*i/8))
+		var stud := Vector3(0.524,0,0)+ray*0.256
+		casing.tube(stud,stud+Vector3.RIGHT*0.018,0.018,&"machined",6)
+	# Pressure gauge bracket, bezel, paper dial and broad single pointer.
+	casing.tube(Vector3(0.463,0.185,0.144),Vector3(0.463,0.32,0.144),0.015,&"machined",10)
+	var gauge := Vector3(0.463,0.368,0.144)
+	casing.tube(gauge,gauge+Vector3.BACK*0.035,0.074,&"graphite",28)
+	casing.tube(gauge+Vector3.BACK*0.036,gauge+Vector3.BACK*0.040,0.064,&"ivory",28)
+	for i in 9:
+		var t := -2.31 + i * 0.578
+		var direction := Vector3(sin(t),cos(t),0)
+		var tick := gauge+direction*0.051+Vector3.BACK*0.041
+		casing.tube(tick,tick+direction*0.008,0.002,&"cast",6)
+	casing.tube(gauge+Vector3.BACK*0.043,gauge+Vector3(0.027,0.028,0.043),0.003,&"red",6)
+	casing.fit(mount,"VoluteJointAndGauge").position = at
 
 static func blade_pose(index: int, radius: float) -> Transform3D:
 	var basis := Basis(Vector3.BACK, TAU * index / 7.0 + 0.16) * Basis.from_scale(Vector3.ONE * radius)

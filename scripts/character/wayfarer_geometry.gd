@@ -4,6 +4,8 @@ extends Node3D
 const HEAD_WIDTH_SCALE := 1.15
 const THIGH_COVER_WIDTH_SCALE := 0.90
 
+const ServicePrint := preload("res://scripts/character/chassis_service_print.gd")
+
 var side := 1.0
 static var palette: Dictionary
 
@@ -58,7 +60,7 @@ func plate(size: Vector3, bevel: float, at: Vector3, material: String, angles :=
 			Vector3(-x + cut, -y, z), Vector3(x - cut, -y, z), Vector3(x, -y + cut, z), Vector3(x, y - cut, z),
 			Vector3(x - cut, y, z), Vector3(-x + cut, y, z), Vector3(-x, y - cut, z), Vector3(-x, -y + cut, z),
 		]))
-	return mesh(housing_surface(rings), at, material, angles)
+	return mesh(housing_surface(rings,material), at, material, angles)
 
 func housing(profile: Array[Vector4], corner: float, material: String) -> MeshInstance3D:
 	# Each section gives half-width, height, half-depth and fore/aft offset.
@@ -75,22 +77,58 @@ func housing(profile: Array[Vector4], corner: float, material: String) -> MeshIn
 			Vector3(x - cut, y, center - z), Vector3(-x + cut, y, center - z),
 			Vector3(-x, y, center - z + cut), Vector3(-x, y, center + z - cut),
 		]))
-	return mesh(housing_surface(rings), Vector3.ZERO, material)
+	return mesh(housing_surface(rings,material,true), Vector3.ZERO, material)
 
-func housing_surface(rings: Array[PackedVector3Array]) -> ArrayMesh:
+func dressed_perimeter(ring: PackedVector3Array) -> PackedVector3Array:
+	# Only the main formed covers need the smaller corner radius. Flat plate
+	# parts already have beveled rims and do not need this extra geometry.
+	var rim := PackedVector3Array()
+	for i in ring.size():
+		var corner := ring[i]
+		var left := corner.move_toward(ring[(i + ring.size() - 1) % ring.size()], .0018)
+		var right := corner.move_toward(ring[(i + 1) % ring.size()], .0018)
+		rim.append(left)
+		rim.append((left + 2.0 * corner + right) * .25)
+		rim.append(right)
+	return rim
+
+func housing_surface(rings: Array[PackedVector3Array], material: String, formed := false) -> ArrayMesh:
+	var dressed: Array[PackedVector3Array] = []
+	for ring in rings:
+		dressed.append(dressed_perimeter(ring) if formed else ring)
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_smooth_group(-1)
-	for i in range(1, 7):
-		for v in [rings[0][0], rings[0][i], rings[0][i + 1], rings[-1][0], rings[-1][i + 1], rings[-1][i]]:
-			surface.add_vertex(v)
-	for band in rings.size() - 1:
-		for i in 8:
-			var j := (i + 1) % 8
-			for v in [rings[band][j], rings[band][i], rings[band + 1][i], rings[band][j], rings[band + 1][i], rings[band + 1][j]]:
-				surface.add_vertex(v)
-	surface.generate_normals()
+	var count := dressed[0].size()
+	var tile := FacilityPalette.tile_metres(palette[material].resource_name)
+	for i in range(1,count - 1):
+		housing_triangle(surface,dressed[0][0],dressed[0][i],dressed[0][i+1],tile)
+		housing_triangle(surface,dressed[-1][0],dressed[-1][i+1],dressed[-1][i],tile)
+	for band in dressed.size() - 1:
+		for i in count:
+			var j := (i + 1) % count
+			housing_triangle(surface,dressed[band][j],dressed[band][i],dressed[band+1][i],tile)
+			housing_triangle(surface,dressed[band][j],dressed[band+1][i],dressed[band+1][j],tile)
+	surface.generate_tangents()
 	return surface.commit()
+
+## Project each stamped face in its own local millimetres. This keeps both the
+## finish scale and the normal-map tangent frame stable as the chassis moves.
+func housing_triangle(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, tile: float) -> void:
+	var face := (c-a).cross(b-a)
+	if face.length_squared() < 1.0e-20:
+		return
+	var normal := face.normalized()
+	var axis := normal.abs().max_axis_index()
+	for point: Vector3 in [a,b,c]:
+		var uv := Vector2(point.x,-point.y)
+		if axis == Vector3.AXIS_Y:
+			uv = Vector2(point.x,point.z)
+		elif axis == Vector3.AXIS_X:
+			uv = Vector2(point.z,-point.y)
+		surface.set_uv(uv/tile)
+		surface.set_normal(normal)
+		surface.add_vertex(point)
 
 func cylinder(radius: float, height: float, at: Vector3, material: String, angles := Vector3.ZERO,
 		top_scale := 1.0) -> MeshInstance3D:
@@ -145,11 +183,15 @@ func core() -> void:
 	plate(Vector3(0.101, 0.040, 0.014), 0.009, Vector3(-0.033, 0.384, -0.131), "seal", Vector3(0.10, 0, 0))
 	for i in 3:
 		block(Vector3(0.066, 0.004, 0.004), Vector3(-0.033, 0.375 + i * 0.009, -0.140), "cast")
-	block(Vector3(0.049, 0.016, 0.003), Vector3(0.075, 0.467, -0.132), "yellow")
+	ServicePrint.applied(self, ServicePrint.Mark.FRAME_ID, Vector3(.052,.442,-.1318), Vector3(0,-.023,-1), .128)
+	for x: float in [-.104,.104]:
+		cylinder(.0065,.003,Vector3(x,.476,-.133),"steel",Vector3(PI/2,0,0))
+		block(Vector3(.007,.0018,.001),Vector3(x,.476,-.135),"seal",Vector3(0,0,.40))
 	plate(Vector3(0.153, 0.105, 0.032), 0.014, Vector3(0, 0.481, 0.106), "cream")
 	for x in [-0.052, 0.052]:
 		cylinder(0.007, 0.007, Vector3(x, 0.510, 0.122), "steel", Vector3(PI / 2, 0, 0))
 	plate(Vector3(0.097, 0.028, 0.026), 0.007, Vector3(0, 0.446, 0.117), "seal")
+	ServicePrint.applied(self, ServicePrint.Mark.ACCESS, Vector3(0,.480,.123), Vector3.BACK, .091)
 	cylinder(0.051, 0.027, Vector3(0, 0.575, -0.019), "cast")
 	cylinder(0.026, 0.127, Vector3(0, 0.634, -0.023), "graphite", Vector3(0.14, 0, 0))
 	for direction in [-1.0, 1.0]:
@@ -178,6 +220,9 @@ func upper_arm() -> void:
 	cylinder(0.056, 0.100, Vector3.ZERO, "cast", Vector3(0, 0, PI / 2))
 	cylinder(0.039, 0.013, Vector3(side * 0.052, 0, 0), "steel", Vector3(0, 0, PI / 2))
 	cylinder(0.014, 0.014, Vector3(side * 0.057, 0, 0), "seal", Vector3(0, 0, PI / 2))
+	# A removable bearing locknut captures the shoulder shaft.
+	var locknut := cylinder(.010,.006,Vector3(side*.065,0,0),"steel",Vector3(0,0,PI/2))
+	(locknut.mesh as CylinderMesh).radial_segments = 6
 	# The split rail exposes a drive link in side view.
 	for z in [-0.025, 0.026]:
 		plate(Vector3(0.047, 0.205, 0.021), 0.008, Vector3(0, -0.137, z), "graphite")
@@ -248,7 +293,7 @@ func thigh() -> void:
 	], 0.021, "ivory")
 	cover.scale.x = THIGH_COVER_WIDTH_SCALE
 	plate(Vector3(0.047, 0.070, 0.014), 0.012, Vector3(0, -0.145, -0.124), "cream", Vector3(0.07, 0, 0))
-	block(Vector3(0.023, 0.009, 0.003), Vector3(0, -0.128, -0.132), "yellow")
+	ServicePrint.applied(self, ServicePrint.Mark.AXLE, Vector3(0,-.145,-.1315), Vector3(0,.07,-1), .044)
 	plate(Vector3(0.079, 0.083, 0.037), 0.014, Vector3(0, -0.323, 0.014), "cast")
 	# The shroud hides the upper drive in front while leaving the rod
 	# and its mounting eye visible from behind.
@@ -259,6 +304,9 @@ func thigh() -> void:
 func shin() -> void:
 	cylinder(0.049, 0.109, Vector3.ZERO, "cast", Vector3(0, 0, PI / 2))
 	cylinder(0.031, 0.014, Vector3(side * 0.056, 0, 0), "steel", Vector3(0, 0, PI / 2))
+	cylinder(.021,.004,Vector3(side*.063,0,0),"seal",Vector3(0,0,PI/2))
+	var end_cap := cylinder(.016,.006,Vector3(side*.065,0,0),"gunmetal",Vector3(0,0,PI/2))
+	(end_cap.mesh as CylinderMesh).radial_segments = 6
 	plate(Vector3(0.084, 0.077, 0.047), 0.016, Vector3(0, -0.019, -0.037), "cream")
 	housing([
 		Vector4(0.025, -0.378, 0.033, 0.006), Vector4(0.031, -0.297, 0.043, 0.007),

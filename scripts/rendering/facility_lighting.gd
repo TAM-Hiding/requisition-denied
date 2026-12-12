@@ -24,11 +24,13 @@ static func install(facility: Node3D) -> void:
 	env.sky.sky_material = bounce
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.fog_light_color = Color("adbdb6")
+	env.fog_light_color = Color("a5b9be")
 	env.fog_sky_affect = 0.0
 	world.environment = env
 	facility.add_child(world)
 	var hall := facility.get_node("EngineeringTestHall")
+	install_clerestory_light(hall)
+	install_extractor_lamp(hall)
 	var bench := Vector3(-6.85, 0.0, 13.5)
 	# Bracket, housing and lens share the same mounting datum and lamp aim.
 	var root := Node3D.new()
@@ -49,8 +51,8 @@ static func install(facility: Node3D) -> void:
 	pool.name = "BenchTaskPool"
 	head.add_child(pool)
 	pool.position.z = -0.11
-	pool.spot_range = 4.5
-	pool.spot_angle = 51
+	pool.spot_range = 3.8
+	pool.spot_angle = 44
 	pool.spot_attenuation = 0.85
 	pool.spot_angle_attenuation = 1.35
 	pool.shadow_bias = 0.025
@@ -62,6 +64,55 @@ static func install(facility: Node3D) -> void:
 		if facility.get_meta(&"lighting_mode") != requested:
 			apply(facility, requested))
 
+## Directional window spill across the runway. One broad source covers the
+## middle panes of each bank and the adjoining pipework, without extra shadows.
+static func install_clerestory_light(hall: Node3D) -> void:
+	var group := Node3D.new()
+	group.name = "ClerestorySpill"
+	hall.add_child(group)
+	for datum: Vector2 in [Vector2(1, 1.5), Vector2(-1, 2.5)]:
+		var lamp := SpotLight3D.new()
+		group.add_child(lamp)
+		lamp.position = Vector3(datum.x * (hall.half_width - 0.20),
+			hall.ceiling_height - 1.65, hall.depth * datum.y / hall.BAYS)
+		lamp.look_at_from_position(lamp.global_position, hall.to_global(lamp.position + Vector3(-datum.x * 6.5, -4.6, 2.2)))
+		lamp.spot_range = 13.5
+		lamp.spot_angle = 49
+		lamp.spot_attenuation = 0.68
+		lamp.spot_angle_attenuation = 1.2
+		lamp.light_specular = 0.65
+
+## The extractor inspection lamp is cantilevered off the same wall as its
+## isolator. Its short throw picks out the blade pitch from the Hall entrance.
+static func install_extractor_lamp(hall: Node3D) -> void:
+	var mount := Node3D.new()
+	mount.name = "ExtractorInspectionLamp"
+	hall.add_child(mount)
+	mount.position = Vector3(-4.50, 6.65, hall.depth)
+	var body := MachineSkin.new()
+	body.casting(Vector3(0,0,-0.062), Vector3(.28,.40,.12), "cast", .04)
+	body.block(Vector3(0,.05,-.45), Vector3(.074,.085,.78), "galvanized")
+	body.fit(mount, "WallBracket")
+	var head := Node3D.new()
+	head.name = "InspectionHead"
+	mount.add_child(head)
+	head.position = Vector3(0,.05,-.85)
+	head.look_at(hall.to_global(Vector3(-1.60,7.45,hall.depth-.18)))
+	var shade := MachineSkin.new()
+	shade.casting(Vector3.ZERO, Vector3(.42,.29,.21), "graphite", .045)
+	shade.casting(Vector3(0,0,-.11), Vector3(.35,.22,.034), "warm_lamp", .02)
+	for x: float in [-.115, 0.0, .115]:
+		shade.block(Vector3(x,0,-.138),Vector3(.013,.24,.018),"cast")
+	shade.fit(head, "GuardedLight")
+	var lamp := SpotLight3D.new()
+	lamp.name = "InspectionBeam"
+	head.add_child(lamp)
+	lamp.position.z = -.16
+	lamp.spot_range = 7.3
+	lamp.spot_angle = 44
+	lamp.spot_attenuation = .68
+	lamp.spot_angle_attenuation = 1.1
+
 static func apply(facility: Node3D, mode: String) -> void:
 	if mode not in MODES:
 		return
@@ -69,11 +120,12 @@ static func apply(facility: Node3D, mode: String) -> void:
 	var env := world.environment
 	var neutral := mode == "overcast"
 	var low := mode == "economy"
-	env.ambient_light_color = Color("d1d6d0") if neutral else Color("b6c1c5")
-	env.ambient_light_energy = 0.66 if neutral else 0.50
+	FacilityPalette.set_economy(low)
+	env.ambient_light_color = Color("d1d9d9") if neutral else Color("b6c5ca")
+	env.ambient_light_energy = 0.60 if neutral else (0.55 if low else 0.46)
 	env.fog_enabled = not low
-	env.fog_density = 0.0045 if neutral else 0.006
-	env.fog_light_energy = 0.48
+	env.fog_density = 0.0035 if neutral else 0.004
+	env.fog_light_energy = 0.32
 	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
 	env.ssao_enabled = forward and not low
 	env.ssao_radius = 1.1
@@ -82,27 +134,41 @@ static func apply(facility: Node3D, mode: String) -> void:
 	env.glow_intensity = 0.22
 	env.glow_strength = 0.65
 	var hall := facility.get_node("EngineeringTestHall")
+	for window: SpotLight3D in hall.get_node("ClerestorySpill").get_children():
+		window.visible = not low
+		window.light_color = Color("d1e5ec") if neutral else Color("c0dcfa")
+		window.light_energy = 2.6 if neutral else 3.3
 	for lamp: SpotLight3D in hall.find_children("WorkLight*", "SpotLight3D", true, false):
 		var position: Vector3 = hall.to_local(lamp.global_position)
 		var high := position.y > 8.0
-		lamp.light_color = Color("e0e6e1")
-		if not neutral:
-			var warm := position.x < -2.0 or not high
-			lamp.light_color = Color("f4d8b1") if warm else Color("d0dfeb")
-		lamp.spot_angle = 70.0 if neutral or not high else 60.0
-		lamp.shadow_enabled = high and absf(position.x) < 0.1 and int(position.z / 6.1) % 2 == 1 and not low
-		lamp.light_energy = (3.3 if neutral else 2.8) if high else 1.8
-		# The back deck has its own fixtures. Retain all visible lenses.
-		lamp.visible = not (low and high and absf(position.x) < 0.1)
+		var central := high and absf(position.x) < 0.1
+		var bay := floori(position.z * hall.BAYS / hall.depth)
+		var warm := position.x < -2.0 or not high
+		lamp.light_color = Color("e0e6e1") if neutral else (Color("ffdbb1") if warm else Color("cbdfea"))
+		if high:
+			# Recover a lit work plane with distinct pools and darker roof
+			# bays. Wider neutral distribution remains available for inspection.
+			lamp.spot_angle = 64.0 if neutral else (46.0 if central else 57.0)
+			lamp.spot_angle_attenuation = 1.1 if neutral else 1.9
+			lamp.light_energy = 3.45 if neutral else (3.5 if central else 2.8)
+		else:
+			lamp.spot_angle = 64.0
+			lamp.light_energy = 2.0 if neutral else 1.7
+		lamp.shadow_enabled = central and (bay == 1 or (forward and bay == 3)) and not low
+		lamp.visible = not (low and central)
 	for lamp: SpotLight3D in facility.find_children("ChamberLamp*", "SpotLight3D", false, false):
 		lamp.light_color = Color("dde8e7") if neutral else (Color("ffe2b7") if lamp.position.x > 0 else Color("c7e1df"))
 		lamp.light_energy = 2.5
+	var inspection: SpotLight3D = hall.get_node("ExtractorInspectionLamp/InspectionHead/InspectionBeam")
+	inspection.light_color = Color("e3e8dd") if neutral else Color("ffdbac")
+	inspection.light_energy = 3.2
+	inspection.visible = not low
 	var bench: SpotLight3D = hall.get_node("BenchLuminaire/TaskLightHead/BenchTaskPool")
 	# The wall-mounted practical brings the bench into relief while the
 	# existing high fixtures continue lighting the aisle and loose stock.
 	bench.light_color = Color("e6e9dd") if neutral else Color("ffd296")
 	bench.light_energy = 3.2 if neutral else (2.8 if low else 4.4)
-	bench.shadow_enabled = forward and not low
+	bench.shadow_enabled = not low
 	var extract_pool: SpotLight3D = hall.get_node("BenchVentilation/ExtractServiceLight/ExtractServicePool")
 	extract_pool.light_color = Color("d7e9ed") if neutral else Color("bcdce9")
 	extract_pool.light_energy = 1.9 if neutral else 2.05

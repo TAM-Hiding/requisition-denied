@@ -212,17 +212,10 @@ func build_lathe() -> void:
 	WorkshopSkin.lathe(_graphics)
 
 func build_drill_press() -> void:
-	box(Vector3(0.91, 0.056, 0.96), Vector3(0, 0.028, 0), DARK)
-	cylinder(0.083, 0.83, Vector3(0, 0.44, 0.23), SURFACE)
-	box(Vector3(0.56, 0.040, 0.34), Vector3(0, 0.45, -0.12), STEEL)
-	box(Vector3(0.16, 0.061, 0.37), Vector3(0, 0.424, 0.12), STEEL)
-	box(Vector3(0.68, 0.14, 0.84), Vector3(0, 0.924, -0.04), MACHINE)
-	cylinder(0.062, 0.15, Vector3(0, 0.79, -0.23), SURFACE)
-	cylinder(0.013, 0.12, Vector3(0, 0.669, -0.23), DARK)
-	box(Vector3(0.23, 0.045, 0.064), Vector3(0.40, 0.892, -0.14), DARK)
-	box(Vector3(0.14, 0.045, 0.021), Vector3(0.10, 0.90, -0.47), SAFETY)
+	WorkshopSkin.drill_press(_graphics)
 
 func build_bandsaw() -> void:
+	WorkshopSkin.saw_drive(_graphics)
 	box(Vector3(0.89, 0.062, 0.89), Vector3(0, 0.031, 0), DARK, true)
 	box(Vector3(0.87, 0.51, 0.72), Vector3(0, 0.285, 0), MACHINE, true)
 	var bed := LayoutCatalog.SAW_BED_TOP

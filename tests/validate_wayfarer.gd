@@ -33,6 +33,16 @@ func run() -> void:
 		"The visual rig adds no gameplay collision bodies")
 	check(not rig.visible and actor.camera.is_current(), "The first-person camera is clear on startup")
 	check_handedness(rig)
+	var tested_covers := 0
+	for child in rig.core.get_children():
+		if child is MeshInstance3D and child.mesh is ArrayMesh:
+			var arrays: Array = child.mesh.surface_get_arrays(0)
+			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+			check(uvs.size() == arrays[Mesh.ARRAY_VERTEX].size() and tangents.size() == 4 * uvs.size(),
+				"Formed metal cover supports the shared normal-mapped finish")
+			tested_covers += 1
+	check(tested_covers > 0,"Character finish test covers real chassis geometry")
 	var before := actor.global_transform
 	var look := actor.camera.transform
 	var chassis := actor.chassis

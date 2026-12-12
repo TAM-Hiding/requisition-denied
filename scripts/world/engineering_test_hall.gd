@@ -22,8 +22,8 @@ const STORAGE_CELL_SIZE := Vector3(4.0, 2.80, 5.0)
 ## Offsets from the right wall keep the stair and rail slot aligned on resize.
 @export var stair_center_inset := 1.994
 
-var concrete := FacilityPalette.get_surface("concrete")
-var wall := FacilityPalette.get_surface("concrete_light")
+var concrete := FacilityPalette.get_metric_surface("concrete")
+var wall := FacilityPalette.get_metric_surface("concrete_light")
 var dado := FacilityPalette.get_surface("teal")
 var roof := FacilityPalette.get_surface("slate")
 var steel := FacilityPalette.get_surface("graphite")
@@ -47,6 +47,7 @@ func _ready() -> void:
 	build_markings()
 	build_storage_cells()
 	HallRenderBatches.install(self)
+	HallEnvelope.install(self)
 
 func build_shell() -> void:
 	# One continuous slab collider shares the chamber's floor datum.

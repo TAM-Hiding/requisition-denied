@@ -1,5 +1,6 @@
 # RD-026A stage 1 · West service bay lighting
 
+[Expanded Hall, machinery and character pass](expanded.md)
 The bench's existing wall practical now casts a tighter warm task pool. The extract fixture adds cooler fill to the overhead services in Shift and Overcast. Economy keeps the bench fill and omits both local shadow passes. Compatibility uses the revised light pools. Forward+ can also cast the bench shadow. The latter path still needs a native Vulkan check.
 
 The captures use the existing benchmark cameras at 820 × 720 on Godot 4.7.2 Compatibility and Mesa llvmpipe. The left half shows RD-027A at `7c356d3`, the right half shows this lighting checkpoint. The largest change is around the bench and existing fixture pools. The probe-level shot changes only slightly.
