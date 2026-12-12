@@ -2,6 +2,7 @@ class_name LayoutPlaceholder
 extends Node3D
 ## Placeholder art uses unit dimensions, with a footprint centered on the floor datum.
 
+const Furniture := preload("res://scripts/visual/benchmark_furniture.gd")
 const STEEL := Color("#505c60")
 const DARK := Color("#283337")
 const SURFACE := Color("#8b9a98")
@@ -19,6 +20,7 @@ const PALETTE_KEYS := {
 
 static var _finishes := {}
 
+var _furniture := ""
 var doors: Array[LockerDoor] = []
 var _type := ""
 var _integrated_portal := false
@@ -36,7 +38,14 @@ var _collision_boxes: Array[Dictionary] = []
 func configure(record: Dictionary, ghost := false) -> void:
 	var next_type: String = record.type
 	var next_size: Vector3 = record.size
-	var type_changed := _graphics == null or next_type != _type
+	var furniture := Furniture.model(record)
+	var type_changed := _graphics == null or next_type != _type or furniture != _furniture
+	if _furniture != furniture:
+		if not _furniture.is_empty():
+			remove_meta(&"benchmark_asset")
+		_furniture = furniture
+		if not furniture.is_empty():
+			set_meta(&"benchmark_asset", furniture)
 	var collision_changed := type_changed or next_size != _base_size or ghost != _ghost
 	position = record.position
 	rotation = Vector3(0, record.yaw, 0)
@@ -106,6 +115,11 @@ func update_highlight() -> void:
 	for rail: MeshInstance3D in _outline.get_children():
 		rail.material_override = finish(highlight)
 	for mesh: MeshInstance3D in _graphics.get_children():
+		if _furniture == "bench":
+			# Resizing the bench invalidates the stamped 10 mm pitch.
+			for detail: Node3D in mesh.get_children():
+				var calibrated := not detail.has_meta(&"calibrated") or is_equal_approx(_base_size.x, LayoutCatalog.definition(_type).size.x)
+				detail.visible = calibrated and not _ghost and not (_selected and _editing)
 		if mesh.has_meta(&"palette_mesh") and not _ghost and not (_selected and _editing):
 			mesh.material_override = null
 			mesh.cast_shadow = shadows
@@ -140,7 +154,7 @@ func update_collision() -> void:
 			add_child(door)
 			door.handedness = 1.0 if i == 0 else -1.0
 			door.position = Vector3(-0.465 * door.handedness, 0.51, -0.525) * _base_size
-			door.build(Vector3(0.453, 0.923, 0.045) * _base_size, finish(MACHINE), _type == "lockers")
+			door.build(Vector3(0.453, 0.923, 0.045) * _base_size, finish(MACHINE), _type == "lockers", _furniture == "cabinet")
 			doors.append(door)
 	var boxes := _collision_boxes
 	if boxes.is_empty():
@@ -172,9 +186,11 @@ func build_silhouette() -> void:
 		"bandsaw_infeed_stand", "bandsaw_outfeed_support":
 			build_saw_support()
 		"lockers", "storage_cabinet":
+			if _furniture == "cabinet":
+				Furniture.cabinet(_graphics)
 			for x in [-0.49, 0.49]:
-				box(Vector3(0.02, 1, 0.98), Vector3(x, 0.5, 0), STORAGE, true)
-			box(Vector3(0.96, 1, 0.035), Vector3(0, 0.5, 0.48), STORAGE, true)
+				furniture_part(Vector3(0.02, 1, 0.98), Vector3(x, 0.5, 0), STORAGE)
+			furniture_part(Vector3(0.96, 1, 0.035), Vector3(0, 0.5, 0.48), STORAGE)
 			if _type == "lockers":
 				# The divider and each shelf formerly shared a visible front face.
 				# The continuous collision strip retains its original datum.
@@ -182,25 +198,35 @@ func build_silhouette() -> void:
 				for span: Vector2 in [Vector2(0.037, 0.378), Vector2(0.402, 0.668), Vector2(0.692, 0.975)]:
 					box(Vector3(0.016, span.y - span.x, 0.907), Vector3(0, (span.x + span.y)*0.5, 0), STORAGE)
 			for y in [0.025, 0.39, 0.68, 0.987]:
-				box(Vector3(0.96, 0.024, 0.91), Vector3(0, y, 0), DARK, true)
+				furniture_part(Vector3(0.96, 0.024, 0.91), Vector3(0, y, 0), DARK)
 		"storage_room_marker":
 			build_room_marker()
 		"personnel_door_marker":
 			build_door_marker()
 
+# The remodeled skin and the original primitives share exactly the same
+# collision list, including shelf heights and order for existing saves.
+func furniture_part(size: Vector3, at: Vector3, color: Color) -> void:
+	_collision_boxes.append({"size": size, "position": at})
+	if _furniture.is_empty():
+		create_box(size, at, color, _graphics)
+
 func build_table() -> void:
-	WorkshopSkin.bench(_graphics, _type)
+	if _furniture == "bench":
+		Furniture.bench(_graphics)
+	else:
+		WorkshopSkin.bench(_graphics, _type)
 	var bench := _type == "workbench"
-	box(Vector3(1, 0.10, 1), Vector3(0, 0.95, 0), STORAGE if bench else SURFACE, true)
+	furniture_part(Vector3(1, 0.10, 1), Vector3(0, 0.95, 0), STORAGE if bench else SURFACE)
 	var leg_width := 0.035 if _type == "fabrication_table_long" else 0.062
 	var leg_positions := [-0.44, -0.15, 0.15, 0.44] if _type == "fabrication_table_long" else [-0.42, 0.42]
 	for x: float in leg_positions:
 		for z in [-0.41, 0.41]:
-			box(Vector3(leg_width, 0.90, 0.092), Vector3(x, 0.45, z), STEEL, true)
+			furniture_part(Vector3(leg_width, 0.90, 0.092), Vector3(x, 0.45, z), STEEL)
 	for z in [-0.36, 0.36]:
-		box(Vector3(0.90, 0.08, 0.048), Vector3(0, 0.86, z), STEEL, true)
+		furniture_part(Vector3(0.90, 0.08, 0.048), Vector3(0, 0.86, z), STEEL)
 	if bench:
-		box(Vector3(0.89, 0.052, 0.69), Vector3(0, 0.26, 0.04), STEEL, true)
+		furniture_part(Vector3(0.89, 0.052, 0.69), Vector3(0, 0.26, 0.04), STEEL)
 	else:
 		for stripe in [-1, 1]:
 			box(Vector3(0.14, 0.008, 0.012), Vector3(stripe * 0.40, 0.976, -0.494), SAFETY)
@@ -212,17 +238,10 @@ func build_lathe() -> void:
 	WorkshopSkin.lathe(_graphics)
 
 func build_drill_press() -> void:
-	box(Vector3(0.91, 0.056, 0.96), Vector3(0, 0.028, 0), DARK)
-	cylinder(0.083, 0.83, Vector3(0, 0.44, 0.23), SURFACE)
-	box(Vector3(0.56, 0.040, 0.34), Vector3(0, 0.45, -0.12), STEEL)
-	box(Vector3(0.16, 0.061, 0.37), Vector3(0, 0.424, 0.12), STEEL)
-	box(Vector3(0.68, 0.14, 0.84), Vector3(0, 0.924, -0.04), MACHINE)
-	cylinder(0.062, 0.15, Vector3(0, 0.79, -0.23), SURFACE)
-	cylinder(0.013, 0.12, Vector3(0, 0.669, -0.23), DARK)
-	box(Vector3(0.23, 0.045, 0.064), Vector3(0.40, 0.892, -0.14), DARK)
-	box(Vector3(0.14, 0.045, 0.021), Vector3(0.10, 0.90, -0.47), SAFETY)
+	WorkshopSkin.drill_press(_graphics)
 
 func build_bandsaw() -> void:
+	WorkshopSkin.saw_drive(_graphics)
 	box(Vector3(0.89, 0.062, 0.89), Vector3(0, 0.031, 0), DARK, true)
 	box(Vector3(0.87, 0.51, 0.72), Vector3(0, 0.285, 0), MACHINE, true)
 	var bed := LayoutCatalog.SAW_BED_TOP

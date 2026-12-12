@@ -1,6 +1,10 @@
 class_name ProbeChassis
 extends Node3D
 
+const ServicePrint := preload("res://scripts/character/chassis_service_print.gd")
+const LENS_COATING := preload("res://data/materials/chassis/coated_optic.svg")
+const SHELL_RADII := Vector3(.181,.144,.168)
+
 var optic := Node3D.new()
 var lens: MeshInstance3D
 var fins: Array[Node3D] = []
@@ -31,26 +35,85 @@ func link(parent: Node3D, a: Vector3, b: Vector3, r: float, tip: float, mat: Mat
 	model.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
 	return model
 
-# Individual cast shell panels, separated by narrow channels showing the dark pressure vessel.
+static func shell_point(angle: float, latitude: float) -> Vector3:
+	return Vector3(sin(angle) * cos(latitude),sin(latitude),-cos(angle) * cos(latitude))
+
+# Small rolled returns catch light around the opening and leave the dark
+# vessel visible through the original service channels.
 func shell_panel(start: float, end: float, mat: Material) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row in 6:
-		for col in 4:
-			for corner: Vector2 in [Vector2.ZERO, Vector2.DOWN, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.RIGHT]:
-				var angle := lerpf(start, end, (col + corner.x) / 4.0)
-				var latitude := lerpf(-1.25, 1.25, (row + corner.y) / 6.0)
-				var n := Vector3(sin(angle) * cos(latitude), sin(latitude), -cos(angle) * cos(latitude))
-				surface.set_normal((n / Vector3(0.181, 0.144, 0.168)).normalized())
-				surface.add_vertex(n * Vector3(0.181, 0.144, 0.168))
-	var mesh := surface.commit()
-	part(self, mesh, Vector3.ZERO, mat)
+	const COLUMNS := [0.0,.025,.25,.5,.75,.975,1.0]
+	const ROWS := [-1.25,-1.23,-.86,-.43,0.0,.43,.86,1.23,1.25]
+	for row in ROWS.size()-1:
+		for col in COLUMNS.size()-1:
+			for corner: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.ZERO, Vector2i.ONE, Vector2i.DOWN]:
+				var x := col + corner.x
+				var y := row + corner.y
+				var angle := lerpf(start, end, COLUMNS[x])
+				var latitude: float = ROWS[y]
+				var n := shell_point(angle, latitude)
+				var normal := (n / SHELL_RADII).normalized()
+				var point := n * SHELL_RADII
+				if x == 0 or x == COLUMNS.size()-1:
+					point -= normal * .0013
+					normal += Vector3(cos(angle),0,sin(angle)) * (-.42 if x == 0 else .42)
+				if y == 0 or y == ROWS.size()-1:
+					point -= normal * .001
+					normal += Vector3.UP * (-.25 if y == 0 else .25)
+				surface.set_normal(normal.normalized())
+				surface.set_uv(Vector2(angle/TAU, .5-latitude/PI))
+				surface.add_vertex(point)
+	surface.generate_tangents()
+	part(self,surface.commit(),Vector3.ZERO,mat)
+
+func panel_identity() -> void:
+	# The dry transfer follows the same ellipsoid as the individual cheek
+	# panels. Both ends sit within the front-right panel's gasket.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in 3:
+		for col in 6:
+			for corner: Vector2 in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+				var uv := Vector2((col+corner.x)/6.0,(row+corner.y)/3.0)
+				var n := shell_point(lerpf(1.35,.89,uv.x),lerpf(.49,.215,uv.y))
+				var normal := (n / SHELL_RADII).normalized()
+				surface.set_normal(normal)
+				surface.set_uv(uv)
+				surface.add_vertex(n*SHELL_RADII + normal*.00055)
+	var marking := part(self,surface.commit(),Vector3.ZERO,ServicePrint.ink(ServicePrint.Mark.AURORA))
+	marking.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func protective_coating() -> void:
+	# Project the annular coating directly onto the convex front face. Real
+	# directional highlights still move over it as the gimbal turns.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SIDES := 32
+	const RINGS := 8
+	for ring in RINGS:
+		for i in SIDES:
+			for corner: Vector2i in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.ONE,Vector2i.ZERO,Vector2i.ONE,Vector2i.DOWN]:
+				var t := (ring + corner.y) * PI/(2.0*RINGS)
+				var angle := TAU*(i+corner.x)/SIDES
+				var circle := Vector2(cos(angle),sin(angle))*sin(t)
+				var n := Vector3(circle.x,circle.y,-cos(t))
+				var radii := Vector3(.0605,.0605,.0125)
+				surface.set_normal((n/radii).normalized())
+				surface.set_uv(Vector2(.5-.5*circle.x,.5-.5*circle.y))
+				surface.add_vertex(n*radii + Vector3.FORWARD*.0625)
+	var coating := StandardMaterial3D.new()
+	coating.albedo_texture = LENS_COATING
+	coating.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	coating.roughness = .19
+	coating.metallic_specular = .56
+	coating.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var pane := part(optic,surface.commit(),Vector3.ZERO,coating)
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _ready() -> void:
-	var ivory := FacilityPalette.get_surface(&"cream").duplicate() as StandardMaterial3D
-	ivory.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var pearl := FacilityPalette.get_surface(&"ivory").duplicate() as StandardMaterial3D
-	pearl.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ivory := FacilityPalette.get_surface(&"cream")
+	var pearl := FacilityPalette.get_surface(&"ivory")
 	var dark := FacilityPalette.get_surface(&"graphite")
 	var steel := FacilityPalette.get_surface(&"aluminum")
 	var socket := FacilityPalette.get_surface(&"cast")
@@ -78,6 +141,7 @@ func _ready() -> void:
 		link(optic, seat, seat + Vector3.FORWARD * 0.007, 0.0036, 0.0036, dark)
 	# A broad convex window sits inside the retaining ring. Glancing light
 	# follows its curved surface while the complete instrument pans and tilts.
+	protective_coating()
 	lens = oval(optic, Vector3.FORWARD * 0.062, Vector3(0.121, 0.121, 0.025), FacilityPalette.get_surface(&"sky_lens"))
 	lens.name = "CoatedOpticalWindow"
 	for side: float in [-1, 1]:
@@ -95,15 +159,7 @@ func _ready() -> void:
 		var vane := oval(fin, Vector3(side * 0.052, -0.060, 0.06), Vector3(0.032, 0.090, 0.153), ivory)
 		vane.rotation.x = -0.49
 		fins.append(fin)
-	var mark := Label3D.new()
-	mark.text = "ASDI   /   A"
-	mark.pixel_size = 0.00045
-	mark.font_size = 20
-	mark.modulate = Color("#273b40")
-	mark.outline_size = 0
-	mark.position = Vector3(0.125, 0.058, -0.102)
-	mark.rotation.y = 2.25
-	add_child(mark)
+	panel_identity()
 
 func express(time: float, observing: bool, speed: float, delta: float, shake_time := -1.0, speaking := false) -> void:
 	var scan := sin(time * 0.77)

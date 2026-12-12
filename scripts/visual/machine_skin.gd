@@ -5,6 +5,7 @@ extends RefCounted
 
 var _surfaces := {}
 var mirror_depth := false
+var metres_per_unit := Vector3.ONE
 static var _cache := {}
 
 func _surface(key: StringName) -> SurfaceTool:
@@ -24,12 +25,22 @@ func _face(key: StringName, points: PackedVector3Array, outward: Vector3) -> voi
 	if mirror_depth:
 		reverse = not reverse
 		normal.z = -normal.z
+	# A local, face-aligned UV frame moves with a hinged panel or carried
+	# case. Emit its tangent basis explicitly for the shared finish normal maps.
+	var uv_x := Vector3.BACK if absf(normal.x) > 0.85 else Vector3.RIGHT
+	uv_x = uv_x.slide(normal).normalized()
+	var uv_y := normal.cross(uv_x)
+	var tile_size := FacilityPalette.tile_metres(key)
+	var tangent := Plane(uv_x, 1.0)
 	for i in range(1, points.size() - 1):
 		for j: int in [0, i + 1 if reverse else i, i if reverse else i + 1]:
 			tool.set_normal(normal)
 			var vertex := points[j]
 			if mirror_depth:
 				vertex.z = -vertex.z
+			tool.set_tangent(tangent)
+			var metres := vertex * metres_per_unit
+			tool.set_uv(Vector2(metres.dot(uv_x), metres.dot(uv_y)) / tile_size)
 			tool.add_vertex(vertex)
 
 ## A clipped casting with a small bright arris along both rims.

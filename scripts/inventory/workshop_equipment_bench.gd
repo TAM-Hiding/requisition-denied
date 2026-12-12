@@ -21,9 +21,11 @@ func build(facility: Node3D) -> void:
 	var dark: Material = facility.material(Color("#34474c"))
 	var amber: Material = facility.material(Color("#b28a4a"))
 	var steel: Material = facility.material(Color("#899a96"))
-	facility.box(self, "BenchTop", Vector3(2.5, 0.10, 0.82), Vector3(0, 0.91, 0), dark, true)
+	facility.box(self, "BenchTop", Vector3(2.5, 0.10, 0.82), Vector3(0, 0.91, 0), FacilityPalette.get_surface("rubber"), true)
 	for x in [-1.06, 1.06]:
-		facility.box(self, "BenchLeg", Vector3(0.12, 0.86, 0.63), Vector3(x, 0.43, 0), steel, true)
+		facility.box(self, "BenchLeg", Vector3(0.12, 0.86, 0.63), Vector3(x, 0.43, 0), FacilityPalette.get_surface("slate"), true)
+
+	WorkshopSkin.issue_station(self)
 
 	packed_belt = wearable(BELT, "Service belt", 0.8, Vector3(0.672, 0.26, 0.115), Vector3(0, 1.20, 0.12), 0)
 	packed_belt.mounting_cells = 6

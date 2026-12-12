@@ -1,6 +1,6 @@
 # RD-020 · Soft Reality
 
-The Hall’s west personnel bench is the visual benchmark. Walk around the end of the bench, look up from the tools to the coolant return, then turn toward the far mezzanine. The near view should explain how the cabinets, motor and pipework were made. The wide view should suggest a plant with more infrastructure than the visible workshop could possibly need.
+The Hall’s west personnel bench was the RD-020 visual benchmark. The [six approved RD-026A models](../VISUAL_STYLE.md) now set the production standard. Walk around the end of the bench, look up from the tools to the coolant return, then turn toward the far mezzanine. The near view should explain how the cabinets, motor and pipework were made. The wide view should suggest a plant with more infrastructure than the visible workshop could possibly need.
 
 [Eleven matched before-and-after views](review/comparison.md) · [Machinery detail comparison](review/machinery-details.webp) · [Industrial asset catalog](../rd020-industrial-kit.md) · [Performance measurements](review/performance.md)
 

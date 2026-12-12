@@ -7,14 +7,17 @@ var _starting_motion := false
 var target_angle := 0.0
 var slab := CollisionShape3D.new()
 
-func build(dimensions: Vector3, _finish: Material, locker := false) -> void:
+func build(dimensions: Vector3, _finish: Material, locker := false, formed := false) -> void:
 	set_meta(&"no_fasteners", true)
 	var shape := BoxShape3D.new()
 	shape.size = dimensions
 	slab.shape = shape
 	slab.position.x = handedness * dimensions.x * 0.5
 	add_child(slab)
-	WorkshopSkin.door(slab, dimensions, handedness, locker)
+	if formed:
+		preload("res://scripts/visual/benchmark_furniture.gd").door(slab, dimensions, handedness)
+	else:
+		WorkshopSkin.door(slab, dimensions, handedness, locker)
 	set_physics_process(false)
 
 func toggle() -> void:
