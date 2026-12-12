@@ -39,10 +39,14 @@ func run() -> void:
 	check(settings.apply(old_values).is_empty() and settings.values.lighting == "shift", "Existing preferences load the default light")
 	var controls := settings.values.duplicate(true)
 	var env: Environment = facility.get_node("FacilityEnvironment").environment
+	var bench_pool: SpotLight3D = hall.get_node("BenchLuminaire/TaskLightHead/BenchTaskPool")
+	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
 	for mode: String in FacilityLighting.MODES:
 		controls.lighting = mode
 		check(settings.apply(controls).is_empty() and facility.get_meta("lighting_mode") == mode, "Live lighting switch " + mode)
 		check(env.fog_enabled == (mode != "economy"), "Lighting preset fog " + mode)
+		check(bench_pool.shadow_enabled == (forward and mode != "economy") and bench_pool.light_energy > 0.0,
+			"Bench practical retains fill and obeys the shadow budget in " + mode)
 		if mode == "economy":
 			for lamp: SpotLight3D in hall.find_children("WorkLight*", "SpotLight3D",true,false):
 				check(not lamp.shadow_enabled, "Economy releases fixture shadow passes")
