@@ -49,10 +49,12 @@ static func install(facility: Node3D) -> void:
 	pool.name = "BenchTaskPool"
 	head.add_child(pool)
 	pool.position.z = -0.11
-	pool.spot_range = 5.2
-	pool.spot_angle = 61
-	pool.spot_attenuation = 0.75
-	pool.spot_angle_attenuation = 1.6
+	pool.spot_range = 4.5
+	pool.spot_angle = 51
+	pool.spot_attenuation = 0.85
+	pool.spot_angle_attenuation = 1.35
+	pool.shadow_bias = 0.025
+	pool.shadow_normal_bias = 0.35
 	var settings: MechanicalInteractionSettings = facility.get_node("Otis").placement.mechanical_settings
 	apply(facility, settings.values.lighting)
 	settings.changed.connect(func() -> void:
@@ -96,11 +98,14 @@ static func apply(facility: Node3D, mode: String) -> void:
 		lamp.light_color = Color("dde8e7") if neutral else (Color("ffe2b7") if lamp.position.x > 0 else Color("c7e1df"))
 		lamp.light_energy = 2.5
 	var bench: SpotLight3D = hall.get_node("BenchLuminaire/TaskLightHead/BenchTaskPool")
-	bench.light_color = Color("e6e9dd") if neutral else Color("ffdb9f")
-	bench.light_energy = 2.1 if neutral else 2.8
+	# The wall-mounted practical brings the bench into relief while the
+	# existing high fixtures continue lighting the aisle and loose stock.
+	bench.light_color = Color("e6e9dd") if neutral else Color("ffd296")
+	bench.light_energy = 3.2 if neutral else (2.8 if low else 4.4)
+	bench.shadow_enabled = forward and not low
 	var extract_pool: SpotLight3D = hall.get_node("BenchVentilation/ExtractServiceLight/ExtractServicePool")
-	extract_pool.light_color = Color("d7e9ed") if neutral else Color("cadce6")
-	extract_pool.light_energy = 1.7 if neutral else 1.45
+	extract_pool.light_color = Color("d7e9ed") if neutral else Color("bcdce9")
+	extract_pool.light_energy = 1.9 if neutral else 2.05
 	extract_pool.shadow_enabled = forward and not low
 	extract_pool.visible = not low
 	facility.set_meta(&"lighting_mode", mode)
