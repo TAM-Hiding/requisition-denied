@@ -230,6 +230,9 @@ static func physical_record(facility: Node, item: InteractableObject, where: Str
 	var sleeping := true
 	if where == "world":
 		pose = item.global_transform
+		# Only project accumulated drift in the snapshot, never move the live body.
+		if item.fastened:
+			pose.basis = FasteningSystem.rigid_basis(pose.basis)
 		frozen = item.freeze
 		sleeping = item.sleeping
 		linear = item.linear_velocity

@@ -82,10 +82,14 @@ run_check --headless --fixed-fps 60 --path . --script tests/validate_persistence
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_environment.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd026/benchmark.gd -- --check
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_connections.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_fastener_checkpoint.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd027b/complex.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd027b/complex.gd -- --restore
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_machinery.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_file.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_world_candidates.gd
 bash tests/validate_world_publication_linux.sh
+python3 tests/validate_world_publication.py
 run_check --headless --fixed-fps 60 --path . --script tests/validate_facility_art.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_facility_audio.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_festoon_presentation.gd

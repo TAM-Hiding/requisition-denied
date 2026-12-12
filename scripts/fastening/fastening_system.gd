@@ -213,7 +213,7 @@ func install(bolt: InstalledFastener, origin: Vector3, direction: Vector3, reach
 	var local_b := b.to_local(target.backing)
 	var normal: Vector3 = target.normal
 	var up := Vector3.RIGHT if absf(normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
-	var orientation := a.global_basis.inverse() * Basis.looking_at(-normal, up)
+	var orientation := rigid_basis(a.global_basis.inverse() * Basis.looking_at(-normal, up))
 	if not local_a.is_finite() or not local_b.is_finite() or not orientation.is_finite():
 		seating.rollback(self)
 		return "INVALID SURFACE"
@@ -255,6 +255,19 @@ func install(bolt: InstalledFastener, origin: Vector3, direction: Vector3, reach
 		rebuild()
 	bolt_installed.emit(bolt)
 	return ""
+
+## Repeated rigid rotations and keep-global reparenting accumulate float32
+## scale in compound followers. A bolt stores a rotation, never that scale.
+## Leave larger errors untouched for strict validation. Never apply on load.
+static func rigid_basis(value: Basis) -> Basis:
+	const DRIFT := 0.0001
+	if not value.is_finite() or absf(value.determinant() - 1.0) > DRIFT:
+		return value
+	var rigid := value.orthonormalized()
+	for axis in 3:
+		if value[axis].distance_to(rigid[axis]) > DRIFT:
+			return value
+	return rigid
 
 func attach_visual(bolt: InstalledFastener, visual: Node3D) -> void:
 	bolt.a.add_child(visual)
@@ -659,6 +672,9 @@ func rebuild(preferred_roots: Dictionary = {}) -> void:
 			parent = saved.parent
 		if body.get_parent() != parent:
 			body.reparent(parent)
+			# Stop round-off compounding across split/rejoin cycles, including
+			# the final split where this member becomes a loose body.
+			body.global_basis = rigid_basis(body.global_basis)
 		body.collision_layer = saved.layer
 		body.collision_mask = saved.mask
 		# The island owns the follower freeze. A loose world body gets its

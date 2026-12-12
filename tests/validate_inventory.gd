@@ -154,10 +154,23 @@ func run() -> void:
 		and not wrench.freeze and wrench.collision_layer == 1 and wrench.get_instance_id() == identity,
 		"Clear retrieval restores the original physical body")
 	wrench.global_position = Vector3(4, 2, 3)
+	# The enclosing blocker can displace the eye. Let camera recovery finish
+	# before placing the thin target and the edge obstruction relative to it.
+	for tick in Engine.physics_ticks_per_second:
+		if actor.camera.position.distance_to(actor.locomotion.tuning.standing_eye) < 0.005:
+			break
+		await physics_frame
 	var wide := item(facility, "Wide_retrieval_fixture", Vector3(0.4, 0.1, 0.2), 0.2)
 	wide.global_position = actor.camera.global_position + Vector3.FORWARD * 1.6
 	await frames(3)
-	check(InteractionService.new().request(&"store", actor, actor.camera, wide, actor.interaction_distance, actor.knowledge).ok,
+	var service := InteractionService.new()
+	actor.camera.look_at(wide.global_position + Vector3.RIGHT * 0.6)
+	check(not service.request(&"store", actor, actor.camera, wide, actor.interaction_distance, actor.knowledge).ok
+		and wide.state == InteractableObject.State.WORLD and wide.storage_owner == null and not container.contains(wide),
+		"Storage outside the aim ray preserves world ownership")
+	actor.camera.look_at(wide.global_position)
+	check(service.request(&"store", actor, actor.camera, wide, actor.interaction_distance, actor.knowledge).ok
+		and wide.storage_owner == container and container.contains(wide),
 		"World storage works through the normal contextual action permission gate")
 	var edge := StaticBody3D.new()
 	var edge_shape := CollisionShape3D.new()
@@ -168,12 +181,17 @@ func run() -> void:
 	edge.global_position = actor.camera.global_position + Vector3(0.15, 0, -0.30)
 	await frames(3)
 	var routed := eq.retrieve(wide)
-	check(routed.ok or container.contains(wide),
-		"An obstructed drop either finds a safe alternate arc or retains the item")
+	if routed.ok:
+		check(wide.state == InteractableObject.State.WORLD and wide.storage_owner == null and not container.contains(wide),
+			"An alternate drop route releases the item to the world")
+	else:
+		check(wide.state == InteractableObject.State.STOWED and wide.storage_owner == container and container.contains(wide),
+			"An obstructed drop retains the item and its ownership")
 	edge.queue_free()
 	await frames()
 	if routed.ok:
 		eq.store_world(wide)
+	check(wide.storage_owner == container and container.contains(wide), "Item remains available for the clear-route test")
 	check(eq.retrieve(wide).ok, "Retrieval resumes when the edge obstruction clears")
 	wide.queue_free()
 	# A non-equippable entry precedes the tool while a separate workpiece

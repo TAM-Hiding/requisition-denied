@@ -8,13 +8,22 @@ static func capture(facility: Node3D) -> Dictionary:
 	var records := []
 	for group in system.connections:
 		for bolt in group.bolts:
+			var row := _bolt(bolt, "")
+			var issue := _bolt_issue(row)
+			if not issue.is_empty():
+				return {"error":issue}
 			if not system.record_matches(group, bolt):
-				return {"retryable":true, "error": "A fastener is changing. Allow the assembly to settle, then save again."}
+				return {"retryable":true, "error": _invalid(row, "membership", group.id, "a stable installed connection. Let the assembly settle and retry")}
 			if not _resolved_endpoint(facility, bolt.a) or not _resolved_endpoint(facility, bolt.b):
-				return {"error":"A retained fastener is attached to an unregistered physical surface."}
-			records.append(_bolt(bolt, WorldEntities.id_for(system.physics_root(bolt.a))))
+				return {"error":_invalid(row, "endpoints", [row.a, row.b], "two registered physical surfaces")}
+			row.root = WorldEntities.id_for(system.physics_root(bolt.a))
+			records.append(row)
 	for bolt in system.failed:
-		records.append(_bolt(bolt, ""))
+		var row := _bolt(bolt, "")
+		var issue := _bolt_issue(row)
+		if not issue.is_empty():
+			return {"error":issue}
+		records.append(row)
 	var crane_data := _capture_crane(facility.overhead_crane)
 	if crane_data.has("error"):
 		return crane_data
@@ -108,6 +117,36 @@ static func _endpoint_ok(id: Variant, gone: Variant, broken: bool, entities: Dic
 	var serial := WorldEntitySchema.stock_serial(id)
 	return id in entities.get("removed", []) or (serial > 0 and serial < entities.get("next_scrap_id", 0))
 
+static func _invalid(bolt: Dictionary, field: String, actual: Variant, expected: String) -> String:
+	var label := "Fastener #%s group %s [%s -> %s]" % [
+		str(bolt.get("id", "?")).left(20), str(bolt.get("group", "?")).left(20),
+		str(bolt.get("a", "?")).left(96), str(bolt.get("b", "?")).left(96)]
+	return WorldPersistence.invalid_field("connections", label, field, actual, expected) + " Got " + str(actual).left(280)
+
+static func _bolt_issue(bolt: Dictionary) -> String:
+	for key in ["id", "group"]:
+		if not EquipmentCheckpoint.integer(bolt.get(key), 1, 2147483647):
+			return _invalid(bolt, key, bolt.get(key), "an integer from 1 to 2147483647")
+	if not EquipmentCheckpoint.integer(bolt.get("grade"), 0, FasteningTool.GRADES.size()-1):
+		return _invalid(bolt, "grade", bolt.get("grade"), "a grade index from 0 to %d" % (FasteningTool.GRADES.size()-1))
+	if not bolt.get("broken") is bool:
+		return _invalid(bolt, "broken", bolt.get("broken"), "a boolean")
+	if not bolt.get("source") is String:
+		return _invalid(bolt, "source", bolt.get("source"), "a string")
+	if not _number(bolt.get("load"), 0, 1.0e16):
+		return _invalid(bolt, "load", bolt.get("load"), "0 to 1e16 N, finite")
+	var limit := FasteningSystem.REACH + 0.00001
+	if not _number(bolt.get("length"), FasteningSystem.TIP_LENGTH, limit):
+		return _invalid(bolt, "length", bolt.get("length"), "%s to %s m, finite" % [FasteningSystem.TIP_LENGTH, limit])
+	if not _pose_ok(bolt.get("head"), 200):
+		var pose: Variant = InventoryItem.parse_pose(bolt.get("head"))
+		if pose is Transform3D and pose.basis.is_equal_approx(pose.basis.orthonormalized()):
+			return _invalid(bolt, "head.origin", bolt.head[3], "a finite point within 200 m")
+		return _invalid(bolt, "head", bolt.get("head"), "four finite XYZ rows with a right-handed orthonormal basis")
+	if not _vector_ok(bolt.get("back"), 200):
+		return _invalid(bolt, "back", bolt.get("back"), "three finite coordinates each within ±200 m")
+	return ""
+
 static func validate(data: Variant, entities: Dictionary) -> String:
 	if not data is Dictionary or not data.get("bolts") is Array or data.bolts.size() > 10000 \
 			or not data.get("crane") is Dictionary or not entities.get("records") is Dictionary \
@@ -131,32 +170,32 @@ static func validate(data: Variant, entities: Dictionary) -> String:
 	var roots := {}
 	var edges := {}
 	for bolt in data.bolts:
-		if not bolt is Dictionary or not EquipmentCheckpoint.integer(bolt.get("id"), 1, 2147483647) \
-				or not EquipmentCheckpoint.integer(bolt.get("group"), 1, 2147483647) \
-				or not EquipmentCheckpoint.integer(bolt.get("grade"), 0, FasteningTool.GRADES.size()-1) \
-				or not bolt.get("broken") is bool or not bolt.get("source") is String \
-				or not _number(bolt.get("load"), 0, 1.0e16) or not _number(bolt.get("length"), FasteningSystem.TIP_LENGTH, FasteningSystem.REACH + 0.00001) \
-				or not _pose_ok(bolt.get("head"), 200) or not _vector_ok(bolt.get("back"), 200):
-			return "Malformed physical fastener."
-		if not _endpoint_ok(bolt.get("a"), bolt.get("gone_a"), bolt.broken, entities) \
-				or not _endpoint_ok(bolt.get("b"), bolt.get("gone_b"), bolt.broken, entities) or bolt.a == bolt.b:
-			return "Fastener references a missing or repeated endpoint."
+		if not bolt is Dictionary:
+			return _invalid({}, "record", bolt, "a fastener dictionary")
+		var fault := _bolt_issue(bolt)
+		if not fault.is_empty():
+			return fault
+		for key in ["a", "b"]:
+			if not _endpoint_ok(bolt.get(key), bolt.get("gone_" + key), bolt.broken, entities):
+				return _invalid(bolt, key, [bolt.get(key), bolt.get("gone_" + key)], "a registered endpoint or documented fracture removal")
+		if bolt.a == bolt.b:
+			return _invalid(bolt, "b", bolt.b, "an endpoint distinct from a")
 		var id := int(bolt.id)
 		if issued.has(id):
-			return "Fastener serial %d has conflicting ownership." % id
+			return _invalid(bolt, "id", id, "a uniquely owned serial")
 		issued[id] = true
 		var group := int(bolt.group)
 		var pair: Array = [bolt.a, bolt.b]
 		pair.sort()
 		if groups.has(group) and groups[group] != pair:
-			return "Fastener group has inconsistent endpoints."
+			return _invalid(bolt, "group", group, "the endpoints %s" % [groups[group]])
 		groups[group] = pair
 		if bolt.broken:
 			if bolt.get("root") != "":
-				return "Broken fastener cannot retain an assembly."
+				return _invalid(bolt, "root", bolt.get("root"), "an empty root after fracture")
 			continue
 		if not _body_id(bolt.get("root"), entities):
-			return "Invalid compound root."
+			return _invalid(bolt, "root", bolt.get("root"), "a registered compound root")
 		for endpoint: String in pair:
 			if entities.records.has(endpoint) and entities.records[endpoint].get("where") not in ["world", "mechanical"]:
 				return "A stored or carried object cannot retain an installed fastener."
