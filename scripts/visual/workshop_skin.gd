@@ -64,69 +64,7 @@ static func lathe(parent: Node3D) -> void:
 	s.fit(parent, "GearedEngineLathe", "engine_lathe")
 
 static func mill(parent: Node3D) -> void:
-	if MachineSkin.cached(parent, "VerticalKneeMill", "milling_machine"):
-		return
-	var s := MachineSkin.new()
-	s.metres_per_unit = LayoutCatalog.definition("milling_machine").size
-	s.casting(Vector3(0, 0.032, 0.03), Vector3(0.69, 0.064, 0.91), &"graphite", 0.052)
-	s.casting(Vector3(0, 0.098, 0.11), Vector3(0.57, 0.091, 0.69), &"teal", 0.044)
-	s.casting(Vector3(0, 0.416, 0.268), Vector3(0.32, 0.59, 0.38), &"teal", 0.048)
-	s.block(Vector3(0, 0.423, 0.072), Vector3(0.211, 0.515, 0.024), &"machined")
-	s.casting(Vector3(0, 0.361, -0.075), Vector3(0.364, 0.176, 0.408), &"teal", 0.034)
-	s.tube(Vector3(0, 0.147, -0.095), Vector3(0, 0.284, -0.095), 0.037, &"machined")
-	s.casting(Vector3(0, 0.442, -0.142), Vector3(0.386, 0.050, 0.358), &"cast", 0.012)
-	s.casting(Vector3(0, 0.489, -0.226), Vector3(0.812, 0.054, 0.276), &"machined", 0.010)
-	for z in [-0.30, -0.225, -0.15]:
-		s.block(Vector3(0, 0.5162, z), Vector3(0.792, 0.0008, 0.009), &"graphite")
-	for sign_x in [-1.0, 1.0]:
-		var at := Vector3(sign_x*0.409, 0.479, -0.226)
-		s.tube(at, at+Vector3.RIGHT*sign_x*0.034, 0.015, &"machined")
-		var hub: Vector3 = at+Vector3.RIGHT*sign_x*0.037
-		s.tube(hub, hub+Vector3.RIGHT*0.012, 0.055, &"slate", 22, 0.045)
-		for i in 3:
-			var d := Vector3(0, cos(TAU*i/3), sin(TAU*i/3))
-			s.tube(hub, hub+d*0.050, 0.006, &"machined", 8)
-	flywheel(s, Vector3(0.09, 0.382, -0.304), 0.054)
-	s.casting(Vector3(0, 0.747, 0.055), Vector3(0.28, 0.105, 0.567), &"teal", 0.032)
-	s.tube(Vector3(0, 0.729, -0.235), Vector3(0, 0.840, -0.235), 0.094, &"ivory", 24)
-	s.casting(Vector3(0, 0.857, -0.210), Vector3(0.227, 0.100, 0.293), &"slate", 0.040)
-	s.tube(Vector3(0, 0.883, -0.165), Vector3(0, 0.99, -0.165), 0.081, &"cast", 24)
-	s.tube(Vector3(0, 0.653, -0.235), Vector3(0, 0.733, -0.235), 0.046, &"machined", 20)
-	s.tube(Vector3(0, 0.608, -0.235), Vector3(0, 0.664, -0.235), 0.028, &"graphite", 16)
-	s.tube(Vector3(0, 0.574, -0.235), Vector3(0, 0.609, -0.235), 0.010, &"machined", 10)
-	var boss := Vector3(0.095, 0.782, -0.236)
-	for i in 3:
-		var d := Vector3(0, cos(i*TAU/3), sin(i*TAU/3))
-		s.tube(boss, boss+Vector3.RIGHT*0.027+d*0.089, 0.006, &"machined", 8)
-		s.tube(boss+Vector3.RIGHT*0.027+d*0.087, boss+Vector3.RIGHT*0.029+d*0.108, 0.012, &"graphite", 10)
-	# Bellows over the column way, motor cooling fins and the independently
-	# cantilevered three-axis readout retain a clear sightline to the spindle.
-	for i in 8:
-		s.casting(Vector3(0,0.523+i*0.021,0.063),Vector3(0.221,0.013,0.040),&"rubber",0.004)
-	for i in 16:
-		var theta := TAU*i/16
-		var fin := Vector3(cos(theta)*0.079,0.936,sin(theta)*0.079-0.165)
-		s.block(fin,Vector3(0.012,0.078,0.012),&"cast")
-	s.block(Vector3(-0.170,0.693,0.214),Vector3(0.050,0.090,0.085),&"cast")
-	var elbow := Vector3(-0.320,0.734,0.214)
-	s.tube(Vector3(-0.179,0.719,0.214),elbow,0.022,&"machined")
-	s.tube(elbow,Vector3(-0.320,0.734,-0.022),0.019,&"machined")
-	s.casting(Vector3(-0.320,0.755,-0.063),Vector3(0.238,0.159,0.087),&"cream",0.022)
-	s.block(Vector3(-0.320,0.754,-0.109),Vector3(0.208,0.127,0.009),&"graphite")
-	for row in 3:
-		var y := 0.791 - row*0.036
-		s.block(Vector3(-0.331,y,-0.115),Vector3(0.136,0.024,0.005),&"service_green")
-		for digit in 4:
-			var x := -0.373 + digit*0.027
-			s.block(Vector3(x,y,-0.1185),Vector3(0.015,0.015,0.002),&"cream")
-			s.block(Vector3(x,y,-0.120),Vector3(0.008,0.010,0.002),&"service_green")
-		s.tube(Vector3(-0.245,y,-0.114),Vector3(-0.245,y,-0.120),0.009,&"yellow" if row == 0 else &"slate",12)
-	var lamp := Vector3(0.218,0.667,-0.188)
-	s.tube(Vector3(0.130,0.728,0.005),Vector3(0.223,0.762,-0.057),0.013,&"graphite")
-	s.tube(Vector3(0.223,0.762,-0.057),lamp,0.012,&"machined")
-	s.tube(lamp,lamp+Vector3(0,-0.025,-0.01),0.052,&"teal",24)
-	s.tube(lamp+Vector3(0,-0.025,-0.01),lamp+Vector3(0,-0.028,-0.011),0.045,&"ivory",24)
-	s.fit(parent, "VerticalKneeMill", "milling_machine")
+	preload("res://scripts/visual/benchmark_mill.gd").new().build(parent)
 
 ## Bench drill with a separate column collar, rack lift, chuck, depth stop,
 ## and pulley cover. All dimensions remain inside the catalog's unit envelope.

@@ -135,10 +135,16 @@ func pipe(a: Vector3, b: Vector3, radius: float, material_key: String, shape := 
 	var center := (a + b) / 2.0
 	part(shape, material_key, Transform3D(axis * Basis.from_scale(Vector3(radius, delta.length(), radius)), center))
 	if support != null and shape in ["pipe", "tube"]:
-		var cylinder := CylinderShape3D.new()
-		cylinder.radius = radius
-		cylinder.height = delta.length()
-		collision_shape(cylinder, center, axis)
+		pipe_proxy(a, b, radius)
+
+## Retain the original pipe collision datums under purpose-built castings.
+func pipe_proxy(a: Vector3, b: Vector3, radius: float) -> void:
+	if support == null:
+		return
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = radius
+	cylinder.height = a.distance_to(b)
+	collision_shape(cylinder, (a + b) / 2.0, Basis(Quaternion(Vector3.UP, a.direction_to(b))))
 
 func strut(a: Vector3, b: Vector3, breadth: float, depth: float, material_key: String) -> void:
 	var travel := b - a
@@ -200,21 +206,17 @@ func conduit_tray(x0: float, x1: float, y: float, z: float) -> void:
 	for i in 3:
 		pipe(Vector3(x0, y + 0.012, z - 0.09 + i * 0.085), Vector3(x1, y + 0.012, z - 0.09 + i * 0.085), 0.032, "rubber")
 
-func wheel(at: Vector3, radius: float) -> void:
-	var face := Basis(Vector3.RIGHT, PI * 0.5)
-	part("rim", "red", Transform3D(face * Basis.from_scale(Vector3.ONE * radius), at))
-	for i in 3:
-		var angle := TAU * i / 3.0
-		pipe(at, at + Vector3(cos(angle), sin(angle), 0) * radius * 0.88, radius * 0.065, "red")
-	pipe(at - Vector3.BACK * 0.025, at + Vector3.BACK * 0.030, radius * 0.20, "machined", "hex")
-
 func valve(at: Vector3, bore: float) -> void:
-	pipe(at - Vector3.RIGHT * bore * 1.5, at + Vector3.RIGHT * bore * 1.5, bore * 1.4, "cast")
+	# Retain the four original service colliders in order. The small spindle,
+	# seals and wheel have always been cosmetic, including at probe scale.
+	pipe_proxy(at - Vector3.RIGHT * bore * 1.5, at + Vector3.RIGHT * bore * 1.5, bore * 1.4)
 	for signum: float in [-1, 1]:
-		flange(at + Vector3.RIGHT * bore * 1.6 * signum, Vector3.RIGHT * signum, bore * 1.65)
-	pipe(at, at + Vector3.BACK * bore * 1.8, bore * 0.62, "cast")
-	pipe(at + Vector3.BACK * bore * 1.75, at + Vector3.BACK * bore * 2.6, bore * 0.27, "machined")
-	wheel(at + Vector3.BACK * bore * 2.65, bore * 1.65)
+		var axis := Vector3.RIGHT * signum
+		var face := at + axis * bore * 1.6
+		pipe_proxy(face - axis * 0.026, face + axis * 0.026, bore * 1.65)
+	pipe_proxy(at, at + Vector3.BACK * bore * 1.8, bore * 0.62)
+	var body := IndustrialKit.new(mount, "BypassIsolation", at)
+	preload("res://scripts/visual/benchmark_valve.gd").install(body, bore)
 
 func fasten_plate(at: Vector3, width: float, height: float) -> void:
 	for side: float in [-1,1]:
@@ -275,64 +277,23 @@ func grille(at: Vector3, size: Vector2, finish_key := "slate") -> void:
 	fasten_plate(at + Vector3.BACK * 0.053, size.x - 0.07, size.y - 0.065)
 
 func pump(at: Vector3) -> void:
-	# Foot-mounted TEFC motor, exposed coupling guard and volute casing.
+	# Preserve the original tray, motor-motion datum and five round collision
+	# proxies, including their ordering within each structural support.
 	for x in [-0.73, 0.45]:
 		bracket(Vector3(at.x + x, at.y - 0.48, 0), at.z + 0.24)
-	box(at + Vector3(0,-0.29,0), Vector3(1.82,0.07,0.53), "slate")
 	solid_box(at + Vector3(0,-0.29,0), Vector3(1.82,0.07,0.53))
-	for x in [-0.72,-0.25,0.48]:
-		box(at + Vector3(x,-0.21,0), Vector3(0.11,0.14,0.41), "cast")
 	var motor := IndustrialKit.new(mount, "PumpMotor", at)
+	var casing := IndustrialKit.new(mount, "PumpCasing", at)
 	if support != null:
 		motor.add_support()
-	motor.pipe(Vector3(-0.91,0,0), Vector3(-0.16,0,0), 0.22, "teal")
-	for i in 12:
-		var angle := i * TAU / 12.0
-		var ridge := Vector3(0,cos(angle),sin(angle)) * 0.219
-		motor.pipe(Vector3(-0.80,0,0) + ridge, Vector3(-0.24,0,0) + ridge, 0.020,"teal")
-	motor.flange(Vector3(-0.87,0,0), Vector3.LEFT, 0.227)
-	motor.box(Vector3(-0.56,0.245,0), Vector3(0.24,0.12,0.20), "graphite")
-	# TEFC end bell, terminal box lid, lifting lug, fan intake and gland.
-	# All these pressings follow the original moving motor node.
-	var detail := MachineSkin.new()
-	detail.casting(Vector3(-0.56,0.314,0),Vector3(0.256,0.026,0.220),&"teal",0.022)
-	detail.tube(Vector3(-0.43,0.255,0.008),Vector3(-0.377,0.255,0.008),0.038,&"machined",6)
-	detail.tube(Vector3(-0.72,0.226,-0.012),Vector3(-0.72,0.226,0.012),0.050,&"cast",20,0.027)
-	detail.tube(Vector3(-0.924,0,0),Vector3(-0.895,0,0),0.201,&"graphite",32)
-	for i in 3:
-		var radius := 0.062 + i * 0.054
-		detail.tube(Vector3(-0.928,0,0),Vector3(-0.924,0,0),radius,&"slate",32,radius-0.009)
-	for i in 6:
-		var ray := Vector3(0,cos(i*TAU/6),sin(i*TAU/6))
-		detail.tube(Vector3(-0.931,0,0)+ray*0.037,Vector3(-0.931,0,0)+ray*0.185,0.006,&"slate",6)
-	detail.fit(motor.mount,"MotorEndBell")
-	motor.finish()
-	pipe(at + Vector3(-0.16,0,0), at + Vector3(0.29,0,0), 0.11, "yellow")
-	pipe(at + Vector3(0.26,0,0), at + Vector3(0.60,0,0), 0.26, "cast")
-	flange(at + Vector3(0.61,0,0), Vector3.RIGHT, 0.20, true)
-
-	# The split volute has its own joint and fasteners. Guard bands visually
-	# distinguish the coupling cover from the shaft and outlet pressure casing.
-	var casing := MachineSkin.new()
-	for x: float in [-0.12,0.22]:
-		casing.tube(Vector3(x,0,0),Vector3(x+0.022,0,0),0.118,&"graphite",24)
-	casing.tube(Vector3(0.501,0,0),Vector3(0.524,0,0),0.276,&"slate",32)
-	for i in 8:
-		var ray := Vector3(0,cos(TAU*i/8),sin(TAU*i/8))
-		var stud := Vector3(0.524,0,0)+ray*0.256
-		casing.tube(stud,stud+Vector3.RIGHT*0.018,0.018,&"machined",6)
-	# Pressure gauge bracket, bezel, paper dial and broad single pointer.
-	casing.tube(Vector3(0.463,0.185,0.144),Vector3(0.463,0.32,0.144),0.015,&"machined",10)
-	var gauge := Vector3(0.463,0.368,0.144)
-	casing.tube(gauge,gauge+Vector3.BACK*0.035,0.074,&"graphite",28)
-	casing.tube(gauge+Vector3.BACK*0.036,gauge+Vector3.BACK*0.040,0.064,&"ivory",28)
-	for i in 9:
-		var t := -2.31 + i * 0.578
-		var direction := Vector3(sin(t),cos(t),0)
-		var tick := gauge+direction*0.051+Vector3.BACK*0.041
-		casing.tube(tick,tick+direction*0.008,0.002,&"cast",6)
-	casing.tube(gauge+Vector3.BACK*0.043,gauge+Vector3(0.027,0.028,0.043),0.003,&"red",6)
-	casing.fit(mount,"VoluteJointAndGauge").position = at
+		motor.pipe_proxy(Vector3(-0.91,0,0), Vector3(-0.16,0,0), 0.22)
+		var bell := Vector3(-0.87,0,0)
+		motor.pipe_proxy(bell - Vector3.LEFT * 0.026, bell + Vector3.LEFT * 0.026, 0.227)
+		pipe_proxy(at + Vector3(-0.16,0,0), at + Vector3(0.29,0,0), 0.11)
+		pipe_proxy(at + Vector3(0.26,0,0), at + Vector3(0.60,0,0), 0.26)
+		var flange_axis := at + Vector3(0.61,0,0)
+		pipe_proxy(flange_axis - Vector3.RIGHT * 0.026, flange_axis + Vector3.RIGHT * 0.026, 0.20)
+	preload("res://scripts/visual/benchmark_pump.gd").build(motor, casing)
 
 static func blade_pose(index: int, radius: float) -> Transform3D:
 	var basis := Basis(Vector3.BACK, TAU * index / 7.0 + 0.16) * Basis.from_scale(Vector3.ONE * radius)

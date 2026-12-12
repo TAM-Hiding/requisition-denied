@@ -50,6 +50,7 @@ const FAMILY := {
 }
 static var _cache := {}
 static var _metric := {}
+static var _formed := {}
 static var _detail_maps := {}
 static var _economy := false
 
@@ -62,6 +63,8 @@ static func set_economy(enabled: bool) -> void:
 	for key: String in _cache:
 		if FAMILY.has(key):
 			_apply_detail(_cache[key], key)
+			if _formed.has(key):
+				_apply_detail(_formed[key], key)
 			if _metric.has(key):
 				_apply_detail(_metric[key], key)
 
@@ -123,3 +126,20 @@ static func get_metric_surface(key: String) -> StandardMaterial3D:
 		material.uv1_scale = Vector3.ONE / tile_metres(key)
 		_metric[key] = material
 	return _metric[key]
+
+
+## Fresh powder coat and turned stock. Keep the machining grain in the
+## highlights without printing the repeating albedo of the Hall onto each part.
+static func get_formed_surface(key: String) -> StandardMaterial3D:
+	if not FAMILY.has(key):
+		return get_surface(key)
+	if not _formed.has(key):
+		var finish := get_surface(key).duplicate(false) as StandardMaterial3D
+		finish.resource_name = key + "_formed"
+		finish.albedo_texture = null
+		finish.vertex_color_use_as_albedo = true
+		finish.normal_scale = 0.18 if FAMILY[key] == "enamel" else 0.32
+		if FAMILY[key] == "enamel":
+			finish.roughness = clampf(finish.roughness, 0.34, 0.47)
+		_formed[key] = finish
+	return _formed[key]

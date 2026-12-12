@@ -95,6 +95,10 @@ func floor_panels(bay: int) -> void:
 		# Edge work pads have independent expansion joints. Salt and wheeled
 		# traffic wear along the aisle are handled by the shared finish.
 		for row in 2:
+			if side > 0 and bay == 1 and row == 1:
+				preload("res://scripts/visual/benchmark_section.gd").install(
+					root, width * .5, span, width*.25-.28)
+				continue
 			var z := (bay+(row+.5)*.5)*span
 			box(Vector3(side*(width*.375+.13),.0007,z),Vector3(width*.25-.28,.0014,span*.5-.022),"concrete")
 	if bay == 0 or bay == bays-1:
@@ -112,11 +116,16 @@ func wall_panels(bay: int) -> void:
 		for p in 4:
 			var z := (bay+(p+.5)*.25)*span
 			var opening: bool = side < 0 and absf(z-hall.STORAGE_DOOR_A.z) < span*.125 + hall.STORAGE_DOOR_WIDTH*.5
-			if not opening:
+			# The E02 half-bay replaces the matching floor pad above,
+			# the lower pressings, and the first precast course only.
+			var return_panel := side > 0 and bay == 1 and p >= 2
+			if not opening and not return_panel:
 				box(Vector3(face-side*.026,1.08,z),Vector3(.018,2.15,span*.25-.014),"service_green")
 				box(Vector3(face-side*.040,.103,z),Vector3(.022,.199,span*.25-.014),"graphite")
 				box(Vector3(face-side*.037,2.142,z),Vector3(.014,.043,span*.25-.014),"galvanized")
 			for row in 3:
+				if return_panel and row == 0:
+					continue
 				var y := 3.11+row*1.82
 				box(Vector3(face-side*.018,y,z),Vector3(.022,1.793,span*.25-.020),"concrete_light")
 				for end: float in [-1,1]:
