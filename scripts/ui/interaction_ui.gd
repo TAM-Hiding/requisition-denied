@@ -322,7 +322,7 @@ func _physics_process(delta: float) -> void:
 		wrench_meter.hide()
 		prompt.text = ""
 		help.text = "W/S Drive   A/D Strafe   Q/E Turn   Shift Precision   Space Brake   P Park   N Neutral   ·   MMB Free-look   C Camera   F Dismount   Esc Controls"
-		tool_readout.text = operation.diagnostics(operation.seat) if is_instance_valid(operation.seat) else "Seat detached"
+		tool_readout.text = operation.drive_readout(operation.seat) if is_instance_valid(operation.seat) else "Seat detached"
 		feedback_time = maxf(0, feedback_time - delta)
 		status.visible = feedback_time > 0
 		return
@@ -1066,13 +1066,14 @@ func available_actions(item: InteractableObject) -> Array[StringName]:
 	return result
 
 func rebuild_actions() -> void:
+	menu_items.show()
 	menu_actions = available_actions(menu_target)
 	for child in menu_items.get_children():
 		menu_items.remove_child(child)
 		child.queue_free()
 	for action in menu_actions:
 		var button := Button.new()
-		button.text = String(action).replace("_", " ").capitalize()
+		button.text = "Machine Diagnostics" if action == &"vehicle_diagnostics" else String(action).replace("_", " ").capitalize()
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
 		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and action not in VehicleOperation.ACTIONS and not use_terminal and not repair_component
@@ -1107,6 +1108,7 @@ func perform_action(action: StringName) -> void:
 		var operation := vehicle_operation()
 		var message := operation.act(menu_target,action)
 		if action == &"vehicle_diagnostics":
+			menu_items.hide()
 			information.text = message
 		else:
 			close_menu()

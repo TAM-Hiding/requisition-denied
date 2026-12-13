@@ -2,6 +2,8 @@
 
 **Development baseline · Godot 4.8 stable** (`6b1d9928d`), Jolt and GL Compatibility. See the [RD-027C handoff](docs/rd027c/handoff.md) for checkout, launcher, rollback and integration instructions.
 
+[Build, diagnose and disconnect a machine in the Hall](docs/rd028/README.md) · [Machine architecture](docs/rd028/architecture.md).
+
 [Obtain OP/01 and pilot it through the Engineering Test Hall](docs/rd025/README.md).
 
 [Grab, hang, traverse and test the new steering controls](docs/rd024/README.md) · [Approved development roadmap](docs/ROADMAP.md).

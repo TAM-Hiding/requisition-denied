@@ -2,6 +2,7 @@ extends Node3D
 ## Primitive-only room. Collision follows the same dimensions as presentation.
 const PLATE_CENTER := Vector3(2.7, 0, 1.4)
 const PLATE_WIDTH := 2.1
+var machines: MachineNetwork
 var vehicle_drive: VehicleDrive
 var vehicle_operation: VehicleOperation
 var cleared_bench := true
@@ -141,6 +142,7 @@ func _ready() -> void:
 	IndustrialScenery.install(self)
 	PlantSwitch.connect_machines(self)
 	FacilityLighting.install(self)
+	machines = MachineNetwork.new(self)
 	vehicle_drive = VehicleDrive.new()
 	vehicle_drive.name = "VehicleDrive"
 	add_child(vehicle_drive)
@@ -149,6 +151,8 @@ func _ready() -> void:
 	vehicle_operation.name = "VehicleOperation"
 	add_child(vehicle_operation)
 	vehicle_operation.configure(self)
+	machines.capability_providers.append(vehicle_drive.describe_drive)
+	machines.owner_for = vehicle_operation.control_owner
 	WorldEntities.register_authored(self)
 	recovery.name = "WorldRecovery"
 	add_child(recovery)
