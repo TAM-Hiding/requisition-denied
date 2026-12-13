@@ -46,6 +46,7 @@ static func capture(facility: Node) -> Dictionary:
 	data.entities = WorldEntities.capture(facility)
 	data.environment = WorldEnvironmentState.capture(facility, room.room_id)
 	data.machinery = WorldMachinery.capture(facility)
+	data.welding_version = WorldWelding.VERSION
 	data.connections = WorldConnections.capture(facility)
 	data.vehicles = vehicles
 	data.administration = WorldAdministration.capture(facility)
@@ -67,6 +68,11 @@ static func validate(data: Dictionary) -> String:
 	for key in ["entities","environment","connections","machinery","administration"]:
 		if not data.get(key) is Dictionary:
 			return "Missing Facility section: " + key
+	# Legacy worlds predate the cart. Once present, the extension and
+	# its version marker must survive together, including an empty weld list.
+	if data.has("welding_version") != data.connections.has("welding") or (
+			data.has("welding_version") and not number(data.welding_version, WorldWelding.VERSION, WorldWelding.VERSION)):
+		return "Missing or unsupported Facility welding extension."
 	var issue := WorldEntities.validate(data.entities)
 	if issue.is_empty():
 		issue = WorldEnvironmentState.validate(data.environment, WorldVehicles.occupied(data))
@@ -151,10 +157,11 @@ static func diagnostics(data: Dictionary, elapsed: int, path: String) -> String:
 			containers += 1
 	var bolts: Array = data.connections.get("bolts", [])
 	var groups := {}
-	for bolt: Dictionary in bolts:
+	var welds: Array = data.connections.get("welding", {}).get("welds", [])
+	for bolt: Dictionary in bolts + welds:
 		if not bolt.broken:
 			groups[bolt.root] = true
 	var strap: Dictionary = data.connections.crane.strap
 	var straps := 0 if strap.is_empty() else 1 + (strap.get("additional_legs", []) as Array).size()
-	return "%d entities · %d generated · %d containers\n%d assemblies · %d fasteners · %d straps · %d ms\n%s" % [
-		records.size(), generated, containers, groups.size(), bolts.size(), straps, elapsed, ProjectSettings.globalize_path(path)]
+	return "%d entities · %d generated · %d containers\n%d assemblies · %d bolts · %d weld segments · %d straps · %d ms\n%s" % [
+		records.size(), generated, containers, groups.size(), bolts.size(), welds.size(), straps, elapsed, ProjectSettings.globalize_path(path)]

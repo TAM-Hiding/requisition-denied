@@ -1,6 +1,6 @@
 class_name WorldVehicles
 extends RefCounted
-## Format v1 extension. Bolts own assembly membership; an occupied seat also
+## Format v1 extension. The fastening graph owns assembly membership; an occupied seat also
 ## records its controller ID so a broken connection cannot silently move Otis.
 const EMPTY := {"seat":"", "occupied_cluster":"", "camera":"exterior", "assignments":[]}
 
@@ -55,10 +55,10 @@ static func validate(world: Dictionary) -> String:
 	# WorldConnections already verified that every member reaches its declared
 	# solver root through retained fasteners. Broken fasteners are only history.
 	var roots := {}
-	for bolt: Dictionary in world.connections.bolts:
-		if not bolt.broken:
-			roots[bolt.a] = bolt.root
-			roots[bolt.b] = bolt.root
+	for link: Dictionary in world.connections.bolts + world.connections.get("welding", {}).get("welds", []):
+		if not link.broken:
+			roots[link.a] = link.root
+			roots[link.b] = link.root
 	var controller_counts := {}
 	var wheeled := {}
 	for id: String in roots:
@@ -83,7 +83,7 @@ static func validate(world: Dictionary) -> String:
 	if not _recipe(rows, cluster, "veh_cluster") or rows[cluster].where != "world":
 		return "Occupied vehicle has no valid control cluster: " + cluster
 	if not roots.has(seat) or roots[seat] != roots.get(cluster):
-		return "Occupied seat and controller are no longer in the same bolted assembly."
+		return "Occupied seat and controller are no longer in the same physical assembly."
 	var body: Dictionary = rows.get(roots[seat], {})
 	if body.is_empty():
 		return "Occupied vehicle must have a physical chassis root."

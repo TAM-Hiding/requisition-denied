@@ -559,6 +559,8 @@ func _physics_process(delta: float) -> void:
 				debug_label.text += otis.placement.alignment_diagnostics(socket, mount_issue)
 			elif placing:
 				debug_label.text += "\nMOUNT  " + ("SEATING" if otis.placement.is_seating() else "NO CANDIDATE")
+	if get_parent().welder != null:
+		get_parent().fusion.tick(self,hit,delta)
 
 func inspect_assembly(part: PhysicsBody3D, delta: float) -> String:
 	var facility := get_parent()
@@ -703,6 +705,9 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 	if not application_focused:
+		get_viewport().set_input_as_handled()
+		return
+	if get_parent().welder != null and not menu_open and not layout_editor.active and not inventory.active and not container_search.visible and not crane_control.active() and not strap_mode.active and active_station() == null and get_parent().fusion.route(event,self):
 		get_viewport().set_input_as_handled()
 		return
 	if otis.physical_grip.active:
@@ -1149,6 +1154,8 @@ func close_menu() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and application_focused:
 		application_focused = false
+		if is_inside_tree() and get_parent().get("welder") != null:
+			get_parent().fusion.clear()
 		probe_remote.finish()
 		if is_instance_valid(otis) and vehicle_operation() != null:
 			vehicle_operation().suspend_input()

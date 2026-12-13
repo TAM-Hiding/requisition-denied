@@ -24,10 +24,13 @@ static func capture(facility: Node3D) -> Dictionary:
 		if not issue.is_empty():
 			return {"error":issue}
 		records.append(row)
+	var welding := WorldWelding.capture(facility)
+	if welding.has("error"):
+		return welding
 	var crane_data := _capture_crane(facility.overhead_crane)
 	if crane_data.has("error"):
 		return crane_data
-	return {"bolts": records, "crane": crane_data, "next_bolt":system._next_bolt, "next_group":system._next_group}
+	return {"welding": welding, "bolts": records, "crane": crane_data, "next_bolt":system._next_bolt, "next_group":system._next_group}
 
 static func _resolved_endpoint(facility: Node, body: PhysicsBody3D) -> bool:
 	var id := WorldEntities.id_for(body)
@@ -175,46 +178,58 @@ static func validate(data: Variant, entities: Dictionary) -> String:
 		var fault := _bolt_issue(bolt)
 		if not fault.is_empty():
 			return fault
-		for key in ["a", "b"]:
-			if not _endpoint_ok(bolt.get(key), bolt.get("gone_" + key), bolt.broken, entities):
-				return _invalid(bolt, key, [bolt.get(key), bolt.get("gone_" + key)], "a registered endpoint or documented fracture removal")
-		if bolt.a == bolt.b:
-			return _invalid(bolt, "b", bolt.b, "an endpoint distinct from a")
 		var id := int(bolt.id)
 		if issued.has(id):
 			return _invalid(bolt, "id", id, "a uniquely owned serial")
 		issued[id] = true
-		var group := int(bolt.group)
-		var pair: Array = [bolt.a, bolt.b]
+	var welds := []
+	if data.has("welding"):
+		var issue := WorldWelding.validate(data.welding, entities)
+		if not issue.is_empty():
+			return issue
+		welds = data.welding.welds
+	# Both joint types share groups, reachable solver roots and crane constraints.
+	# The owning table (never a field from an untrusted record) determines type.
+	var index := 0
+	for link: Dictionary in data.bolts + welds:
+		var is_weld: bool = index >= data.bolts.size()
+		index += 1
+		for key in ["a", "b"]:
+			if not _endpoint_ok(link.get(key), link.get("gone_" + key), link.broken, entities):
+				return _invalid(link, key, [link.get(key), link.get("gone_" + key)], "a registered endpoint or documented fracture removal")
+		if link.a == link.b:
+			return _invalid(link, "b", link.b, "an endpoint distinct from a")
+		var group := int(link.group)
+		var pair: Array = [link.a, link.b]
 		pair.sort()
 		if groups.has(group) and groups[group] != pair:
-			return _invalid(bolt, "group", group, "the endpoints %s" % [groups[group]])
+			return _invalid(link, "group", group, "the endpoints %s" % [groups[group]])
 		groups[group] = pair
-		if bolt.broken:
-			if bolt.get("root") != "":
-				return _invalid(bolt, "root", bolt.get("root"), "an empty root after fracture")
+		if link.broken:
+			if link.get("root") != "":
+				return _invalid(link, "root", link.get("root"), "an empty root after fracture")
 			continue
-		if not _body_id(bolt.get("root"), entities):
-			return _invalid(bolt, "root", bolt.get("root"), "a registered compound root")
+		if not _body_id(link.get("root"), entities):
+			return _invalid(link, "root", link.get("root"), "a registered compound root")
 		for endpoint: String in pair:
 			if entities.records.has(endpoint) and entities.records[endpoint].get("where") not in ["world", "mechanical"]:
 				return "A stored or carried object cannot retain an installed fastener."
-		if entities.records.has(bolt.a) and entities.records.has(bolt.b):
-			var front_pose: Variant = InventoryItem.parse_pose(entities.records[bolt.a].get("pose"))
-			var back_pose: Variant = InventoryItem.parse_pose(entities.records[bolt.b].get("pose"))
-			var head: Transform3D = InventoryItem.parse_pose(bolt.head)
-			if front_pose == null or back_pose == null or (front_pose * head.origin).distance_to(back_pose * _vector(bolt.back)) > FasteningSystem.REACH + 0.02:
+		if not is_weld and entities.records.has(link.a) and entities.records.has(link.b):
+			var front_pose: Variant = InventoryItem.parse_pose(entities.records[link.a].get("pose"))
+			var back_pose: Variant = InventoryItem.parse_pose(entities.records[link.b].get("pose"))
+			var head: Transform3D = InventoryItem.parse_pose(link.head)
+			if front_pose == null or back_pose == null or (front_pose * head.origin).distance_to(back_pose * _vector(link.back)) > FasteningSystem.REACH + 0.02:
 				return "Saved workpieces cannot be joined at these points."
 		if pairs.has(pair) and pairs[pair] != group:
 			return "Duplicate attachment group."
 		pairs[pair] = group
 		for endpoint: String in pair:
-			if roots.has(endpoint) and roots[endpoint] != bolt.root:
+			if roots.has(endpoint) and roots[endpoint] != link.root:
 				return "Joined components disagree about their solver root."
-			roots[endpoint] = bolt.root
+			roots[endpoint] = link.root
 			if not edges.has(endpoint):
-				edges[endpoint] = []
-			edges[endpoint].append(bolt.b if endpoint == bolt.a else bolt.a)
+				edges[endpoint] = {}
+			edges[endpoint][link.b if endpoint == link.a else link.a] = true
 	for id in issued:
 		if int(id) >= int(data.next_bolt):
 			return "Fastener issuance counter would reuse a saved serial."
@@ -333,7 +348,7 @@ static func validate_service_event(index: int, event: Variant) -> String:
 static func restore(facility: Node3D, data: Dictionary) -> String:
 	var system: FasteningSystem = facility.fastening
 	var crane: BridgeCrane = facility.overhead_crane
-	if not system.connections.is_empty() or not system.failed.is_empty() or crane.rigging.is_attached():
+	if not system.connections.is_empty() or not system.failed.is_empty() or not system.failed_welds.is_empty() or crane.rigging.is_attached():
 		return "World connections require a fresh staging Facility."
 	var groups := {}
 	var preferred_roots := {}
@@ -391,6 +406,10 @@ static func restore(facility: Node3D, data: Dictionary) -> String:
 			preferred_roots[root] = root.sleeping if root is RigidBody3D else false
 		if a != null:
 			system.attach_visual(bolt, system.make_bolt_visual(bolt))
+	if data.has("welding"):
+		var issue := WorldWelding.restore(facility, data.welding, groups, preferred_roots)
+		if not issue.is_empty():
+			return issue
 	system._next_bolt = maxi(system._next_bolt, int(data.next_bolt))
 	system._next_group = maxi(system._next_group, int(data.next_group))
 	if not groups.is_empty():

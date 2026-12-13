@@ -8,6 +8,7 @@ enum Posture { STANDING, CROUCHING, PRONE }
 enum ClimbVariant { SCRAMBLE, MAINTENANCE_HOIST, AWKWARD_RECOVERY }
 @export var tuning: LocomotionTuning = preload("res://data/locomotion/wayfarer_movement.tres")
 var posture := Posture.STANDING
+var cart: WelderCart
 var sprinting := false
 var climbing := false
 var climb_variant := -1
@@ -212,9 +213,10 @@ func tick(delta: float) -> void:
 		local_motion = actor.global_basis.inverse() * actor.velocity
 		update_camera(delta)
 		return
-	var can_sprint := posture == Posture.STANDING and not actor.placement.is_active() and not actor.tool_aiming
+	var towing := is_instance_valid(cart) and cart.handling
+	var can_sprint := not towing and posture == Posture.STANDING and not actor.placement.is_active() and not actor.tool_aiming
 	sprinting = enabled and can_sprint and Input.is_action_pressed("locomotion_sprint") and axis.y < -0.1
-	var base := actor.movement_speed
+	var base := minf(actor.movement_speed,1.35) if towing else actor.movement_speed
 	current_speed = base * (tuning.sprint_multiplier * load_modifiers.sprint if sprinting else load_modifiers.walk)
 	if posture == Posture.CROUCHING:
 		current_speed *= tuning.crouch_multiplier

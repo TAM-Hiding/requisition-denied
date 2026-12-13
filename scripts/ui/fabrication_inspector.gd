@@ -55,6 +55,7 @@ func _rebuild(system: FasteningSystem) -> void:
 	_lines.clear_surfaces()
 	bolt_count = 0
 	anchor_count = 0
+	var seams := PackedStringArray()
 	var members := system.connected_members(selected)
 	var mass_kg := 0.0
 	for member in members:
@@ -67,6 +68,8 @@ func _rebuild(system: FasteningSystem) -> void:
 			continue
 		if system.physics_root(group.a) != solver:
 			continue
+		if not group.welds.is_empty() and selected in [group.a, group.b]:
+			seams.append(group.weld_summary())
 		var fixed := system.anchored(group.a) or system.anchored(group.b)
 		for bolt in group.bolts:
 			if bolt_count == 0:
@@ -85,3 +88,9 @@ func _rebuild(system: FasteningSystem) -> void:
 		_lines.surface_end()
 	summary = "PART  %s\nROOT  %s\n%.1f kg   ·   %d components   ·   %d bolts   ·   %d fixed anchors" % [
 		identity(selected),identity(solver),mass_kg,members.size(),bolt_count,anchor_count]
+	for bead in system.failed_welds:
+		if selected in [bead.a,bead.b]:
+			seams.append("WELD #%d · %.1f mm · failed · %s" % [bead.id, bead.start.distance_to(bead.end)*1000, bead.failure_source])
+			break
+	if not seams.is_empty():
+		summary += "\n" + "\n".join(seams.slice(0,3))

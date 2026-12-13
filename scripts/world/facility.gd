@@ -2,6 +2,8 @@ extends Node3D
 ## Primitive-only room. Collision follows the same dimensions as presentation.
 const PLATE_CENTER := Vector3(2.7, 0, 1.4)
 const PLATE_WIDTH := 2.1
+var welder: WelderCart
+var fusion := FusionTool.new()
 var machines: MachineNetwork
 var vehicle_drive: VehicleDrive
 var vehicle_operation: VehicleOperation
@@ -153,6 +155,11 @@ func _ready() -> void:
 	vehicle_operation.configure(self)
 	machines.capability_providers.append(vehicle_drive.describe_drive)
 	machines.owner_for = vehicle_operation.control_owner
+	welder = WelderCart.new()
+	welder.name = "LF-01"
+	welder.position = Vector3(-4.55, .008, 14.05)
+	$EngineeringTestHall.add_child(welder)
+	fusion.configure(self)
 	WorldEntities.register_authored(self)
 	recovery.name = "WorldRecovery"
 	add_child(recovery)

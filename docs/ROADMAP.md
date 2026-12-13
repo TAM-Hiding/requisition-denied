@@ -11,10 +11,15 @@ This is the operator-approved development sequence. Reference it in future work 
 | RD-027 | Repository consolidation and Windows/Linux readiness |
 | RD-028 | Universal control clusters, power and physical assembly architecture |
 | RD-029 | Welding and permanent fabrication |
+| RD-030A | Modular robotic component design and mechanical interface standards |
 | RD-030 | Robotic chassis, damage and physical identity transfer |
 | RD-031 | Stage 01, the first complete authored playable stage |
 | RD-032 | Stage 01 audit, refinement and acceptance |
 | Subsequent | Additional stages, procedural cells and expanded gameplay systems |
+
+## RD-029 candidate · 2026-12-13
+
+The [LF-01 welding trial](rd029/README.md) builds on accepted RD-028 (`a118355`). Operator acceptance is pending. The next checkpoint is RD-030A, modular robotic component design and mechanical interface standards. Identity transfer, robotic articulation and Stage 01 construction remain deferred.
 
 ## RD-028 candidate · 2026-12-13
 
