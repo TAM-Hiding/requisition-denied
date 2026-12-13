@@ -16,6 +16,12 @@ This is the operator-approved development sequence. Reference it in future work 
 | RD-032 | Stage 01 audit, refinement and acceptance |
 | Subsequent | Additional stages, procedural cells and expanded gameplay systems |
 
+## RD-027C checkpoint · 2026-12-13
+
+Godot **4.8 stable** (`6b1d9928d`) is adopted for Linux-first development after native operator acceptance. The [consolidation handoff](rd027c/handoff.md) carries the accepted `81b09a0` history and the [six canonical asset benchmarks](VISUAL_STYLE.md). Base new development on `integration/rd-027-handoff` until its authorized merge, then on the verified descendant in `main`.
+
+**Next · RD-028 — Universal Control Clusters, Power and Physical Assembly Architecture.** Implementation has not started. Rotation-axis locking and oversensitive placement remain fabrication cleanup under [Issue #30](https://github.com/TAM-Hiding/requisition-denied/issues/30). Native GPU benchmarking, Forward+ evaluation and intermittent ObjectDB exit warnings remain open. Continue intermittent Windows tests until comprehensive RD-032 acceptance.
+
 ## Classifying new work
 
 | Classification | Disposition |

@@ -1,5 +1,7 @@
 # Requisition Denied
 
+**Development baseline · Godot 4.8 stable** (`6b1d9928d`), Jolt and GL Compatibility. See the [RD-027C handoff](docs/rd027c/handoff.md) for checkout, launcher, rollback and integration instructions.
+
 [Obtain OP/01 and pilot it through the Engineering Test Hall](docs/rd025/README.md).
 
 [Grab, hang, traverse and test the new steering controls](docs/rd024/README.md) · [Approved development roadmap](docs/ROADMAP.md).
@@ -20,12 +22,12 @@
 
 RD-015A adds the OC-01 bridge crane and handheld remote to the Engineering Test Hall. See the [crane controls and maintenance playtest](docs/crane/README.md).
 
-Linux-first, low-poly immersive systems game built with **Godot 4.8 / GDScript**.
+Linux-first immersive systems game built with GDScript. Follow the [Facility visual standard](docs/VISUAL_STYLE.md).
 
 RD-014C loads the approved shop layout, adds exterior storage cells, and allows layout editing on the mezzanine.
 See the [shop layout and playtest route](docs/hall-integration/README.md).
 
-The Engineering Test Hall includes a developer layout editor. Launch a debug build with `godot --path . -- --workshop-layout`, then press **L** inside the hall.
+The Engineering Test Hall includes a developer layout editor. Launch a debug build with `GODOT_BIN="$HOME/.local/bin/godot48" ./packaging/linux/launch -- --workshop-layout`, then press **L** inside the hall.
 See the [editor controls and JSON layout format](docs/layout-editor/README.md).
 
 RD-014A connects the Systems Test Chamber to a 60 × 80 ft Engineering Test Hall.
@@ -38,7 +40,7 @@ See [movement tuning and validation](docs/locomotion/README.md).
 
 RD-001 supplies a playable 12 × 12 × 4 m facility chamber, Otis's first-person
 controller, contextual inspection, and actor-owned session knowledge. No AI or
-external services are required. All room geometry uses built-in primitives.
+external services are required.
 
 ## Run
 
@@ -46,7 +48,8 @@ Open `project.godot` in Godot 4.8 and press **F6** with `facility.tscn` selected
 or **F5** to run the project. From the repository root:
 
 ```bash
-godot --path .
+export GODOT_BIN="$HOME/.local/bin/godot48"
+./packaging/linux/launch
 ```
 
 | Input | Action |
@@ -342,7 +345,8 @@ hardware baseline; lighting is deliberately simple.
 ## Validation
 
 ```bash
-GODOT_BIN=/path/to/godot-4.8 tests/validate.sh
+export GODOT_BIN="$HOME/.local/bin/godot48"
+bash tests/validate.sh
 ```
 
 The wrapper imports a fresh checkout, runs the GDScript integration suite, and
@@ -352,10 +356,10 @@ diagnostics even when the engine returns zero. No third-party test addon is need
 For graphical validation, run the suite without `--headless`:
 
 ```bash
-godot --path . --script tests/validate_facility.gd
-godot --path . --script tests/validate_mobility.gd
-godot --path . --script tests/validate_manipulation_followup.gd
-godot --path . --script tests/validate_terminal.gd
+"$GODOT_BIN" --path . --script tests/validate_facility.gd
+"$GODOT_BIN" --path . --script tests/validate_mobility.gd
+"$GODOT_BIN" --path . --script tests/validate_manipulation_followup.gd
+"$GODOT_BIN" --path . --script tests/validate_terminal.gd
 ```
 
 Graphical validation additionally checks captured mouse state, movement and

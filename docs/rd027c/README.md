@@ -1,6 +1,6 @@
 # RD-027C · Godot 4.8 evaluation
 
-**B · Conditional adoption.** Keep RD-028 on the accepted 4.7.2 head until the native Linux checks below pass. The main reason to adopt is access to maintained engine tooling and future query optimizations. This experiment establishes no reliable rendering speedup. If native checks fail, retain 4.7.2 and retest a patch without blocking RD-028.
+**Adopted after native Linux playtesting.** See the [final handoff](handoff.md) for the current baseline and rollback procedure. The original evaluation recommended conditional adoption. The main reason to adopt is access to maintained engine tooling and future query optimizations. This experiment establishes no reliable rendering speedup. The comparison below preserves the pre-acceptance evidence.
 
 ## Provenance and controlled changes
 
@@ -89,7 +89,7 @@ Based on the [4.8 release notes](https://godotengine.org/releases/4.8/) and [upg
 | Multi-bounce AO and directional contact shadows | Inapplicable to current Compatibility Hall with local lighting. Multi-bounce AO needs Forward+. |
 | [Compatibility decals](https://docs.godotengine.org/en/4.8/tutorials/3d/using_decals.html) and [Trail3D](https://docs.godotengine.org/en/4.8/classes/class_trail3d.html) | Later welding effects. Project heat stains within the eight-decals-per-mesh limit. Use trails for transient sparks only. |
 
-## Native acceptance and rollback
+## Reproducing the original comparison
 
 Keep both binaries and worktrees. In a shell at the candidate root, set G47 and G48 to absolute executable paths. Use a fresh baseline directory name. The isolated subshells keep all generated saves away from the normal user profile. Do not run the installer or open a primary checkpoint.
 
