@@ -145,3 +145,8 @@ python3 tests/validate_vehicle_restart.py
 python3 tests/validate_delivery_restart.py
 run_check --headless --path . --quit-after 120
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd028/inspection.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/cart.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/seam.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/network.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/network.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/handpiece.gd

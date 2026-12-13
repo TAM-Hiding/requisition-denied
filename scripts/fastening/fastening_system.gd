@@ -14,6 +14,8 @@ const MAX_GAP := 0.025
 const PROBE_LAYER := 8
 const SUPPORT_FACE := &"compound_support_face"
 var connections: Array[FastenerConnection] = []
+var next_weld := 1
+var failed_welds: Array[WeldSegment] = []
 var failed: Array[InstalledFastener] = []
 var last_seating_mm := 0.0
 var last_seating_degrees := 0.0
@@ -269,6 +271,83 @@ static func rigid_basis(value: Basis) -> Basis:
 			return value
 	return rigid
 
+## A tack creates the same physical edge used by bolts. Reinforcing an
+## existing edge changes strength only, never the two member poses.
+func weld(a: PhysicsBody3D, b: PhysicsBody3D, start: Vector3, end: Vector3, normal: Vector3) -> String:
+	if a == b or not compatible(a) or not compatible(b) or anchored(a) or anchored(b):
+		return "Use two free structural parts or mounting plates"
+	if not start.is_finite() or not end.is_finite() or not normal.is_finite() or normal.is_zero_approx():
+		return "Invalid seam"
+	var length := start.distance_to(end)
+	if length < 0.00051 or length > WeldSegment.MAX_LENGTH + 0.00001:
+		return "Trace the joint more slowly"
+	var left := physics_root(a) as RigidBody3D
+	var right := physics_root(b) as RigidBody3D
+	if left != null and right != null and left != right and (left.has_meta(CraneRigging.ATTACHED_META) or right.has_meta(CraneRigging.ATTACHED_META)) and left.mass + right.mass > BridgeCrane.NOMINAL_CAPACITY_KG:
+		return "OC-01 rated load exceeded"
+	var group := between(a,b)
+	var spans := WeldSegment.uncovered(group, start, end)
+	if spans.is_empty():
+		return "Already fused"
+	var axis := start.direction_to(end)
+	var additions: Array[WeldSegment] = []
+	for span: Vector2 in spans:
+		var p := start + axis * span.x
+		var q := start + axis * span.y
+		if not WeldSeam.valid_pair(a,b,p) or not WeldSeam.valid_pair(a,b,q) or not WeldSeam.valid_pair(a,b,(p+q)*0.5):
+			return "Fit the parts together at an accessible edge"
+		var bead := WeldSegment.new()
+		bead.a = a
+		bead.b = b
+		bead.start = a.to_local(p)
+		bead.end = a.to_local(q)
+		if bead.start.distance_to(bead.end) < 0.00051:
+			continue
+		bead.back_start = b.to_local(p)
+		bead.back_end = b.to_local(q)
+		bead.normal = (a.global_basis.inverse() * normal).normalized()
+		additions.append(bead)
+	if additions.is_empty():
+		return "Already fused"
+	if next_weld + additions.size() - 1 > WorldWelding.MAX_SEGMENTS:
+		return "Weld history full · save this build and start a fresh Hall trial"
+	var joining := group == null
+	if joining:
+		group = FastenerConnection.new()
+		group.a = a
+		group.b = b
+		group.id = _next_group
+		group.created_revision = topology_revision + 1
+		_next_group += 1
+		connections.append(group)
+	for bead in additions:
+		bead.group_id = group.id
+		bead.failed_a_id = WorldEntities.id_for(a)
+		bead.failed_b_id = WorldEntities.id_for(b)
+		bead.id = next_weld
+		next_weld += 1
+		group.welds.append(bead)
+		bead.show_bead(true)
+	connection_revision += 1
+	if joining:
+		rebuild()
+	return ""
+
+func break_bead(group: FastenerConnection, bead: WeldSegment, source: String) -> void:
+	group.welds.erase(bead)
+	bead.broken = true
+	if usable_body(bead.a):
+		bead.failed_a_id = WorldEntities.id_for(bead.a)
+	if usable_body(bead.b):
+		bead.failed_b_id = WorldEntities.id_for(bead.b)
+	bead.failure_source = source
+	bead.show_bead(false)
+	failed_welds.append(bead)
+	last_failed_group = group.id
+	connection_revision += 1
+	if group.empty():
+		connections.erase(group)
+
 func attach_visual(bolt: InstalledFastener, visual: Node3D) -> void:
 	bolt.a.add_child(visual)
 	bolt.visual = visual
@@ -285,6 +364,9 @@ func reconcile() -> void:
 	var members := {}
 	for group: FastenerConnection in connections.duplicate():
 		var endpoints_valid := usable_body(group.a) and usable_body(group.b) and group.a != group.b
+		if not endpoints_valid:
+			for bead in group.welds.duplicate():
+				break_bead(group, bead, "MEMBER LOST")
 		var retained: Array[InstalledFastener] = []
 		for bolt in group.bolts:
 			if not endpoints_valid or not record_matches(group, bolt) or members.has(bolt.id):
@@ -299,7 +381,7 @@ func reconcile() -> void:
 		if retained.size() != group.bolts.size():
 			group.bolts.assign(retained)
 			connection_revision += 1
-		if group.bolts.is_empty():
+		if group.empty():
 			connections.erase(group)
 			topology_changed = true
 	for id in _installed.keys():
@@ -403,7 +485,7 @@ func remove(bolt: InstalledFastener) -> bool:
 	unlink(group, bolt, false)
 	bolt.a = null
 	bolt.b = null
-	if group.bolts.is_empty():
+	if group.empty():
 		rebuild()
 	return true
 
@@ -424,7 +506,7 @@ func unlink(group: FastenerConnection, bolt: InstalledFastener, broken: bool) ->
 		discard_visual(bolt)
 		bolt.group_id = 0
 		bolt.load_estimate = 0.0
-	if group.bolts.is_empty():
+	if group.empty():
 		connections.erase(group)
 
 func discard_visual(bolt: InstalledFastener) -> void:
@@ -513,7 +595,7 @@ func apply_structural_load(body: PhysicsBody3D, point: Vector3, force: Vector3,
 	report_failures(failures_before)
 
 func overload_group(group: FastenerConnection, point: Vector3, force: Vector3, source: String) -> bool:
-	while not group.bolts.is_empty():
+	while not group.empty():
 		group.estimate(point, force)
 		var weakest: InstalledFastener = null
 		var worst_ratio := 1.0
@@ -526,6 +608,15 @@ func overload_group(group: FastenerConnection, point: Vector3, force: Vector3, s
 			if ratio > worst_ratio:
 				weakest = bolt
 				worst_ratio = ratio
+		var rupture: WeldSegment
+		for bead in group.welds:
+			var ratio := bead.load_estimate / bead.strength()
+			if ratio > worst_ratio:
+				rupture = bead
+				worst_ratio = ratio
+		if rupture != null:
+			break_bead(group, rupture, source)
+			continue
 		if weakest == null:
 			return false
 		weakest.failure_source = source
@@ -824,11 +915,15 @@ func diagnostics(aim: Dictionary, target: InteractableObject = null) -> String:
 	if group != null and not groups.has(group):
 		groups.append(group)
 	for link: FastenerConnection in groups:
+		if not link.welds.is_empty():
+			links.append(link.weld_summary())
 		for bolt in link.bolts:
 			if record_matches(link, bolt):
 				links.append("Group %d · %s ↔ %s · bolt %d · LOAD %.0f / RATING %.0f" % [
 					link.id, link.a.name, link.b.name, bolt.id, bolt.load_estimate, bolt.grade.strength])
 	var broken := PackedStringArray()
+	for bead in failed_welds.slice(maxi(0, failed_welds.size()-3)):
+		broken.append("Weld #%d · group %d · %s" % [bead.id, bead.group_id, bead.failure_source])
 	for bolt in failed.slice(maxi(0, failed.size() - 3)):
 		broken.append("#%d · group %d · %s %.1f / %.0f" % [
 			bolt.id, bolt.group_id, bolt.failure_source, bolt.load_estimate, bolt.grade.strength])

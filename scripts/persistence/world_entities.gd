@@ -131,7 +131,7 @@ static func capture(facility: Node) -> Dictionary:
 			continue
 		if node is InteractableObject:
 			all.append(node)
-		elif node != facility.overhead_crane.hook and node.get_world_3d() == facility.get_world_3d():
+		elif node != facility.overhead_crane.hook and node != facility.welder and node.get_world_3d() == facility.get_world_3d():
 			return {"issue":"Unsupported physical world body: " + String(node.name)}
 	var sources: Array[InventoryContainer] = [equipment.container]
 	var storage_entries := {}
