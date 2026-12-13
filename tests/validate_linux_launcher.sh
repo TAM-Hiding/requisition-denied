@@ -21,7 +21,7 @@ printf '%s %s\n' "$name" "$*" >> "$RD_LAUNCH_LOG"
 if [[ "$1" == --version ]]; then
   case "$name" in
     godot) echo '3.1.stable.snap';;
-    godot-compatible) echo '4.7.2.stable.official.ed1daf0bf';;
+    godot-compatible) echo '4.8.stable.official.6b1d9928d';;
     *) echo 'snap dispatch name missing' >&2; exit 1;;
   esac
 elif [[ "$*" == *" --import" ]]; then
@@ -43,7 +43,7 @@ unset GODOT_BIN
 if "$root/packaging/linux/install" > "$test_root/incompatible" 2>&1; then
   exit 1
 fi
-grep -q 'requires Godot 4.7.2' "$test_root/incompatible"
+grep -q 'requires Godot 4.8' "$test_root/incompatible"
 grep -q '3.1.stable.snap' "$test_root/incompatible"
 test "$(cat "$RD_LAUNCH_LOG")" = 'godot --version'
 export GODOT_BIN="$test_root/snap bin/godot-compatible"

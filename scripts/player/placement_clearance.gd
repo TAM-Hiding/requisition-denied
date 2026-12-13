@@ -94,7 +94,9 @@ func penetration(pose: Transform3D) -> Vector2:
 	for part in shapes:
 		var params := query(pose, 1, -RELEASE_MARGIN, part)
 		var contacts := space.collide_shape(params, 32)
-		if contacts.size() >= 64 or (contacts.is_empty() and not space.intersect_shape(params, 1).is_empty()):
+		if contacts.is_empty() and not _face_contacts_only(params):
+			return Vector2(INF, INF)
+		if contacts.size() >= 64:
 			return Vector2(INF, INF)
 		for i in range(0, contacts.size(), 2):
 			var depth := contacts[i].distance_to(contacts[i + 1])
@@ -468,7 +470,7 @@ func rotation_clear(from: Transform3D, to: Transform3D, radians: float, manual_t
 		var hull := BoxShape3D.new()
 		hull.size = box.size + 2.0 * extra
 		params.shape = hull
-		if not space.intersect_shape(params, 1).is_empty():
+		if not _face_contacts_only(params, axis):
 			return false
 		params.collision_mask = 2
 		params.margin = RELEASE_MARGIN
@@ -540,3 +542,42 @@ func push_contact(pose: Transform3D, blocked: Vector3, lift_n: float, floor_n: f
 			body.apply_impulse(direction * amount, hit.point - body.global_position)
 		return {"impulse":amount, "body":String(body.name)}
 	return {}
+
+## Jolt 4.8 can report a flush intersection with no contact pair. Only
+## accept if one box face proves separation within the normal contact limit.
+func _face_contacts_only(params: PhysicsShapeQueryParameters3D, spin := Vector3.ZERO) -> bool:
+	var hits := space.intersect_shape(params, 32)
+	if hits.size() >= 32:
+		return false
+	for hit in hits:
+		if not _face_contact(params, hit, spin):
+			return false
+	return true
+
+func _face_contact(params: PhysicsShapeQueryParameters3D, hit: Dictionary, spin: Vector3) -> bool:
+	var body := hit.collider as PhysicsBody3D
+	var box := params.shape as BoxShape3D
+	if body == null or box == null:
+		return false
+	var owner := body.shape_find_owner(hit.shape)
+	if body.shape_owner_get_shape_count(owner) != 1:
+		return false
+	var other := body.shape_owner_get_shape(owner, 0) as BoxShape3D
+	if other == null or PhysicsServer3D.body_get_shape(hit.rid, hit.shape) != other.get_rid():
+		return false
+	var a := params.transform
+	# Use the same server pose as the query, even during a physics tick.
+	var pose: Transform3D = PhysicsServer3D.body_get_state(hit.rid, PhysicsServer3D.BODY_STATE_TRANSFORM)
+	var b := pose * PhysicsServer3D.body_get_shape_transform(hit.rid, hit.shape)
+	var delta := b.origin - a.origin
+	for axis: Vector3 in [a.basis.x, a.basis.y, a.basis.z, b.basis.x, b.basis.y, b.basis.z]:
+		var n := axis.normalized()
+		# For a manual turn the supporting plane must stay tangent through
+		# the whole arc. A normal parallel to the spin axis is invariant.
+		if n.is_zero_approx() or not spin.cross(n).is_zero_approx():
+			continue
+		var span_a := (a.basis.transposed() * n).abs().dot(box.size) * 0.5
+		var span_b := (b.basis.transposed() * n).abs().dot(other.size) * 0.5
+		if absf(n.dot(delta)) >= span_a + span_b - WORLD_CONTACT_EPSILON:
+			return true
+	return false

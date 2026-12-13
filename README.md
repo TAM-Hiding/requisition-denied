@@ -20,7 +20,7 @@
 
 RD-015A adds the OC-01 bridge crane and handheld remote to the Engineering Test Hall. See the [crane controls and maintenance playtest](docs/crane/README.md).
 
-Linux-first, low-poly immersive systems game built with **Godot 4.7.2 / GDScript**.
+Linux-first, low-poly immersive systems game built with **Godot 4.8 / GDScript**.
 
 RD-014C loads the approved shop layout, adds exterior storage cells, and allows layout editing on the mezzanine.
 See the [shop layout and playtest route](docs/hall-integration/README.md).
@@ -42,7 +42,7 @@ external services are required. All room geometry uses built-in primitives.
 
 ## Run
 
-Open `project.godot` in Godot 4.7.2 and press **F6** with `facility.tscn` selected,
+Open `project.godot` in Godot 4.8 and press **F6** with `facility.tscn` selected,
 or **F5** to run the project. From the repository root:
 
 ```bash
@@ -342,7 +342,7 @@ hardware baseline; lighting is deliberately simple.
 ## Validation
 
 ```bash
-GODOT_BIN=/path/to/godot-4.7.2 tests/validate.sh
+GODOT_BIN=/path/to/godot-4.8 tests/validate.sh
 ```
 
 The wrapper imports a fresh checkout, runs the GDScript integration suite, and

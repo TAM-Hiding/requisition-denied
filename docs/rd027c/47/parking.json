@@ -1,0 +1,158 @@
+{
+  "custom_neutral": {
+    "capacity_n": 0.0,
+    "displacement_m": 0.314385414123535,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 0.610046863555908
+  },
+  "custom_parked": {
+    "capacity_n": 2169.06125069417,
+    "displacement_m": 0.00135517120361328,
+    "force_n": 227.950794219971,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 0.000010994323019986
+  },
+  "drawbar_tow": {
+    "tractor_travel_m": 0.881985664367676,
+    "trailer_hold_n": 0.0,
+    "trailer_motor_n": 0.0,
+    "trailer_mps": 0.943879067897797,
+    "trailer_travel_m": 0.881986618041992
+  },
+  "dynamically_parked": {
+    "entry_mps": 1.36817026138306,
+    "latch_mps": 0.0585142076015472,
+    "seconds": 0.9
+  },
+  "moving_support": {
+    "cart_mps": 0.178655624389648,
+    "cart_travel_m": 0.1429163813591,
+    "platform_mps": 0.125197485089302,
+    "platform_travel_m": 0.13802795112133
+  },
+  "neutral_forward_120": {
+    "capacity_n": 0.0,
+    "displacement_m": 0.246369361877441,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 0.520921766757965
+  },
+  "neutral_forward_1600": {
+    "capacity_n": 0.0,
+    "displacement_m": 3.28501033782959,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 6.9467134475708
+  },
+  "neutral_forward_600": {
+    "capacity_n": 0.0,
+    "displacement_m": 1.23184490203857,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 2.60460782051086
+  },
+  "neutral_side_120": {
+    "capacity_n": 0.0,
+    "displacement_m": 0.246370777487755,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 0.520922422409058
+  },
+  "neutral_side_1600": {
+    "capacity_n": 0.0,
+    "displacement_m": 3.28499984741211,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 6.94658184051514
+  },
+  "neutral_side_600": {
+    "capacity_n": 0.0,
+    "displacement_m": 1.23185276985168,
+    "force_n": 0.0,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 2.60461020469666
+  },
+  "park_forward_120": {
+    "capacity_n": 1551.80413629078,
+    "displacement_m": 0.00122928619384766,
+    "force_n": 152.741260528564,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 0.00000670484769216273
+  },
+  "park_forward_1600": {
+    "capacity_n": 1816.41152149173,
+    "displacement_m": 1.35166001319885,
+    "force_n": 1384.85580444336,
+    "grounded": 4,
+    "slip": 0.960385763694274,
+    "speed_mps": 2.77818536758423
+  },
+  "park_forward_600": {
+    "capacity_n": 1631.53123883925,
+    "displacement_m": 0.00818746443837881,
+    "force_n": 1041.61923980713,
+    "grounded": 4,
+    "slip": 0.0946026340534254,
+    "speed_mps": 0.0201919842511415
+  },
+  "park_side_120": {
+    "capacity_n": 1552.11723646241,
+    "displacement_m": 0.00199442496523261,
+    "force_n": 172.393814086914,
+    "grounded": 4,
+    "slip": 0.0,
+    "speed_mps": 0.0000939780729822814
+  },
+  "park_side_1600": {
+    "capacity_n": 1640.51602373252,
+    "displacement_m": 1.91608715057373,
+    "force_n": 853.205535888672,
+    "grounded": 4,
+    "slip": 0.979476916283875,
+    "speed_mps": 4.00338363647461
+  },
+  "park_side_600": {
+    "capacity_n": 1609.72428472014,
+    "displacement_m": 0.0154622094705701,
+    "force_n": 840.951080322266,
+    "grounded": 4,
+    "slip": 0.641533365248341,
+    "speed_mps": 0.0122284460812807
+  },
+  "parked_lift": {
+    "grounded": 0,
+    "holding_n": 0.0,
+    "rise_m": 1.48957979679108,
+    "state": "Parked"
+  },
+  "player_neutral": {
+    "speed_mps": 0.848533391952515,
+    "travel_m": 0.682527542114258
+  },
+  "player_parked": {
+    "speed_mps": 0.0000230953883146867,
+    "travel_m": 0.0034884528722614
+  },
+  "slick": {
+    "capacity_n": 38.7735333185616,
+    "displacement_m": 0.140760332345963,
+    "force_n": 20.1622667312622,
+    "grounded": 4,
+    "slip": 0.959329253601467,
+    "speed_mps": 0.36197030544281
+  },
+  "tipping": {
+    "fewest_contacts": 0,
+    "peak_deg": 58.3837671761628
+  }
+}

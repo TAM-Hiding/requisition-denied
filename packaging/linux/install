@@ -15,7 +15,7 @@ if [[ -n "${XDG_DATA_HOME:-}" ]]; then
   export XDG_DATA_HOME="$(readlink -f -- "$data_dir")"
 fi
 if ! engine="$(command -v -- "${GODOT_BIN:-godot}")" || [[ ! -f "$engine" || ! -x "$engine" ]]; then
-  printf 'Godot executable unavailable. Set GODOT_BIN to the Godot 4.7.2 executable.\n' >&2
+  printf 'Godot executable unavailable. Set GODOT_BIN to the Godot 4.8 executable.\n' >&2
   exit 1
 fi
 # Keep the final path component: Snap dispatches based on the invocation name.

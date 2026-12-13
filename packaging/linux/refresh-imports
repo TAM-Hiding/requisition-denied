@@ -8,8 +8,8 @@ fi
 engine="$(cd -- "$(dirname -- "$engine")" && pwd)/$(basename -- "$engine")"
 cd -- "$root"
 version="$("$engine" --version)"
-if [[ ! "$version" =~ ^4\.7\.2(\.|$) ]]; then
-  printf 'Requisition Denied requires Godot 4.7.2. Selected %s reported: %s\n' "$engine" "$version" >&2
+if [[ ! "$version" =~ ^4\.8\.stable(\.|$) ]]; then
+  printf 'Requisition Denied requires Godot 4.8. Selected %s reported: %s\n' "$engine" "$version" >&2
   exit 1
 fi
 mkdir -p .godot

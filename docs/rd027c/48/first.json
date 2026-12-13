@@ -1,0 +1,48 @@
+{
+	"errors": [],
+	"flavor": "shift",
+	"load_ready_ms": 1251,
+	"renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+	"resolution": [
+		960,
+		540
+	],
+	"save_sha256": "f9aa6ea445748f9e9928d2471ec0cf3b39c83ea349874568454c44942e22c92c",
+	"scenarios": {
+		"hall": {
+			"draws": 1186.0,
+			"fps": 10.1722069874585,
+			"mean_ms": 98.3070833333333,
+			"median_ms": 98.577,
+			"n": 24,
+			"p95_ms": 106.475,
+			"physics_ms": 2.99466666666667,
+			"physics_ticks": 24,
+			"primitives": 280394.0,
+			"render_cpu_ms": 93.9531666437785,
+			"render_gpu_ms": 93.5418341954549,
+			"rss_kib": 788440,
+			"texture_bytes": 32705187.0,
+			"visible_primitives": 174515.0
+		},
+		"search": {
+			"draws": 1557.0,
+			"fps": 7.71840679219798,
+			"mean_ms": 129.560416666667,
+			"median_ms": 117.571,
+			"n": 24,
+			"p95_ms": 174.611,
+			"physics_ms": 3.84058333333333,
+			"physics_ticks": 24,
+			"primitives": 234353.0,
+			"render_cpu_ms": 107.478542009989,
+			"render_gpu_ms": 104.381500244141,
+			"rss_kib": 815100,
+			"texture_bytes": 37040291.0,
+			"visible_primitives": 131489.0
+		}
+	},
+	"startup_world_ms": 3629,
+	"third_person_travel_m": 0.0,
+	"world_restore_ms": 46
+}

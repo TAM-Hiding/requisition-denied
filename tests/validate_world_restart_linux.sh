@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run with an active Linux graphical display and Godot 4.7.2.
+# Run with an active Linux graphical display and Godot 4.8.
 # Saves, launcher registration and configuration use a private XDG profile.
 set -euo pipefail
 root_dir="$(cd -- "$(dirname -- "$0")/.." && pwd)"

@@ -10,7 +10,7 @@ func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
 	var version := Engine.get_version_info()
-	check(version.major == 4 and version.minor == 7 and version.patch == 2, "Configuration validation requires Godot 4.7.2")
+	check(version.major == 4 and version.minor == 8 and version.patch == 0, "Configuration validation requires Godot 4.8")
 	check(ClassDB.class_exists("JoltPhysicsServer3D"), "Jolt backend is available in this build")
 	var world := root.find_world_3d()
 	var space_class := world.direct_space_state.get_class()
