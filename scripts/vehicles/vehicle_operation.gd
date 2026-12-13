@@ -70,8 +70,8 @@ func act(part: VehicleModule, action: StringName) -> String:
 			return select_parking(part,true)
 		&"resume_vehicle":
 			if not assignments.has(part): return "No saved follow or destination assignment."
-			assignments[part].paused = false
-			return "Vehicle assignment resumed."
+			var entry: Dictionary = assignments[part]
+			return assign(part, entry.mode, entry.target, true)
 	return ""
 
 func select_parking(cluster: VehicleModule, park: bool) -> String:
@@ -87,14 +87,75 @@ func select_parking(cluster: VehicleModule, park: bool) -> String:
 	if not park: return "Neutral selected."
 	return "Parking brake engaged." if cluster.parking_brake else "Braking to park."
 
-func assign(cluster: VehicleModule, mode: String, target := Vector3.ZERO) -> String:
-	if cluster == null or cluster.module_kind != "cluster" or mode not in ["follow", "go"]:
+# Called by machine inspection. Never query the machine graph from this callback.
+func control_owner(cluster: VehicleModule, machine: Dictionary = {}) -> String:
+	if not is_instance_valid(cluster): return "None"
+	if controller == cluster and actor.vehicle_seated and (machine.is_empty() or machine.seats.has(seat)):
+		return "Otis"
+	if assignments.has(cluster):
+		var route: Dictionary = assignments[cluster]
+		if route.paused: return "Idle"
+		if not machine.is_empty() and (machine.machine_id != route.machine_id or "Ground locomotion" not in machine.capabilities):
+			return "Idle"
+		return "Follow Otis" if route.mode == "follow" else "Go There"
+	return "Idle"
+
+func can_drive(cluster: VehicleModule, config: Dictionary) -> bool:
+	return config.get("cluster") == cluster and config.get("powered", false)
+
+# Bind a live route to this chassis. After Continue, reconstruct this binding
+# from the restored physical connections instead of saving a second identity.
+func route_valid(cluster: VehicleModule, config: Dictionary, route: Dictionary) -> bool:
+	return can_drive(cluster, config) and config.machine_id == route.machine_id
+
+func assign(cluster: VehicleModule, mode: String, target := Vector3.ZERO, resuming := false) -> String:
+	if not is_instance_valid(cluster) or cluster.module_kind != "cluster" or mode not in ["follow", "go"]:
 		return "A control cluster is required."
 	if controller == cluster: return "Direct operator control is active."
-	assignments[cluster] = {"mode":mode, "target":target, "paused":false, "status":"Assigned"}
+	# Retain destinations on loose VC-1s without arming a future chassis.
+	var config: Dictionary = facility.vehicle_drive.configuration(cluster)
+	var paused := not can_drive(cluster, config)
+	facility.vehicle_drive.clear_command(cluster)
+	assignments[cluster] = {"mode":mode, "target":target, "paused":paused, "machine_id":config.get("machine_id",""),
+		"status":"Stopped" if paused else "Assigned"}
+	if paused: return "Assignment paused · %s · Resume Vehicle after repair." % config.status
+	if resuming: return "Vehicle assignment resumed."
 	return "Following Otis." if mode == "follow" else "Destination assigned."
 
 func diagnostics(part: VehicleModule) -> String:
+	var machine: Dictionary = facility.machines.describe(part)
+	if machine.is_empty(): return "Machine disconnected."
+	var ids := PackedStringArray()
+	for cluster: MachineComponent in machine.clusters:
+		if ids.size() == 2:
+			ids.append("+%d more" % (machine.clusters.size() - 2))
+			break
+		ids.append(WorldEntities.id_for(cluster))
+	var lines := PackedStringArray([
+		"Component %s · Stage %s" % [WorldEntities.id_for(part), VehicleCatalog.STAGES[part.stage - 1]],
+		"Assembly %s · Parts %d" % [machine.machine_id, machine.members.size()],
+		"Cluster %s" % [", ".join(ids) if not ids.is_empty() else "absent"],
+		"Owner %s · %s" % [machine.owner, machine.status],
+		"Packs %d · Wheels %d · Casters %d · Seats %d" % [machine.batteries.size(), machine.wheels.size(), machine.casters.size(), machine.seats.size()],
+		"Capabilities · %s" % [", ".join(machine.capabilities) if not machine.capabilities.is_empty() else "None"],
+		"%s · %.1f / %.1f Wh · %.0f W available" % ["Powered" if machine.powered else "Unpowered", machine.charge_wh, machine.capacity_wh, machine.available_w],
+		"Demand %.1f W · Delivered %.1f W" % [machine.demand_w, machine.power_w],
+	])
+	if part.module_kind == &"battery":
+		lines.insert(1, "This pack · %.1f / %.1f Wh · rated %.0f W" % [part.charge_wh, part.capacity_wh, part.power_w])
+	if not part.functional():
+		lines.insert(1, "Component offline · %s" % part.definition.condition)
+	if is_instance_valid(machine.cluster) and not machine.wheels.is_empty():
+		var drive: Dictionary = facility.vehicle_drive.configuration_cached(part)
+		lines.append("%s · %d grounded · %.1f kg · %.0f N traction" % [drive.operating_state, drive.grounded, drive.mass_kg, drive.traction_n])
+	var inspected: VehicleModule = part if part.module_kind == &"cluster" else machine.cluster
+	if is_instance_valid(inspected) and assignments.has(inspected):
+		var route: Dictionary = assignments[inspected]
+		var label := "Follow Otis" if route.mode == "follow" else "Go There"
+		lines.append("%s · %s" % [label, route.status if machine.owner == label else "Paused"])
+	return "\n".join(lines)
+
+func drive_readout(part: VehicleModule) -> String:
 	var config: Dictionary = facility.vehicle_drive.configuration(part)
 	var status := String(config.get("status", "Disconnected"))
 	var cluster: VehicleModule = config.get("cluster")
@@ -166,6 +227,12 @@ func _physics_process(_delta: float) -> void:
 			facility.vehicle_drive.set_operator(seat if is_instance_valid(seat) else null, 0)
 			controller = null
 			last_status = dismount(true)
+		elif not can_drive(controller, config):
+			attach_pose()
+			keys.clear()
+			_steering = false
+			_manual_active = false
+			facility.vehicle_drive.clear_command(controller)
 		else:
 			attach_pose()
 			var translation := Vector2(axis("left","right"),axis("back","forward")).limit_length()
@@ -375,16 +442,22 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 	if entry.paused:
 		entry.status = "Stopped"
 		return
+	# Check ownership every tick, including ticks between obstacle scans.
+	var config: Dictionary = facility.vehicle_drive.configuration(cluster)
+	if not route_valid(cluster, config, entry):
+		entry.paused = true
+		entry.status = "Stopped"
+		facility.vehicle_drive.clear_command(cluster)
+		return
 	var frame := Engine.get_physics_frames()
 	# Re-sample live geometry at 20 Hz; drive commands remain valid for 250 ms.
-	if not entry.paused and frame < int(entry.get("next_scan",0)):
+	if frame < int(entry.get("next_scan",0)):
 		return
 	entry.next_scan = frame + 3
-	var config: Dictionary = facility.vehicle_drive.configuration(cluster)
 	var command := Vector2.ZERO
 	var state := "Stopped"
 	var yaw := 0.0
-	if not entry.paused and config.get("powered", false) and int(config.get("grounded", 0)) > 0:
+	if int(config.get("grounded", 0)) > 0:
 		var target: Vector3 = actor.global_position if entry.mode == "follow" else entry.target
 		var offset := target - cluster.global_position
 		offset.y = 0
@@ -431,7 +504,7 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 						demand *= lerpf(1.0, 0.86, minf(1, absf(angle)))
 				command = Vector2(local.x,-local.z).normalized() * demand
 			else: state = "Route obstructed · checking floor"
-	elif not entry.paused:
+	else:
 		state = String(config.get("status","Drive unavailable"))
 	entry.status = state
 	if state in ["Holding follow distance","Destination reached"]:
@@ -571,6 +644,7 @@ func corridor_clear(query: PhysicsShapeQueryParameters3D, direction: Vector3, re
 func save_issue() -> String:
 	if not actor.vehicle_seated: return ""
 	if not is_instance_valid(seat) or not is_instance_valid(controller): return "Clear the detached operator seat before saving."
+	if facility.vehicle_drive.configuration(seat).cluster != controller: return "Clear the detached operator seat before saving."
 	if seat.global_basis.y.dot(Vector3.UP) < MIN_SEAT_UP_DOT: return "Right the occupied vehicle before saving."
 	var root := facility.fastening.physics_root(seat) as RigidBody3D
 	return "" if root != null and stationary(root) else "Stop the occupied vehicle before saving."
@@ -581,7 +655,8 @@ func capture() -> Dictionary:
 		if not is_instance_valid(cluster): continue
 		var entry: Dictionary = assignments[cluster]
 		var target: Vector3 = entry.target
-		entries.append({"cluster":WorldEntities.id_for(cluster),"mode":entry.mode,"paused":entry.paused,"target":[target.x,target.y,target.z]})
+		var paused: bool = entry.paused or not route_valid(cluster, facility.vehicle_drive.configuration(cluster), entry)
+		entries.append({"cluster":WorldEntities.id_for(cluster),"mode":entry.mode,"paused":paused,"target":[target.x,target.y,target.z]})
 	return {"seat":WorldEntities.id_for(seat) if is_instance_valid(seat) else "", "camera":"exterior" if exterior else "first", "seated_neutral":is_instance_valid(seat) and seated_neutral, "assignments":entries}
 
 func restore(data: Dictionary) -> String:
@@ -592,7 +667,10 @@ func restore(data: Dictionary) -> String:
 		var cluster := WorldEntities.resolve(facility,entry.cluster) as VehicleModule
 		if cluster == null or cluster.module_kind != "cluster": return "Vehicle assignment control cluster is missing."
 		var target: Array = entry.target
-		assignments[cluster] = {"mode":entry.mode, "paused":entry.paused, "target":Vector3(target[0],target[1],target[2]), "status":"Restored"}
+		var config: Dictionary = facility.vehicle_drive.configuration(cluster)
+		var paused: bool = entry.paused or not can_drive(cluster, config)
+		assignments[cluster] = {"mode":entry.mode, "paused":paused, "machine_id":config.get("machine_id",""),
+			"target":Vector3(target[0],target[1],target[2]), "status":"Restored"}
 	if not String(data.get("seat","")).is_empty():
 		var issue := mount(WorldEntities.resolve(facility,data.seat) as VehicleModule, true)
 		if issue.is_empty(): seated_neutral = data.get("seated_neutral",false)

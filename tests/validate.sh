@@ -29,6 +29,9 @@ run_check --headless --path . --script tests/validate_universal_fastening.gd
 run_check --headless --path . --script tests/validate_scrap_stock.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_material_delivery.gd
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_modules.gd
+run_check --headless --fixed-fps 60 --path . --script tests/validate_machine_network.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd028/persistence.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd028/persistence.gd -- --restore
 run_check --headless --fixed-fps 60 --path . --script tests/validate_vehicle_container_cargo.gd
 run_check --headless --path . --script tests/validate_wayfarer.gd
 run_check --headless --path . --script tests/validate_inventory.gd
@@ -141,3 +144,4 @@ python3 tests/validate_adversarial_world.py
 python3 tests/validate_vehicle_restart.py
 python3 tests/validate_delivery_restart.py
 run_check --headless --path . --quit-after 120
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd028/inspection.gd

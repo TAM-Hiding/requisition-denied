@@ -3,7 +3,7 @@ extends Node
 ## The fastening island remains the sole Jolt chassis. Wheel contact forces,
 ## including reactions on loose cargo/supports, are applied at their patches.
 
-const STANDBY_W := 4.0
+const STANDBY_W := MachinePower.STANDBY_W
 const MAX_SPEED := 5.7
 const ROLLING_DAMP_PER_SECOND := 0.07
 const PRECISION_FACTOR := 0.25
@@ -38,7 +38,7 @@ func configure(facility: Node) -> void:
 	set_physics_process(true)
 
 func _membership_changed(node: Node) -> void:
-	if node is VehicleModule:
+	if node is MachineComponent:
 		_dirty = true
 
 func _exit_tree() -> void:
@@ -50,11 +50,24 @@ func refresh() -> void:
 	_sync()
 
 func _sync() -> void:
-	if not is_instance_valid(_fastening) or (_revision == _fastening.topology_revision and not _dirty):
+	if not is_instance_valid(_fastening):
 		return
+	if _revision == _fastening.topology_revision and not _dirty:
+		# Repairs and failures can change authority without changing joints.
+		for cached: Dictionary in _islands.values():
+			if cached.installed and cached.clusters.size() == 1:
+				var sole: MachineComponent = cached.clusters[0]
+				if sole.functional() != is_instance_valid(cached.cluster):
+					_dirty = true
+					break
+		if not _dirty:
+			return
 	if _revision != _fastening.topology_revision:
 		# FasteningSystem.rebuild restored every root's uncombined mass first.
 		_ballast_root = null
+		# Inputs are transient. A split and rejoin can both happen before
+		# the next tick, even when the final member list looks identical.
+		_commands.clear()
 	var old := _islands
 	var live_wheels := {}
 	var rolling_roots := {}
@@ -62,25 +75,13 @@ func _sync() -> void:
 	commissioned_clusters.clear()
 	_revision = _fastening.topology_revision
 	_dirty = false
-	for node in get_tree().get_nodes_in_group(&"vehicle_modules"):
-		var cluster := node as VehicleModule
-		if not is_instance_valid(cluster) or cluster.is_queued_for_deletion() or cluster.module_kind != "cluster" or not _facility.is_ancestor_of(cluster):
+	for assembly: Dictionary in _facility.machines.assemblies():
+		# Passive stock and loose packs remain inspectable without a drive.
+		if assembly.clusters.is_empty():
 			continue
-		var root := _fastening.physics_root(cluster)
-		if _islands.has(root):
-			continue
+		var root := assembly.root as PhysicsBody3D
 		var data := _empty(root)
-		var members := _fastening.connected_members(root)
-		for part in members:
-			if part is VehicleModule and not part.is_queued_for_deletion():
-				match part.module_kind:
-					"cluster": data.clusters.append(part)
-					"wheel": data.wheels.append(part)
-					"caster": data.casters.append(part)
-					"battery": data.batteries.append(part)
-					"seat": data.seats.append(part)
-		data.cluster = data.clusters.front() if data.clusters.size() == 1 else null
-		data.installed = cluster.fastened and members.size() > 1
+		data.merge(assembly, true)
 		if root is RigidBody3D and not root.freeze and data.installed and not data.wheels.is_empty():
 			rolling_roots[root] = true
 			if root.lock_rotation:
@@ -105,7 +106,8 @@ func _sync() -> void:
 			if data.cluster.parking_brake and not _slow_for_park(data):
 				data.cluster.parking_brake = false
 				_park_after_stop[data.cluster] = true
-		_supply(data,1.0/60.0)
+		_supply(data, 1.0 / Engine.physics_ticks_per_second)
+		_drive_fault(data)
 		_status(data)
 		_select_state(data,_commands.get(data.cluster,{}))
 	_restore_rotation(rolling_roots)
@@ -172,7 +174,7 @@ func _rank(data: Dictionary) -> int:
 func _empty(root: PhysicsBody3D) -> Dictionary:
 	return {"root":root,"cluster":null,"clusters":[],"wheels":[],"casters":[],"batteries":[],"seats":[],
 		"installed":false,"authority_rank":0,"powered":false,"status":"CONTROL CLUSTER OFFLINE","mass_kg":0.0,"occupant_kg":0.0,
-		"charge_wh":0.0,"capacity_wh":0.0,"power_w":0.0,"available_w":0.0,"traction_n":0.0,
+		"controlled":false,"demand_w":0.0,"charge_wh":0.0,"capacity_wh":0.0,"power_w":0.0,"available_w":0.0,"traction_n":0.0,
 		"applied_n":0.0,"grounded":0,"slip":0.0,"power_limited":false,"mode":"idle","translation":Vector2.ZERO,
 		"parking_brake":false,"operating_state":"Neutral","parking_force_n":0.0,"parking_capacity_n":0.0,
 		"parking_slip":0.0,"tire_flex":{},"yaw":0.0,"brake":false,"fault":"","audio_due":0.0,"running":false,"low_power":false,"roller_at":0.0,"wheel_loads":{}}
@@ -187,11 +189,22 @@ func configuration(part: VehicleModule) -> Dictionary:
 	_sync()
 	if not is_instance_valid(part):
 		return _empty(null)
-	return configuration_cached(part)
+	var data := configuration_cached(part)
+	# Inputs, assignment capture and inspection can run between physics ticks.
+	if data.installed:
+		_supply(data, 1.0 / Engine.physics_ticks_per_second)
+		_drive_fault(data)
+		_status(data)
+	return data
 
 func command(cluster: VehicleModule, translation: Vector2, yaw: float, brake := false, mode := "manual") -> void:
 	var data := configuration(cluster)
 	if not is_instance_valid(cluster) or data.cluster != cluster or not translation.is_finite() or not is_finite(yaw):
+		return
+	if not data.powered:
+		_commands.erase(cluster)
+		return
+	if cluster == _operator_cluster and mode == "autonomous":
 		return
 	if not brake and (not translation.is_zero_approx() or not is_zero_approx(yaw)):
 		if cluster.parking_brake or _park_after_stop.has(cluster):
@@ -300,20 +313,36 @@ func _physics_process(delta: float) -> void:
 			_step(data,delta)
 
 func _supply(data: Dictionary, delta: float) -> void:
-	data.charge_wh = 0.0
-	data.capacity_wh = 0.0
-	data.available_w = 0.0
-	for cell: VehicleModule in data.batteries:
-		data.charge_wh += cell.charge_wh
-		data.capacity_wh += cell.capacity_wh
-		data.available_w += _cell_limit(cell,delta)
+	MachinePower.sample(data, delta)
 	data.occupant_kg = _occupant_kg if data.root == _ballast_root else 0.0
 	data.mass_kg = data.root.mass if data.root is RigidBody3D else 0.0
 
-func _cell_limit(cell: VehicleModule, delta: float) -> float:
-	if cell.definition.condition.to_lower() == "broken":
-		return 0.0
-	return minf(cell.power_w, maxf(0.0,cell.charge_wh)*3600.0/delta)
+## Extend the generic snapshot only for this capability. Contact and rank
+## affect practical performance without promising movement on every surface.
+func describe_drive(snapshot: Dictionary) -> void:
+	var data := configuration(snapshot.cluster)
+	if data.cluster != snapshot.cluster:
+		return
+	snapshot.power_w = data.power_w
+	snapshot.demand_w = data.demand_w
+	if not snapshot.controlled or snapshot.wheels.is_empty():
+		return
+	snapshot.grounded = data.grounded
+	snapshot.authority_rank = data.authority_rank
+	snapshot.status = data.status
+	if data.powered:
+		snapshot.capabilities.append("Ground locomotion")
+
+func _drive_fault(data: Dictionary) -> void:
+	data.fault = ""
+	if is_instance_valid(data.cluster):
+		for wheel: VehicleModule in data.wheels:
+			if not wheel.functional():
+				data.fault = "DRIVE MODULE OFFLINE"
+				return
+			if wheel.global_basis.y.dot(data.cluster.global_basis.y) < UP_ALIGNMENT:
+				data.fault = "DRIVE MODULE ORIENTATION INVALID"
+				return
 
 func _status(data: Dictionary) -> void:
 	var status := "READY"
@@ -325,7 +354,7 @@ func _status(data: Dictionary) -> void:
 		status = "VEHICLE STRUCTURALLY ANCHORED"
 	elif data.batteries.is_empty():
 		status = "NO POWER SOURCE"
-	elif data.available_w <= STANDBY_W:
+	elif not data.controlled:
 		status = "BATTERY DEPLETED"
 	elif data.wheels.is_empty():
 		status = "NO DRIVE MODULES"
@@ -342,13 +371,10 @@ func _step(data: Dictionary, delta: float) -> void:
 	_supply(data,delta)
 	var cluster := data.cluster as VehicleModule
 	var root := data.root as RigidBody3D
-	data.fault = ""
-	if is_instance_valid(cluster):
-		for wheel: VehicleModule in data.wheels:
-			if wheel.global_basis.y.dot(cluster.global_basis.y) < UP_ALIGNMENT:
-				data.fault = "DRIVE MODULE ORIENTATION INVALID"
-				break
+	_drive_fault(data)
 	_status(data)
+	if not data.powered:
+		_commands.erase(cluster)
 	var cmd: Dictionary = _commands.get(cluster,{})
 	if not cmd.is_empty() and _clock-float(cmd.at) > COMMAND_AGE:
 		if cmd.mode in ["manual","autonomous","stop"] and not cluster.parking_brake and (cmd.brake or not cmd.translation.is_zero_approx() or not is_zero_approx(cmd.yaw)):
@@ -365,8 +391,12 @@ func _step(data: Dictionary, delta: float) -> void:
 	data.slip = 0.0
 	data.wheel_loads.clear()
 	data.power_w = 0.0
+	data.demand_w = 0.0
 	data.power_limited = false
 	if not is_instance_valid(root) or root.freeze:
+		if cluster:
+			data.demand_w = STANDBY_W
+			MachinePower.draw(data, STANDBY_W, delta)
 		_audio(data,false)
 		return
 	var state := PhysicsServer3D.body_get_direct_state(root.get_rid())
@@ -434,7 +464,9 @@ func _step(data: Dictionary, delta: float) -> void:
 		copper_w += wheel.power_w*0.38*pow(force/maxf(wheel.motor_force_n,1.0),2.0)
 		if driving:
 			idle_w += 4.0+slip*6.0
-	var standby: float = minf(STANDBY_W,data.available_w) if data.installed and is_instance_valid(cluster) else 0.0
+	var controller_w := STANDBY_W if is_instance_valid(cluster) and cluster.functional() else 0.0
+	data.demand_w = controller_w + idle_w + mechanical_w + copper_w
+	var standby := minf(controller_w, data.available_w)
 	idle_w = minf(idle_w,maxf(0.0,data.available_w-standby))
 	var budget := maxf(0.0,data.available_w-standby-idle_w)
 	var scale := 1.0
@@ -443,7 +475,7 @@ func _step(data: Dictionary, delta: float) -> void:
 		# Solve the positive root for the common torque fraction under load.
 		scale = 2.0*budget/maxf(0.000001,mechanical_w+sqrt(mechanical_w*mechanical_w+4.0*copper_w*budget))
 	data.power_limited = scale < 0.995
-	data.power_w = standby + idle_w + mechanical_w*scale + copper_w*scale*scale
+	MachinePower.draw(data, standby + idle_w + mechanical_w*scale + copper_w*scale*scale, delta)
 	for patch: Dictionary in patches:
 		var wheel := patch.wheel as VehicleModule
 		var applied: float = patch.force*scale
@@ -455,10 +487,6 @@ func _step(data: Dictionary, delta: float) -> void:
 			_pair(root,patch,patch.axis*(applied+resistance))
 		data.applied_n += absf(applied)
 		wheel.animate_wheel(-patch.rolling_speed/maxf(wheel.wheel_radius*0.7071,0.01),delta)
-	if data.power_w > 0.0:
-		for cell: VehicleModule in data.batteries:
-			var share := _cell_limit(cell,delta)/float(data.available_w)
-			cell.charge_wh = maxf(0.0,cell.charge_wh-float(data.power_w)*share*delta/3600.0)
 	_audio(data,driving)
 
 ## Each column of A gives a wheel's lateral force, forward force and yaw

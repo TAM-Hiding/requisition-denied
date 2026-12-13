@@ -1,0 +1,30 @@
+class_name MachinePower
+extends RefCounted
+## One parallel bank per physical island. Ratings are W, storage is Wh.
+## The meter is derived, and only the cells own energy across rebuilds.
+const STANDBY_W := 4.0
+
+static func limit(cell: MachineComponent, delta: float) -> float:
+	if not cell.functional() or delta <= 0.0:
+		return 0.0
+	return minf(cell.power_w, maxf(0.0, cell.charge_wh) * 3600.0 / delta)
+
+static func sample(data: Dictionary, delta: float) -> void:
+	data.charge_wh = 0.0
+	data.capacity_wh = 0.0
+	data.available_w = 0.0
+	for cell: MachineComponent in data.batteries:
+		data.charge_wh += cell.charge_wh
+		data.capacity_wh += cell.capacity_wh
+		data.available_w += limit(cell, delta)
+	data.controlled = is_instance_valid(data.cluster) and data.cluster.functional() and data.available_w > STANDBY_W
+
+## The actuator solver reports requested and actual demand separately.
+## Debit once after allocation, sharing by each pack's sustainable output.
+static func draw(data: Dictionary, watts: float, delta: float) -> void:
+	data.power_w = clampf(watts, 0.0, data.available_w)
+	if data.power_w <= 0.0:
+		return
+	for cell: MachineComponent in data.batteries:
+		var share := limit(cell, delta) / float(data.available_w)
+		cell.charge_wh = maxf(0.0, cell.charge_wh - float(data.power_w) * share * delta / 3600.0)

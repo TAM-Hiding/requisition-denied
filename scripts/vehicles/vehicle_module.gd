@@ -1,15 +1,10 @@
 class_name VehicleModule
-extends InteractableObject
+extends MachineComponent
 
-var module_kind: StringName
-var stage := 1
 var handedness := 0
-var charge_wh := 0.0
 ## Mechanical selector on a control cluster. Propulsion requests never persist.
 var parking_brake := false
 var park_on_commission := true
-var capacity_wh := 0.0
-var power_w := 0.0
 var wheel_radius := 0.0
 var motor_force_n := 0.0
 var rated_capacity_kg := 0.0
