@@ -72,9 +72,10 @@ func shell_checks() -> void:
 		var node := hall.get_node_or_null(group)
 		check(node != null and node.get_child_count() > 0, "Hall provides the authored %s group" % group)
 	var floor := solid_ray(hall_point(0, 2, 8), hall_point(0, -1, 8))
-	var roof := solid_ray(hall_point(0, 9.5, 8), hall_point(0, 12.5, 8))
+	# Sample between purlins and transverse supports, where the slab is exposed.
+	var roof := solid_ray(hall_point(0.90, 9.5, 8.50), hall_point(0.90, 12.5, 8.50))
 	check(not floor.is_empty() and absf(floor.position.y) < 0.015, "Hall slab meets chamber floor elevation")
-	check(not roof.is_empty() and absf(roof.position.y - 11.35) < 0.05,
+	check(roof.get("collider") == hall.get_node("Shell/RoofDeck") and absf(roof.position.y - 11.35) < 0.05,
 		"Roof has a collidable underside at the design height")
 	for side in [-1.0, 1.0]:
 		var wall := solid_ray(hall_point(0, 1.5, 8), hall_point(side * (HALL_HALF_WIDTH + 1), 1.5, 8))
@@ -84,7 +85,21 @@ func shell_checks() -> void:
 	check(not end.is_empty() and absf(hall.to_local(end.position).z - HALL_DEPTH) < 0.05,
 		"Hall's far end closes the full-depth footprint")
 
+func check_door_lining(parent: Node3D, prefix: String, clear_width: float, clear_height: float) -> void:
+	var head := parent.get_node(prefix+"Head") as MeshInstance3D
+	var underside := head.position.y + head.get_aabb().position.y
+	check(is_equal_approx(clear_height - underside, PersonnelFrame.REVEAL), "Steel soffit is clear of the concrete underside")
+	for jamb: MeshInstance3D in parent.find_children(prefix+"Jamb*", "MeshInstance3D", false, false):
+		var width := jamb.get_aabb().size.x
+		var inner_face := absf(jamb.position.x) - width * 0.5
+		check(is_equal_approx(clear_width * 0.5 - inner_face, PersonnelFrame.REVEAL)
+			and is_equal_approx(jamb.position.y + jamb.get_aabb().end.y, underside),
+			"Jamb cheek clears the wall and meets the header at a single joint")
+
 func doorway_checks() -> void:
+	check_door_lining(facility, "HallDoor", 1.8, 2.45)
+	for cell: Node3D in hall.get_node("StorageCells").get_children():
+		check_door_lining(cell, "Door", 1.06, 2.18)
 	for x in [-0.86, 0.0, 0.86]:
 		check(solid_ray(Vector3(x, 2.41, 5.7), Vector3(x, 2.41, 6.6)).is_empty(),
 			"Door aperture is open at x %.2f near the clear head height" % x)

@@ -33,6 +33,7 @@ func run() -> void:
 	await test_compound_lift()
 	await test_suspended_wall()
 	await test_multiple_stock()
+	await test_fabricated_beam()
 	check(crane.maintenance.impact_count == 0, "Industrial lifts and contacts do not charge end-stop maintenance")
 	facility.queue_free()
 	await frames(2)
@@ -346,4 +347,71 @@ func test_multiple_stock() -> void:
 		"Crossing long articles settle on each other and the slab without penetrating")
 	bar.queue_free()
 	round_bar.queue_free()
+	await frames(4)
+
+func test_fabricated_beam() -> void:
+	var beam := dispense(BEAM)
+	await settle_on_slab(beam, ScrapCatalog.W12_50_DEPTH_M, BEAM)
+	var top := beam.to_global(Vector3.UP * ScrapCatalog.W12_50_DEPTH_M * 0.5)
+	var angle := dispense("Short angle iron")
+	var face := Transform3D(beam.global_basis * Basis(Vector3.UP, PI / 2), top + Vector3.UP * 0.0655)
+	var actor := facility.get_node("Otis") as OtisController
+	actor.global_position = top + Vector3(0, -0.20, 1.4)
+	actor.equipment.restore_world(angle, face, true)
+	actor.camera.look_at(angle.global_position + Vector3.DOWN * 0.059)
+	facility.fastening.sync_body_transform(angle)
+	var grab := actor.placement
+	var acquired := grab.begin_world(angle)
+	check(acquired, "Acquire the angle across the grounded W12 flange")
+	if not acquired:
+		return
+	# Supply camera-relative hand motion while holding a fixed depth on the flange.
+	grab.pin_workpiece()
+	grab._world_anchor += Vector3(0.14, -0.015, 0)
+	for i in 40:
+		grab.update_preview(1.0 / 60.0)
+	check(angle.global_position.x - face.origin.x > 0.13 and grab.valid, "Slide the angle along the grounded flange")
+	grab.pin_workpiece()
+	actor.camera.rotation = Vector3.ZERO
+	grab.set_rotating(true)
+	grab.rotate_from_mouse(Vector2(24, 0))
+	for i in 16:
+		grab.update_preview(1.0 / 60.0)
+	grab.set_rotating(false)
+	check(angle.global_basis.get_rotation_quaternion().angle_to(face.basis.get_rotation_quaternion()) > 0.07
+		and grab.confirm(), "Rotate in plane and release without adding a gap")
+	await frames(3)
+	actor.camera.look_at(angle.to_global(Vector3(0, -0.058, 0.03)))
+	check(grab.begin_world(angle), "Recover the positioned angle for a drilled connection")
+	var fastening := facility.fastening as FasteningSystem
+	var ray := angle.to_global(Vector3(0, 0.45, 0.027))
+	var angle_bolt := fastening.create_round(FasteningTool.GRADES[0])
+	var issue := fastening.install(angle_bolt, ray, Vector3.DOWN, 1.0, actor)
+	check(issue.is_empty() and angle.fastened and not grab.is_active(), "Uni-Bolt transfers the angle to its beam: " + issue)
+	await frames(2)
+	var plate := dispense("Small flat plate")
+	if plate == null:
+		return
+	var plate_at := Transform3D(beam.global_basis, top + Vector3(0.70, 0.0095, 0))
+	actor.equipment.restore_world(plate, plate_at, true)
+	fastening.sync_body_transform(plate)
+	var plate_bolt := fastening.create_round(FasteningTool.GRADES[0])
+	issue = fastening.install(plate_bolt, plate_at.origin + Vector3.UP * 0.4, Vector3.DOWN, 0.9, actor)
+	check(issue.is_empty() and fastening.connected_members(beam).size() == 3, "Attach a further plate: " + issue)
+	actor.global_position += Vector3.BACK * 2
+	var point := beam.to_global(Vector3.UP * ScrapCatalog.W12_50_DEPTH_M * 0.5)
+	await stage_empty_hook(point)
+	issue = crane.attach_load(beam, point)
+	check(issue.is_empty(), "Rig the fabricated three-member beam: " + issue)
+	var start := beam.global_position.y
+	crane.adjust_hook_steps(18, false)
+	await frames(245)
+	check(beam.global_position.y > start + 1.0 and angle.assembly_root() == beam and plate.assembly_root() == beam and crane.rigged_body() == beam,
+		"The fabricated assembly rises intact under tension (%.2f m)" % (beam.global_position.y - start))
+	crane.detach_load()
+	fastening.remove(plate_bolt)
+	fastening.remove(angle_bolt)
+	beam.queue_free()
+	angle.queue_free()
+	plate.queue_free()
 	await frames(4)

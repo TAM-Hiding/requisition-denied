@@ -3,7 +3,7 @@ extends VBoxContainer
 
 signal browse_requested
 ## CRT controls over the existing live configuration and JSON storage.
-const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT"]
+const SECTIONS := ["CONTROLS", "MECHANICS", "VISUALS", "DEVELOPMENT", "AUDIO", "AURORA"]
 const INSTALLATION_LABELS := {
 	"acquisition_distance_m": "Acquisition distance (m)",
 	"snap_distance_m": "Snap distance (m)",
@@ -16,11 +16,16 @@ const CONTROL_LABELS := {
 	"precision_rotation_sensitivity": "Precision rotation sensitivity",
 	"ads_sensitivity_multiplier": "ADS sensitivity multiplier",
 }
-const CONTROL_REFERENCE := "WASD Move   ·   E Context   ·   Hold G Manipulate\nG Place   ·   1 Equip / stow tool   ·   X Drop Uni-Bolt\nLMB Operate tool   ·   Hold RMB Aim   ·   R Removal   ·   V Grade   ·   B Refill\nMiddle mouse Rotate   ·   Wheel Adjust range   ·   Esc Exit"
+const CONTROL_REFERENCE := "WASD Move   ·   E Context   ·   Hold G Manipulate\nG Place   ·   1 Stow   ·   2–9 Belt hotkeys   ·   X Drop Uni-Bolt\nLMB Operate tool   ·   Hold RMB Aim   ·   R Removal   ·   V Grade   ·   B Refill\nMiddle mouse Rotate   ·   Wheel Adjust range   ·   Esc Exit"
 const DEVELOPMENT_REFERENCE := "F3 Diagnostics\nF5 Ram drive   ·   F6 / Shift+F6 Adjust force   ·   F7 Reset\nV Cycle grade   ·   B Refill test ammunition"
 
 var settings: MechanicalInteractionSettings
 var scrap_supply: ScrapSupply
+var show_scrap_cleanup := true
+var lighting_choice := OptionButton.new()
+var aurora_profile := OptionButton.new()
+var aurora_frequency := OptionButton.new()
+var aurora_voice := OptionButton.new()
 var removal_choice := OptionButton.new()
 var cleanup_pending := false
 var pages: Array[ScrollContainer] = []
@@ -58,6 +63,7 @@ func _ready() -> void:
 	var controls := page(0)
 	for key: String in CONTROL_LABELS:
 		add_number(controls, "controls", key, CONTROL_LABELS[key], MechanicalInteractionSettings.CONTROL_LIMITS[key], 0.05 if key == "ads_sensitivity_multiplier" else 0.0001)
+	add_number(controls, "controls", "probe_roll_sensitivity", "OP/01 roll sensitivity", MechanicalInteractionSettings.CONTROL_LIMITS.probe_roll_sensitivity, 0.05)
 	add_toggle(controls, "rotation", "invert_horizontal", "Invert horizontal rotation")
 	add_toggle(controls, "rotation", "invert_vertical", "Invert vertical rotation")
 	var removal_row := HBoxContainer.new()
@@ -71,21 +77,45 @@ func _ready() -> void:
 	removal_row.add_child(removal_choice)
 	removal_choice.item_selected.connect(func(index: int) -> void:
 		update_field("controls", "removal_behavior", MechanicalInteractionSettings.REMOVAL_OPTIONS[index]))
+	add_toggle(controls, "controls", "vehicle_mouse_yaw", "Steer seated vehicle with mouse")
 	add_number(controls, "controls", "removal_seconds", "Timed removal (s)",
 		MechanicalInteractionSettings.CONTROL_LIMITS.removal_seconds, 1.0)
 	add_text(controls, CONTROL_REFERENCE)
 
 	var mechanics := page(1)
+	add_toggle(mechanics,"alignment","enabled","Allow B squaring and J mating-face assistance")
+	add_number(mechanics,"alignment","capture_degrees","Squaring capture angle (°)",Vector2(1,8),0.5)
+	add_number(mechanics,"alignment","strength","Alignment response",Vector2(0.1,2.0),0.1)
 	for key: String in INSTALLATION_LABELS:
 		add_number(mechanics, "installation", key, INSTALLATION_LABELS[key],
 			MechanicalInteractionSettings.LIMITS[key], 1.0 if key.ends_with("_degrees") else 0.01)
 
 	var visuals := page(2)
+	var lighting_row := HBoxContainer.new()
+	visuals.add_child(lighting_row)
+	var lighting_label := Label.new()
+	lighting_label.text = "Facility lighting"
+	lighting_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	lighting_row.add_child(lighting_label)
+	for title: String in FacilityLighting.TITLES:
+		lighting_choice.add_item(title)
+	lighting_choice.item_selected.connect(func(index: int) -> void:
+		update_field("", "lighting", FacilityLighting.MODES[index]))
+	lighting_row.add_child(lighting_choice)
 	add_number(visuals, "", MechanicalInteractionSettings.VISUAL_SCALE_KEY,
 		"Fastener Visual Scale (%)", Vector2(75, 250), 5.0)
+	add_number(visuals, "controls", "crane_shake_percent", "Crane impact vibration (%)", Vector2(0, 100), 5.0)
 	visuals.add_child(brightness_slot)
 
+	var audio_page := page(4)
+	for category: String in FacilitySound.CATEGORIES:
+		add_number(audio_page,"audio",category,category + " volume (%)",Vector2(0,100),1.0)
+	add_button(audio_page, "SAVE AUDIO SETTINGS", save)
+
+	build_aurora_page(page(5))
 	var development := page(3)
+	add_toggle(development, "recovery", "autosave_enabled", "Enable development recovery autosaves")
+	add_number(development, "recovery", "autosave_minutes", "Recovery interval (minutes)", Vector2(1, 60), 1)
 	add_toggle(development, "pickup", "show_clearance_diagnostics", "Pickup clearance diagnostics")
 	add_toggle(development, "debug", "show_alignment_diagnostics", "Alignment diagnostics")
 	add_text(development, DEVELOPMENT_REFERENCE)
@@ -103,18 +133,77 @@ func _ready() -> void:
 	add_button(import_row, "BROWSE", func() -> void: browse_requested.emit())
 	add_button(import_row, "IMPORT JSON", func() -> void: import_snapshot(import_path.text))
 
-	var cleanup_row := HBoxContainer.new()
-	development.add_child(cleanup_row)
-	add_button(cleanup_row, "CLEAR LOOSE SCRAP", request_cleanup)
-	add_button(cleanup_row, "CANCEL CLEANUP", cancel_cleanup)
+	if show_scrap_cleanup:
+		var cleanup_row := HBoxContainer.new()
+		development.add_child(cleanup_row)
+		add_button(cleanup_row, "CLEAR LOOSE SCRAP", request_cleanup)
+		add_button(cleanup_row, "CANCEL CLEANUP", cancel_cleanup)
 
 	message.add_theme_font_size_override("font_size", 17)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(message)
-	message.text = "Changes apply live. Save in Development to keep them after restart."
+	message.text = "Changes apply live. Save settings to keep them after restart."
 	settings.changed.connect(refresh)
 	refresh()
 	show_settings(0)
+
+func build_aurora_page(parent: Container) -> void:
+	add_toggle(parent, "aurora", "enhanced", "Generate contextual remarks with a local language model")
+	add_toggle(parent, "aurora", "voice", "Speak Aurora’s remarks")
+	add_toggle(parent, "aurora", "subtitles", "Show Aurora subtitles")
+	add_aurora_choice(parent, aurora_frequency, "Dialogue frequency", "frequency",
+		MechanicalInteractionSettings.AURORA_FREQUENCIES, ["Quiet", "Normal", "Talkative"])
+	add_aurora_choice(parent, aurora_profile, "Local model profile", "profile",
+		MechanicalInteractionSettings.AURORA_PROFILES, ["Small · 0.6B", "Medium · 1.7B"])
+	add_aurora_choice(parent, aurora_voice, "Speaking voice", "voice_profile",
+		MechanicalInteractionSettings.AURORA_VOICES, ["Sarah · US (Kokoro)", "LJSpeech · US", "Cori · UK", "Kristin · US", "SLT · compact"])
+	if show_scrap_cleanup and OS.is_debug_build():
+		add_button(parent, "AUDITION SELECTED VOICE", audition_aurora)
+	var advanced := VBoxContainer.new()
+	var expand := CheckButton.new()
+	expand.text = "Advanced dialogue timing"
+	parent.add_child(expand)
+	parent.add_child(advanced)
+	advanced.hide()
+	expand.toggled.connect(advanced.set_visible)
+	var labels := {
+		"minimum_interval": "Minimum time between remarks (s)",
+		"opportunity_percent": "Chance to consider an observation (%)",
+		"topic_cooldown": "Time before revisiting a topic (s)",
+		"max_consecutive": "Remarks before a quiet interval",
+	}
+	for key: String in labels:
+		add_number(advanced, "aurora", key, labels[key], MechanicalInteractionSettings.AURORA_LIMITS[key], 1)
+	add_text(parent, "Voice also works with authored dialogue. The playtest guide lists the optional downloads.")
+	if show_scrap_cleanup:
+		add_button(parent, "SAVE AURORA SETTINGS", save)
+		add_button(parent, "CLEAR GENERATED VOICE CACHE", func() -> void:
+			var probe: AuroraProbe = get_tree().current_scene.get("aurora")
+			if is_instance_valid(probe) and is_instance_valid(probe.get("cognition")):
+				if probe.get("cognition").clear_voice_cache():
+					message.text = "Requested voice cache cleanup."
+				else:
+					message.text = "Voice worker busy or unavailable. Try again after the current line.")
+
+func add_aurora_choice(parent: Container, choice: OptionButton, caption: String, key: String,
+		values: Array, titles: Array) -> void:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = caption
+	label.size_flags_horizontal = SIZE_EXPAND_FILL
+	parent.add_child(row)
+	row.add_child(label)
+	row.add_child(choice)
+	for title: String in titles:
+		choice.add_item(title)
+	choice.item_selected.connect(func(index: int) -> void: update_field("aurora", key, values[index]))
+
+func audition_aurora() -> void:
+	var probe: AuroraProbe = get_tree().current_scene.get("aurora")
+	if is_instance_valid(probe) and probe.get("cognition").audition_voice():
+		message.text = "Voice audition requested at Aurora’s position."
+	else:
+		message.text = "Voice audition unavailable. Bring Aurora nearby and wait for the current line to finish."
 
 func page(index: int) -> VBoxContainer:
 	var column := VBoxContainer.new()
@@ -167,6 +256,10 @@ func add_button(parent: Container, caption: String, callback: Callable) -> void:
 	button.pressed.connect(callback)
 
 func refresh() -> void:
+	aurora_frequency.select(MechanicalInteractionSettings.AURORA_FREQUENCIES.find(settings.values.aurora.frequency))
+	aurora_voice.select(MechanicalInteractionSettings.AURORA_VOICES.find(settings.values.aurora.voice_profile))
+	aurora_profile.select(MechanicalInteractionSettings.AURORA_PROFILES.find(settings.values.aurora.profile))
+	lighting_choice.select(FacilityLighting.MODES.find(settings.values.lighting))
 	removal_choice.select(MechanicalInteractionSettings.REMOVAL_OPTIONS.find(settings.values.controls.removal_behavior))
 	for key: String in fields:
 		var entry: Array = fields[key]

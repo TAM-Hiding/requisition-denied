@@ -1,0 +1,165 @@
+{
+  "coolant-cycle": {
+    "seconds": 7.24,
+    "rms_dbfs": -30.98,
+    "left_dbfs": -30.98,
+    "right_dbfs": -30.98,
+    "peak_pcm": 4147
+  },
+  "equipment": {
+    "seconds": 2.23,
+    "rms_dbfs": -30.6,
+    "left_dbfs": -32.77,
+    "right_dbfs": -29.16,
+    "peak_pcm": 5982
+  },
+  "extractor-cycle": {
+    "seconds": 7.34,
+    "rms_dbfs": -31.2,
+    "left_dbfs": -31.19,
+    "right_dbfs": -31.2,
+    "peak_pcm": 4675
+  },
+  "generator-cycle": {
+    "seconds": 7.34,
+    "rms_dbfs": -36.75,
+    "left_dbfs": -36.75,
+    "right_dbfs": -36.75,
+    "peak_pcm": 1847
+  },
+  "hammer-concrete": {
+    "seconds": 1.95,
+    "rms_dbfs": -37.86,
+    "left_dbfs": -37.87,
+    "right_dbfs": -37.85,
+    "peak_pcm": 6833
+  },
+  "hammer-sheet": {
+    "seconds": 1.95,
+    "rms_dbfs": -23.92,
+    "left_dbfs": -23.16,
+    "right_dbfs": -24.86,
+    "peak_pcm": 13131
+  },
+  "hammer-steel": {
+    "seconds": 2.04,
+    "rms_dbfs": -31.9,
+    "left_dbfs": -31.9,
+    "right_dbfs": -31.9,
+    "peak_pcm": 9161
+  },
+  "pump-01m": {
+    "seconds": 1.3,
+    "rms_dbfs": -23.48,
+    "left_dbfs": -23.48,
+    "right_dbfs": -23.47,
+    "peak_pcm": 5599
+  },
+  "pump-08m": {
+    "seconds": 1.3,
+    "rms_dbfs": -45.15,
+    "left_dbfs": -45.15,
+    "right_dbfs": -45.15,
+    "peak_pcm": 470
+  },
+  "pump-24m": {
+    "seconds": 1.39,
+    "rms_dbfs": -170.31,
+    "left_dbfs": -170.31,
+    "right_dbfs": -170.31,
+    "peak_pcm": 0
+  },
+  "pump-adjacent-room": {
+    "seconds": 1.49,
+    "rms_dbfs": -32.45,
+    "left_dbfs": -32.45,
+    "right_dbfs": -32.46,
+    "peak_pcm": 1948
+  },
+  "pump-minus12": {
+    "seconds": 1.21,
+    "rms_dbfs": -35.57,
+    "left_dbfs": -35.57,
+    "right_dbfs": -35.58,
+    "peak_pcm": 1400
+  },
+  "pump-muted": {
+    "seconds": 1.3,
+    "rms_dbfs": -170.31,
+    "left_dbfs": -170.31,
+    "right_dbfs": -170.31,
+    "peak_pcm": 0
+  },
+  "pump-off": {
+    "seconds": 1.21,
+    "rms_dbfs": -170.31,
+    "left_dbfs": -170.31,
+    "right_dbfs": -170.31,
+    "peak_pcm": 0
+  },
+  "pump-side--2": {
+    "seconds": 1.21,
+    "rms_dbfs": -31.06,
+    "left_dbfs": -34.4,
+    "right_dbfs": -29.19,
+    "peak_pcm": 2939
+  },
+  "pump-side-2": {
+    "seconds": 1.3,
+    "rms_dbfs": -30.98,
+    "left_dbfs": -29.12,
+    "right_dbfs": -34.33,
+    "peak_pcm": 2939
+  },
+  "walk-concrete": {
+    "seconds": 1.76,
+    "rms_dbfs": -46.81,
+    "left_dbfs": -46.19,
+    "right_dbfs": -47.53,
+    "peak_pcm": 2224
+  },
+  "walk-grate": {
+    "seconds": 1.58,
+    "rms_dbfs": -47.43,
+    "left_dbfs": -48.15,
+    "right_dbfs": -46.81,
+    "peak_pcm": 1401
+  },
+  "walk-steel": {
+    "seconds": 1.67,
+    "rms_dbfs": -44.78,
+    "left_dbfs": -45.09,
+    "right_dbfs": -44.49,
+    "peak_pcm": 2061
+  },
+  "master_settings": {
+    "full": {
+      "seconds": 1.0,
+      "rms_dbfs": -32.45,
+      "left_dbfs": -32.45,
+      "right_dbfs": -32.45,
+      "peak_pcm": 1988
+    },
+    "quarter": {
+      "seconds": 1.0,
+      "rms_dbfs": -44.45,
+      "left_dbfs": -44.45,
+      "right_dbfs": -44.45,
+      "peak_pcm": 476
+    },
+    "muted": {
+      "seconds": 1.0,
+      "rms_dbfs": -170.31,
+      "left_dbfs": -170.31,
+      "right_dbfs": -170.31,
+      "peak_pcm": 0
+    },
+    "restored": {
+      "seconds": 1.0,
+      "rms_dbfs": -32.41,
+      "left_dbfs": -32.41,
+      "right_dbfs": -32.41,
+      "peak_pcm": 1907
+    }
+  }
+}

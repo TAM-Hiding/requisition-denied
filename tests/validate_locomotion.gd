@@ -101,13 +101,32 @@ func jump_checks() -> void:
 	check(actor.velocity.y > 0 and not actor.is_on_floor(), "Space initiates a physical jump")
 	var previous_y := actor.velocity.y
 	check(not movement.request_jump() and actor.velocity.y == previous_y, "Airborne Space cannot double-jump without a ledge")
+	var rig := actor.get_node("ICF01_Wayfarer") as WayfarerRig
 	var peak := actor.position.y
+	var ascent_knee := 0.0
+	var descent_knee := -PI
+	var landing_knee := 0.0
 	for frame in 90:
 		await frames(1)
 		peak = maxf(peak, actor.position.y)
+		var knee: float = rig.limbs[1].shin.rotation.x
+		if actor.velocity.y > 0.0:
+			ascent_knee = minf(ascent_knee, knee)
+		elif actor.velocity.y < -2.5:
+			descent_knee = maxf(descent_knee, knee)
+		if rig.landing_age >= 0.0:
+			landing_knee = minf(landing_knee, knee)
 	check(peak > 0.65 and peak < 0.82, "Unloaded jump reaches approximately 0.75m under gravity")
 	check(actor.is_on_floor() and absf(actor.position.y) < 0.03 and actor.velocity.y <= 0.01,
 		"Landing restores actual grounded movement")
+	check(ascent_knee < -0.45 and descent_knee > ascent_knee + 0.2, "Airborne knees tuck in ascent and extend for ground contact")
+	check(landing_knee < -0.48 and absf(rig.limbs[1].shin.rotation.x + 0.13) < 0.06,
+		"Landing compresses the knees and recovers to the standing posture")
+	actor.position.y += 1.5
+	await frames(10)
+	check(actor.velocity.y < -0.8 and rig.jump_age < 0, "A drop enters descent without playing jump preparation")
+	await frames(65)
+	check(actor.is_on_floor() and rig.landing_strength > 0.9, "A drop uses actual impact speed to select landing compression")
 
 func posture_checks() -> void:
 	var alt := InputEventKey.new()
@@ -424,19 +443,19 @@ func payload(id: String, mass_kg: float) -> InteractableObject:
 func carried_load_checks() -> void:
 	await reset()
 	var stored := payload("RD13-test-stored", 25)
-	var held := payload("RD13-test-equipped", 15)
+	var held := payload("RD13-test-equipped", 50)
 	check(actor.equipment.store_world(stored).ok and actor.equipment.pick_up(held).ok,
 		"Real container and equipment transfers establish a full carried load")
 	await frames(3)
 	var loads := actor.carrying_loads()
-	check(loads.inventory == 25 and loads.equipped == 15 and loads.external == 0 and loads.total == 40,
+	check(loads.inventory == 25 and loads.equipped == 50 and loads.external == 0 and loads.total == 75,
 		"Load accounting includes stored and equipped masses once each")
 	check(is_equal_approx(movement.load_modifiers.ratio, 1), "Carried load normalizes against the existing lift capacity")
 	Input.action_press("move_forward")
 	Input.action_press("locomotion_sprint")
 	await frames(20)
 	check(movement.sprinting and is_equal_approx(movement.current_speed, actor.movement_speed * 1.6 * 0.55),
-		"Full carried load applies the55percent sprint modifier in real movement")
+		"Full carried load applies the 55 percent sprint modifier in real movement")
 	release_actions()
 	await frames(25)
 	var floor_y := actor.position.y
@@ -446,8 +465,8 @@ func carried_load_checks() -> void:
 		await frames(1)
 		peak = maxf(peak, actor.position.y)
 	check(peak - floor_y > 0.10 and peak - floor_y < 0.19 and actor.is_on_floor(),
-		"Real loaded jump arc is approximately20percent of unloaded height and lands")
-	check(actor.equipment.begin_placement() and actor.carrying_loads().total == 40
+		"Real loaded jump arc is approximately 20 percent of unloaded height and lands")
+	check(actor.equipment.begin_placement() and actor.carrying_loads().total == 75
 		and actor.carrying_loads().external == 0, "Owned precision equipment is not counted a second time")
 	actor.equipment.cancel_placement()
 	var dragged := payload("RD13-test-external", 20)
@@ -455,10 +474,10 @@ func carried_load_checks() -> void:
 	# synchronously; no incomplete fixture is advanced through its solver.
 	actor.placement._grab = dragged
 	actor.placement._supported = true
-	check(actor.carrying_loads().total == 40, "Supported dragging adds no carried-load penalty")
+	check(actor.carrying_loads().total == 75, "Supported dragging adds no carried-load penalty")
 	check(not movement.request_jump(), "Supported heavy dragging restricts jumping")
 	actor.placement._supported = false
-	check(actor.carrying_loads().external == 20 and actor.carrying_loads().total == 60,
+	check(actor.carrying_loads().external == 20 and actor.carrying_loads().total == 95,
 		"A distinct suspended external body contributes once")
 	actor.placement._grab = null
 	actor.placement._supported = false

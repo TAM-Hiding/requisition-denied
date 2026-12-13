@@ -18,7 +18,10 @@ static func encode(records: Array[Dictionary]) -> String:
 	if not _validate_records(records).is_empty():
 		return ""
 	var entries: Array[Dictionary] = []
-	for record in records:
+	# Godot 4.7.2 can corrupt JSON when parallel encoders read the same
+	# read-only dictionary. Give each writer its own metadata and units.
+	for source in records:
+		var record := source.duplicate(true)
 		entries.append({
 			"id": String(record.id),
 			"type": String(record.type),
@@ -31,7 +34,7 @@ static func encode(records: Array[Dictionary]) -> String:
 	return JSON.stringify({
 		"schema_version": SCHEMA_VERSION,
 		"coordinate_space": COORDINATE_SPACE,
-		"units": UNITS,
+		"units": UNITS.duplicate(),
 		"records": entries,
 	}, "\t", true, true) + "\n"
 
@@ -108,14 +111,31 @@ static func write_new(path: String, records: Array[Dictionary]) -> String:
 		DirAccess.remove_absolute(temporary)
 		return "Could not write the complete layout: %s." % error_string(write_error if write_error != OK else ERR_FILE_CANT_WRITE)
 
-	# A Linux hard link atomically publishes the complete file and fails when
-	# the destination exists, including a directory or dangling symlink.
+	# Both operations atomically fail if a concurrent writer won the filename.
 	var output: Array = []
-	var published := OS.execute("ln", PackedStringArray(["-T", "--", temporary, destination]), output, true)
-	DirAccess.remove_absolute(temporary)
+	var published := -1
+	if OS.get_name() == "Windows":
+		# Same directory, no overwrite. Encode user paths as data, never shell syntax.
+		var system_root := OS.get_environment("SystemRoot")
+		if system_root.is_absolute_path():
+			var shell := system_root.path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
+			var paths := Marshalls.raw_to_base64(JSON.stringify([temporary, destination]).to_utf8_buffer())
+			var script := """
+$ErrorActionPreference = 'Stop'
+$paths = ConvertFrom-Json -InputObject ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('%s')))
+[IO.File]::Move($paths[0], $paths[1])
+""" % paths
+			var command := Marshalls.raw_to_base64(script.to_utf16_buffer())
+			published = OS.execute(shell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", command], output, true)
+		if FileAccess.file_exists(temporary):
+			DirAccess.remove_absolute(temporary)
+			published = -1
+	else:
+		published = OS.execute("ln", PackedStringArray(["-T", "--", temporary, destination]), output, true)
+		DirAccess.remove_absolute(temporary)
 	if published != 0:
 		var detail := String(output[0]).strip_edges() if not output.is_empty() else ""
-		return "Could not publish the layout without overwriting: %s" % (detail if not detail.is_empty() else "link creation failed.")
+		return "Could not publish the layout without overwriting: %s" % (detail if not detail.is_empty() else "publication failed.")
 	return ""
 
 static func _validate_records(records: Array[Dictionary]) -> String:
@@ -130,7 +150,7 @@ static func _validate_records(records: Array[Dictionary]) -> String:
 			return "%s has a duplicate ID: %s." % [label, id]
 		ids[id] = true
 		var type: Variant = record.get("type")
-		if not _nonempty_text(type) or LayoutCatalog.definition(String(type)).is_empty():
+		if not _nonempty_text(type) or not LayoutCatalog.DEFINITIONS.has(String(type)):
 			return "%s has an unknown catalog type." % label
 		var position: Variant = record.get("position")
 		if not position is Vector3 or not position.is_finite() or position.y < 0.0:
@@ -176,7 +196,7 @@ static func _json_value(value: Variant, depth: int) -> bool:
 		return true
 	if value is Dictionary:
 		for key: Variant in value:
-			if not (key is String or key is StringName) or not _json_value(value[key], depth + 1):
+			if not (key is String or key is StringName) or not _json_value(value.get(key), depth + 1):
 				return false
 		return true
 	return false

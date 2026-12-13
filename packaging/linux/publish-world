@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+primary=$1
+temporary=$2
+original=$3
+valid=$4
+actual=missing
+if test -f "$primary"; then actual=$(sha256sum < "$primary"); actual=${actual%% *}; fi
+test "$original" = "$actual" || exit 73
+sync -d -- "$temporary"
+if test "$valid" = yes; then
+    ln -- "$primary" "$temporary.previous"
+    mv -fT -- "$temporary.previous" "$primary.bak"
+    sync -f -- "$primary.bak"
+fi
+mv -fT -- "$temporary" "$primary"
+sync -f -- "$primary" || exit 74

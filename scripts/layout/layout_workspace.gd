@@ -68,22 +68,37 @@ func remove(id: String) -> void:
 	if active_id == id:
 		active_id = ""
 
-func replace_all(incoming: Array[Dictionary]) -> String:
+func replace_all(incoming: Array[Dictionary], transient_bodies: Array[RID] = []) -> String:
 	var accepted: Array[Dictionary] = []
 	var ids := {}
+	var kept_storage := {}
 	var exclude := excluded_bodies()
+	exclude.append_array(transient_bodies)
 	for candidate in incoming:
 		if ids.has(candidate.id):
 			return "Duplicate equipment ID: %s." % candidate.id
 		ids[candidate.id] = true
-		var issue := validate_placement(candidate, accepted, exclude)
+		# A loaded locker at the same pose already contains legitimate world bodies.
+		# Keep its live hinges, shelf contacts and contents during a layout reload.
+		var old := record(candidate.id)
+		var keep: bool = (not old.is_empty() and candidate.type in ["lockers", "storage_cabinet"]
+			and old.type == candidate.type and old.size == candidate.size and old.position == candidate.position
+			and is_equal_approx(old.yaw, candidate.yaw))
+		if keep:
+			kept_storage[candidate.id] = true
+		var issue := validate_placement(candidate, accepted, exclude, keep)
 		if not issue.is_empty():
 			return "%s: %s" % [candidate.name, issue]
 		accepted.append(candidate)
 	for id in items.keys():
-		remove(id)
+		if not kept_storage.has(id):
+			remove(id)
 	for candidate in incoming:
-		_add(candidate)
+		if kept_storage.has(candidate.id):
+			items[candidate.id].configure(candidate)
+			items[candidate.id].set_meta("layout_record", candidate.duplicate(true))
+		else:
+			_add(candidate)
 	return ""
 
 func _add(candidate: Dictionary) -> void:
@@ -103,7 +118,7 @@ func excluded_bodies() -> Array[RID]:
 				result.append(body.get_rid())
 	return result
 
-func validate_placement(candidate: Dictionary, peers: Array[Dictionary], exclude: Array[RID]) -> String:
+func validate_placement(candidate: Dictionary, peers: Array[Dictionary], exclude: Array[RID], keep_existing := false) -> String:
 	var size: Vector3 = candidate.size
 	var center: Vector3 = candidate.position
 	var yaw: float = candidate.yaw
@@ -162,6 +177,8 @@ func validate_placement(candidate: Dictionary, peers: Array[Dictionary], exclude
 		if overlaps(occupied_at, occupied_half, axes, Vector2(peer_center.x, peer_center.z),
 				Vector2(peer_box.size.x, peer_box.size.z) * 0.5, ground_axes(peer_basis)):
 			return "Footprint overlaps %s." % peer.name
+	if keep_existing:
+		return ""
 	var shape := BoxShape3D.new()
 	shape.size = occupied.size - Vector3.ONE * 2.0 * CONTACT_GAP
 	var query := PhysicsShapeQueryParameters3D.new()

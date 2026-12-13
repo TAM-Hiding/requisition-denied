@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Open/run/stop/close the real editor in a clean, disposable git checkout.
 
-Requires a graphical Linux display and Godot 4.7.2. No source settings or editor
+Requires a graphical Linux display and Godot 4.8. No source settings or editor
 plugins are enabled in the real project. The temporary plugin drives public
 EditorInterface methods, and is part of the disposable checkout's clean baseline.
 """

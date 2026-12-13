@@ -2,6 +2,8 @@ class_name OtisLocomotion
 extends Node
 ## Posture/traversal state owns the character collider; ownership stays in equipment.
 signal feedback(message: String)
+signal jumped
+signal landed(impact_speed: float)
 enum Posture { STANDING, CROUCHING, PRONE }
 enum ClimbVariant { SCRAMBLE, MAINTENANCE_HOIST, AWKWARD_RECOVERY }
 @export var tuning: LocomotionTuning = preload("res://data/locomotion/wayfarer_movement.tres")
@@ -17,6 +19,9 @@ var last_feedback := ""
 var local_motion := Vector3.ZERO
 var current_speed := 0.0
 var load_modifiers := {"ratio": 0.0, "jump": 1.0, "sprint": 1.0, "walk": 1.0, "acceleration": 1.0}
+# The rendered upright legs alternate every PI / 2.8 metres of travel.
+var _step_travel := 0.0
+var _step_side := 1.0
 var _alt_pressed_at := -1
 var _alt_consumed := false
 var _jump_pending := false
@@ -60,10 +65,19 @@ func input_active() -> bool:
 	return actor.controls_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 func interaction_restricted() -> bool:
-	return actor.placement.is_supported_grab() or actor.placement.is_seating()
+	return actor.physical_grip.active or actor.placement.is_supported_grab() or actor.placement.is_seating()
+
+func clear_for_seat() -> void:
+	actor.physical_grip.release()
+	actor.physical_grip.airborne_release = false
+	cancel_input()
+	_support = null
+	current_speed = 0.0
+	local_motion = Vector3.ZERO
+	_step_travel = 0.0
 
 func handle_input(event: InputEvent) -> void:
-	if not input_active() or not (event is InputEventKey or event is InputEventAction) or event.is_echo():
+	if actor.physical_grip.active or not input_active() or not (event is InputEventKey or event is InputEventAction) or event.is_echo():
 		return
 	if event.is_action_pressed("locomotion_posture"):
 		press_posture()
@@ -121,6 +135,7 @@ func request_posture(candidate: Posture) -> bool:
 		return false
 	last_feedback = ""
 	posture = candidate
+	FacilitySound.play(actor, &"servo", 0.46)
 	sprinting = false
 	apply_profile()
 	return true
@@ -131,7 +146,7 @@ func apply_profile() -> void:
 
 func try_turn(angle: float) -> void:
 	if posture != Posture.PRONE:
-		actor.rotate_y(angle)
+		actor.basis = (Basis(Vector3.UP, angle) * actor.basis).orthonormalized()
 		return
 	# Short bounded angular samples prevent the longer footprint sweeping
 	# through corners. Standing capsules are rotationally symmetric.
@@ -141,7 +156,7 @@ func try_turn(angle: float) -> void:
 			break
 		var step := clampf(remaining, -0.04, 0.04)
 		var candidate := actor.global_transform
-		candidate.basis = Basis(Vector3.UP, step) * candidate.basis
+		candidate.basis = (Basis(Vector3.UP, step) * candidate.basis).orthonormalized()
 		if not profile_clear(posture, candidate):
 			break
 		actor.global_basis = candidate.basis
@@ -168,6 +183,8 @@ func request_jump() -> bool:
 	var height := maxf(0.02, tuning.jump_height * load_modifiers.jump)
 	last_feedback = ""
 	actor.velocity.y = sqrt(2.0 * maxf(actor.gravity, 0.001) * height)
+	jumped.emit()
+	FacilitySound.play(actor, &"jump", 0.7)
 	return true
 
 func tick(delta: float) -> void:
@@ -186,6 +203,15 @@ func tick(delta: float) -> void:
 		update_camera(delta)
 		return
 	var axis := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if enabled else Vector2.ZERO
+	if actor.physical_grip.active:
+		sprinting = false
+		actor.physical_grip.update_motion(delta, axis, enabled and Input.is_action_pressed("locomotion_sprint"))
+		actor.move_and_slide()
+		if actor.is_on_floor():
+			ContactPush.apply_weight(actor, delta)
+		local_motion = actor.global_basis.inverse() * actor.velocity
+		update_camera(delta)
+		return
 	var can_sprint := posture == Posture.STANDING and not actor.placement.is_active() and not actor.tool_aiming
 	sprinting = enabled and can_sprint and Input.is_action_pressed("locomotion_sprint") and axis.y < -0.1
 	var base := actor.movement_speed
@@ -196,7 +222,14 @@ func tick(delta: float) -> void:
 		current_speed *= tuning.crawl_multiplier
 	var direction := actor.global_basis * Vector3(axis.x, 0, axis.y)
 	var change: float = actor.acceleration * load_modifiers.acceleration * delta
-	if enabled:
+	var weightless := is_zero_approx(actor.gravity)
+	var drifting := not actor.is_on_floor() and (actor.physical_grip.airborne_release or weightless)
+	if drifting:
+		# A released swing or moving deck already supplied world velocity.
+		# Airborne steering cannot erase it on the next neutral-input tick.
+		if not weightless:
+			actor.velocity += direction * minf(2.0, actor.acceleration) * delta
+	elif enabled:
 		actor.velocity.x = move_toward(actor.velocity.x, direction.x * current_speed, change)
 		actor.velocity.z = move_toward(actor.velocity.z, direction.z * current_speed, change)
 	else:
@@ -208,13 +241,50 @@ func tick(delta: float) -> void:
 		actor.velocity.y = 0
 	# CharacterBody3D handles collision and sliding before the contacted bodies
 	# receive any impulse. Idle, airborne and dedicated manipulation cannot push.
-	var approach := actor.velocity
+	var approach := direction * current_speed
+	var platform_velocity := actor.get_platform_velocity() if actor.is_on_floor() else Vector3.ZERO
 	var can_push := enabled and not axis.is_zero_approx() and not interaction_restricted()
+	var airborne_before := not actor.is_on_floor()
+	var impact_speed := -actor.velocity.y
 	actor.move_and_slide()
-	if can_push and actor.is_on_floor():
-		ContactPush.apply(actor, approach, delta)
+	if actor.is_on_floor():
+		actor.physical_grip.airborne_release = false
+	elif not airborne_before and not platform_velocity.is_zero_approx():
+		actor.physical_grip.airborne_release = true
+	update_foot_audio(delta, enabled and not axis.is_zero_approx(), platform_velocity)
+	if actor.is_on_floor():
+		if airborne_before:
+			landed.emit(impact_speed)
+			if impact_speed > 0.9:
+				FacilitySound.play(actor, &"land", clampf(impact_speed / 6.0, 0.2, 1.0))
+		ContactPush.apply_weight(actor, delta)
+		if can_push:
+			ContactPush.apply(actor, approach, delta, platform_velocity)
 	local_motion = actor.global_basis.inverse() * Vector3(actor.velocity.x, 0, actor.velocity.z)
 	update_camera(delta)
+
+func update_foot_audio(delta: float, moving: bool, platform_velocity: Vector3) -> void:
+	if not moving or not actor.is_on_floor() or posture == Posture.PRONE:
+		_step_travel = 0.0
+		return
+	var travel := actor.get_position_delta() - platform_velocity * delta
+	_step_travel += Vector2(travel.x, travel.z).length()
+	if _step_travel < PI / 2.8:
+		return
+	_step_travel = fmod(_step_travel, PI / 2.8)
+	_step_side = -_step_side
+	var foot := actor.global_position + actor.global_basis.x * _step_side * 0.10
+	var probe := PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 0.14, foot + Vector3.DOWN * 0.25, 1 | 4, [actor.get_rid()])
+	var support := actor.get_world_3d().direct_space_state.intersect_ray(probe)
+	if support.is_empty():
+		return
+	var body := FasteningSystem.logical_body(support.collider, support.shape)
+	var material := PhysicalContactSound.surface(body)
+	var cue: StringName = {&"concrete": &"step_concrete", &"grate": &"step_grate", &"stock": &"step_stock"}.get(material, &"step_steel")
+	var level := 0.43 if posture == Posture.CROUCHING else (0.92 if sprinting else 0.69)
+	FacilitySound.play(actor, cue, level, support.position)
+	if _step_side > 0 and load_modifiers.ratio >= 0.45:
+		FacilitySound.play(actor, &"servo", clampf(load_modifiers.ratio * 0.44, 0.2, 0.53))
 
 func update_camera(delta: float) -> void:
 	var target: Vector3 = [tuning.standing_eye, tuning.crouch_eye, tuning.prone_eye][posture]
@@ -299,6 +369,7 @@ func try_climb() -> bool:
 	_climb_speed = _climb_distance / tuning.climb_time(climb_variant)
 	last_feedback = ""
 	climbing = true
+	FacilitySound.play(actor, &"climb", 0.65, climb_edge)
 	sprinting = false
 	actor.velocity = Vector3.ZERO
 	return true

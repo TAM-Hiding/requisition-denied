@@ -1,0 +1,172 @@
+{
+  "perspectives": {
+    "approval": {
+      "openers": [
+        "I rather like",
+        "I can appreciate",
+        "I approve of"
+      ],
+      "assessments": [
+        "promising",
+        "rather tidy",
+        "worth remembering",
+        "a welcome change"
+      ]
+    },
+    "curiosity": {
+      "openers": [
+        "I might spend a little longer with",
+        "I would like another look at",
+        "I am curious about"
+      ],
+      "assessments": [
+        "interesting",
+        "worth a closer look",
+        "rather unconventional",
+        "worth watching"
+      ]
+    },
+    "skepticism": {
+      "openers": [
+        "I have my doubts about",
+        "I might reconsider",
+        "I would keep an eye on"
+      ],
+      "assessments": [
+        "rather unconventional",
+        "ambitious",
+        "worth a second look",
+        "more interesting than reassuring"
+      ]
+    }
+  },
+  "events": {
+    "maintenance_complete": {
+      "style": "approval",
+      "subjects": [
+        "that repair",
+        "the adjustment",
+        "the service work"
+      ]
+    },
+    "fastener_installed": {
+      "style": "approval",
+      "subjects": [
+        "that joint",
+        "the bolt placement"
+      ]
+    },
+    "assembly_anchored": {
+      "style": "curiosity",
+      "subjects": [
+        "that support",
+        "the arrangement"
+      ]
+    },
+    "vehicle_seen": {
+      "style": "curiosity",
+      "subjects": [
+        "the chassis",
+        "that wheel arrangement"
+      ]
+    },
+    "vehicle_moving": {
+      "style": "curiosity",
+      "subjects": [
+        "the cart",
+        "those wheels"
+      ]
+    },
+    "vehicle_overturned": {
+      "style": "skepticism",
+      "subjects": [
+        "that orientation",
+        "the wheel arrangement"
+      ]
+    },
+    "crane_failure": {
+      "style": "skepticism",
+      "subjects": [
+        "that impact",
+        "the overhead crane"
+      ]
+    },
+    "crane_lifting": {
+      "style": "curiosity",
+      "subjects": [
+        "the hook",
+        "that suspended load"
+      ]
+    },
+    "crane_moving": {
+      "style": "curiosity",
+      "subjects": [
+        "the trolley",
+        "the overhead crane"
+      ]
+    },
+    "fastener_broken": {
+      "style": "skepticism",
+      "subjects": [
+        "that fastener",
+        "the sheared bolt"
+      ]
+    },
+    "generator_started": {
+      "style": "approval",
+      "subjects": [
+        "the startup",
+        "the generator"
+      ]
+    },
+    "investigation": {
+      "style": "curiosity",
+      "subjects": [
+        "that equipment",
+        "the arrangement"
+      ]
+    },
+    "wheel_dispensed": {
+      "style": "curiosity",
+      "subjects": [
+        "that wheel",
+        "the wheel module"
+      ]
+    }
+  },
+  "additional_context": [
+    {
+      "category": "fastener_installed",
+      "activity_contains": "wheel delivery and fastening",
+      "add_subject": "the wheel and that joint"
+    },
+    {
+      "category": "crane_failure",
+      "fact_contains": "previously observed maintenance at this crane",
+      "add_subject": "the crane after that maintenance"
+    },
+    {
+      "category": "maintenance_complete",
+      "fact_contains": "previously observed a disturbance at this crane",
+      "add_subject": "the service work after that impact"
+    },
+    {
+      "category": "vehicle_seen",
+      "fact_contains": "upright now",
+      "style": "approval",
+      "subjects": [
+        "the upright chassis",
+        "that change of orientation"
+      ]
+    },
+    {
+      "category": "vehicle_moving",
+      "fact_contains": "upright now",
+      "style": "approval",
+      "subjects": [
+        "the upright chassis",
+        "that change of orientation"
+      ]
+    }
+  ]
+}

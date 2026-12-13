@@ -2,6 +2,7 @@ class_name LayoutPlaceholder
 extends Node3D
 ## Placeholder art uses unit dimensions, with a footprint centered on the floor datum.
 
+const Furniture := preload("res://scripts/visual/benchmark_furniture.gd")
 const STEEL := Color("#505c60")
 const DARK := Color("#283337")
 const SURFACE := Color("#8b9a98")
@@ -12,8 +13,15 @@ const MARKER := Color("#78b4b2")
 const SELECTED := Color("#eec074")
 const INVALID := Color("#e57562")
 
+const PALETTE_KEYS := {
+	DARK: &"graphite", STEEL: &"slate", MACHINE: &"teal",
+	STORAGE: &"olive", SURFACE: &"machined", SAFETY: &"yellow",
+}
+
 static var _finishes := {}
 
+var _furniture := ""
+var doors: Array[LockerDoor] = []
 var _type := ""
 var _integrated_portal := false
 var _base_size := Vector3.ZERO
@@ -30,7 +38,14 @@ var _collision_boxes: Array[Dictionary] = []
 func configure(record: Dictionary, ghost := false) -> void:
 	var next_type: String = record.type
 	var next_size: Vector3 = record.size
-	var type_changed := _graphics == null or next_type != _type
+	var furniture := Furniture.model(record)
+	var type_changed := _graphics == null or next_type != _type or furniture != _furniture
+	if _furniture != furniture:
+		if not _furniture.is_empty():
+			remove_meta(&"benchmark_asset")
+		_furniture = furniture
+		if not furniture.is_empty():
+			set_meta(&"benchmark_asset", furniture)
 	var collision_changed := type_changed or next_size != _base_size or ghost != _ghost
 	position = record.position
 	rotation = Vector3(0, record.yaw, 0)
@@ -100,7 +115,16 @@ func update_highlight() -> void:
 	for rail: MeshInstance3D in _outline.get_children():
 		rail.material_override = finish(highlight)
 	for mesh: MeshInstance3D in _graphics.get_children():
-		var base_color: Color = mesh.get_meta(&"finish")
+		if _furniture == "bench":
+			# Resizing the bench invalidates the stamped 10 mm pitch.
+			for detail: Node3D in mesh.get_children():
+				var calibrated := not detail.has_meta(&"calibrated") or is_equal_approx(_base_size.x, LayoutCatalog.definition(_type).size.x)
+				detail.visible = calibrated and not _ghost and not (_selected and _editing)
+		if mesh.has_meta(&"palette_mesh") and not _ghost and not (_selected and _editing):
+			mesh.material_override = null
+			mesh.cast_shadow = shadows
+			continue
+		var base_color: Color = mesh.get_meta(&"finish", MACHINE)
 		if _ghost:
 			base_color = base_color.lerp(MARKER if _valid else INVALID, 0.68)
 			base_color.a = 0.54
@@ -110,6 +134,9 @@ func update_highlight() -> void:
 		mesh.cast_shadow = shadows
 
 func update_collision() -> void:
+	for door in doors:
+		door.free()
+	doors.clear()
 	if _body != null:
 		_body.free()
 		_body = null
@@ -121,6 +148,14 @@ func update_collision() -> void:
 	_body.collision_mask = 0
 	_body.set_meta(&"no_fasteners", true)
 	add_child(_body)
+	if _type in ["lockers", "storage_cabinet"]:
+		for i in 2:
+			var door := LockerDoor.new()
+			add_child(door)
+			door.handedness = 1.0 if i == 0 else -1.0
+			door.position = Vector3(-0.465 * door.handedness, 0.51, -0.525) * _base_size
+			door.build(Vector3(0.453, 0.923, 0.045) * _base_size, finish(MACHINE), _type == "lockers", _furniture == "cabinet")
+			doors.append(door)
 	var boxes := _collision_boxes
 	if boxes.is_empty():
 		boxes = [{"size": Vector3.ONE, "position": Vector3(0, 0.5, 0)}]
@@ -150,74 +185,69 @@ func build_silhouette() -> void:
 			build_horizontal_rack()
 		"bandsaw_infeed_stand", "bandsaw_outfeed_support":
 			build_saw_support()
-		"lockers":
-			build_storage(3, true)
-		"storage_cabinet":
-			build_storage(2, false)
+		"lockers", "storage_cabinet":
+			if _furniture == "cabinet":
+				Furniture.cabinet(_graphics)
+			for x in [-0.49, 0.49]:
+				furniture_part(Vector3(0.02, 1, 0.98), Vector3(x, 0.5, 0), STORAGE)
+			furniture_part(Vector3(0.96, 1, 0.035), Vector3(0, 0.5, 0.48), STORAGE)
+			if _type == "lockers":
+				# The divider and each shelf formerly shared a visible front face.
+				# The continuous collision strip retains its original datum.
+				_collision_boxes.append({"size": Vector3(0.016, 0.96, 0.91), "position": Vector3(0, 0.50, 0)})
+				for span: Vector2 in [Vector2(0.037, 0.378), Vector2(0.402, 0.668), Vector2(0.692, 0.975)]:
+					box(Vector3(0.016, span.y - span.x, 0.907), Vector3(0, (span.x + span.y)*0.5, 0), STORAGE)
+			for y in [0.025, 0.39, 0.68, 0.987]:
+				furniture_part(Vector3(0.96, 0.024, 0.91), Vector3(0, y, 0), DARK)
 		"storage_room_marker":
 			build_room_marker()
 		"personnel_door_marker":
 			build_door_marker()
 
+# The remodeled skin and the original primitives share exactly the same
+# collision list, including shelf heights and order for existing saves.
+func furniture_part(size: Vector3, at: Vector3, color: Color) -> void:
+	_collision_boxes.append({"size": size, "position": at})
+	if _furniture.is_empty():
+		create_box(size, at, color, _graphics)
+
 func build_table() -> void:
+	if _furniture == "bench":
+		Furniture.bench(_graphics)
+	else:
+		WorkshopSkin.bench(_graphics, _type)
 	var bench := _type == "workbench"
-	box(Vector3(1, 0.10, 1), Vector3(0, 0.95, 0), STORAGE if bench else SURFACE, true)
+	furniture_part(Vector3(1, 0.10, 1), Vector3(0, 0.95, 0), STORAGE if bench else SURFACE)
 	var leg_width := 0.035 if _type == "fabrication_table_long" else 0.062
 	var leg_positions := [-0.44, -0.15, 0.15, 0.44] if _type == "fabrication_table_long" else [-0.42, 0.42]
 	for x: float in leg_positions:
 		for z in [-0.41, 0.41]:
-			box(Vector3(leg_width, 0.90, 0.092), Vector3(x, 0.45, z), STEEL, true)
+			furniture_part(Vector3(leg_width, 0.90, 0.092), Vector3(x, 0.45, z), STEEL)
 	for z in [-0.36, 0.36]:
-		box(Vector3(0.90, 0.08, 0.048), Vector3(0, 0.86, z), STEEL, true)
+		furniture_part(Vector3(0.90, 0.08, 0.048), Vector3(0, 0.86, z), STEEL)
 	if bench:
-		box(Vector3(0.89, 0.052, 0.69), Vector3(0, 0.26, 0.04), STEEL, true)
+		furniture_part(Vector3(0.89, 0.052, 0.69), Vector3(0, 0.26, 0.04), STEEL)
 	else:
 		for stripe in [-1, 1]:
 			box(Vector3(0.14, 0.008, 0.012), Vector3(stripe * 0.40, 0.976, -0.494), SAFETY)
 
 func build_mill() -> void:
-	box(Vector3(0.68, 0.07, 0.99), Vector3(0, 0.035, 0), DARK)
-	box(Vector3(0.40, 0.73, 0.40), Vector3(0, 0.40, 0.26), MACHINE)
-	box(Vector3(0.42, 0.28, 0.38), Vector3(0, 0.34, -0.11), MACHINE)
-	box(Vector3(0.96, 0.071, 0.33), Vector3(0, 0.48, -0.26), SURFACE)
-	for z in [-0.37, -0.28, -0.19]:
-		box(Vector3(0.90, 0.007, 0.018), Vector3(0, 0.516, z), DARK)
-	box(Vector3(0.28, 0.09, 0.52), Vector3(0, 0.76, 0.02), MACHINE)
-	box(Vector3(0.23, 0.13, 0.25), Vector3(0, 0.80, -0.23), STEEL)
-	cylinder(0.084, 0.14, Vector3(0, 0.931, -0.23), MACHINE)
-	cylinder(0.036, 0.136, Vector3(0, 0.669, -0.24), SURFACE)
-	cylinder(0.096, 0.026, Vector3(0.24, 0.459, -0.447), DARK, Vector3(PI / 2, 0, 0))
-	box(Vector3(0.11, 0.037, 0.022), Vector3(0.04, 0.807, -0.36), SAFETY)
+	WorkshopSkin.mill(_graphics)
 
 func build_lathe() -> void:
-	for x in [-0.36, 0.35]:
-		box(Vector3(0.23, 0.48, 0.78), Vector3(x, 0.24, 0), MACHINE)
-	box(Vector3(1, 0.13, 0.83), Vector3(0, 0.54, 0), DARK)
-	for z in [-0.15, 0.13]:
-		box(Vector3(0.92, 0.036, 0.12), Vector3(0, 0.62, z), SURFACE)
-	box(Vector3(0.25, 0.35, 0.72), Vector3(-0.365, 0.80, 0), MACHINE)
-	cylinder(0.13, 0.062, Vector3(-0.21, 0.81, 0), SURFACE, Vector3(0, 0, PI / 2))
-	box(Vector3(0.18, 0.12, 0.61), Vector3(0.03, 0.68, -0.017), STEEL)
-	box(Vector3(0.062, 0.086, 0.145), Vector3(0.01, 0.771, -0.045), DARK)
-	box(Vector3(0.17, 0.25, 0.43), Vector3(0.34, 0.745, 0), MACHINE)
-	box(Vector3(0.064, 0.06, 0.044), Vector3(-0.395, 0.84, -0.379), SAFETY)
+	WorkshopSkin.lathe(_graphics)
 
 func build_drill_press() -> void:
-	box(Vector3(0.91, 0.056, 0.96), Vector3(0, 0.028, 0), DARK)
-	cylinder(0.083, 0.83, Vector3(0, 0.44, 0.23), SURFACE)
-	box(Vector3(0.56, 0.040, 0.34), Vector3(0, 0.45, -0.12), STEEL)
-	box(Vector3(0.16, 0.061, 0.37), Vector3(0, 0.424, 0.12), STEEL)
-	box(Vector3(0.68, 0.14, 0.84), Vector3(0, 0.924, -0.04), MACHINE)
-	cylinder(0.062, 0.15, Vector3(0, 0.79, -0.23), SURFACE)
-	cylinder(0.013, 0.12, Vector3(0, 0.669, -0.23), DARK)
-	box(Vector3(0.23, 0.045, 0.064), Vector3(0.40, 0.892, -0.14), DARK)
-	box(Vector3(0.14, 0.045, 0.021), Vector3(0.10, 0.90, -0.47), SAFETY)
+	WorkshopSkin.drill_press(_graphics)
 
 func build_bandsaw() -> void:
+	WorkshopSkin.saw_drive(_graphics)
 	box(Vector3(0.89, 0.062, 0.89), Vector3(0, 0.031, 0), DARK, true)
 	box(Vector3(0.87, 0.51, 0.72), Vector3(0, 0.285, 0), MACHINE, true)
 	var bed := LayoutCatalog.SAW_BED_TOP
-	box(Vector3(0.94, 0.08, 0.98), Vector3(0, bed - 0.04, 0), STEEL, true)
+	_collision_boxes.append({"size": Vector3(0.94, 0.08, 0.98), "position": Vector3(0, bed - 0.04, 0)})
+	# The two machined rests own the contact plane. Recess the surrounding casting.
+	box(Vector3(0.94, 0.078, 0.98), Vector3(0, bed - 0.041, 0), STEEL)
 	for z in [-0.39, 0.39]:
 		box(Vector3(0.43, 0.02, 0.17), Vector3(0, bed - 0.01, z), SURFACE, true)
 	box(Vector3(0.13, 0.15, 0.30), Vector3(-0.16, bed + 0.075, -0.14), DARK, true)
@@ -256,24 +286,13 @@ func build_saw_support() -> void:
 		box(Vector3(0.06, 0.073, 0.105), Vector3(0.39, 0.93, z), DARK, true)
 
 func build_rack() -> void:
+	WorkshopSkin.shelving(_graphics)
 	for x in [-0.475, 0.0, 0.475]:
 		for z in [-0.44, 0.44]:
 			box(Vector3(0.048, 1.0, 0.08), Vector3(x, 0.5, z), STEEL)
 	for height in [0.12, 0.40, 0.66, 0.86]:
 		box(Vector3(0.98, 0.035, 0.90), Vector3(0, height, 0), STORAGE)
 		box(Vector3(0.98, 0.052, 0.05), Vector3(0, height, -0.45), SAFETY)
-
-func build_storage(doors: int, vents: bool) -> void:
-	box(Vector3(0.88, 0.10, 0.84), Vector3(0, 0.05, 0.025), DARK)
-	box(Vector3(1.0, 0.93, 0.93), Vector3(0, 0.535, 0.035), STORAGE)
-	var panel_width := 1.0 / doors
-	for index in doors:
-		var x := -0.5 + panel_width * (index + 0.5)
-		box(Vector3(panel_width - 0.025, 0.86, 0.04), Vector3(x, 0.54, -0.446), MACHINE)
-		box(Vector3(0.025, 0.11, 0.03), Vector3(x + panel_width * 0.32, 0.56, -0.48), SURFACE)
-		if vents:
-			for y in [0.80, 0.827, 0.854]:
-				box(Vector3(panel_width * 0.55, 0.010, 0.008), Vector3(x, y, -0.469), DARK)
 
 func build_room_marker() -> void:
 	for side in [-1, 1]:
@@ -318,6 +337,9 @@ func project_mesh(mesh: Mesh, at: Vector3, color: Color, parent: Node3D) -> Mesh
 	return part
 
 static func finish(color: Color) -> StandardMaterial3D:
+	var key: StringName = PALETTE_KEYS.get(color, &"")
+	if key != &"":
+		return FacilityPalette.get_surface(key)
 	if not _finishes.has(color):
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color

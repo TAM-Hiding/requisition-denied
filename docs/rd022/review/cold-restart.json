@@ -1,0 +1,249 @@
+{
+  "engine": "Godot 4.7.2, Jolt, OpenGL Compatibility, X11 llvmpipe, fixed 60 Hz",
+  "seed": 22031,
+  "source_sha256": "cd03d90e6a9d16632ee1ddb3523f595c3902d275ae63ff96333631bb598f9140",
+  "phases": {
+    "build": {
+      "checks": 43,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 18,
+      "snapshot": {
+        "bolt_id": 50,
+        "cargo_deck_offset_m": [
+          -3.06471483781934e-05,
+          0.0514646172523499,
+          -0.000112533569335938
+        ],
+        "cargo_mass_kg": 11.2799997329712,
+        "charge_wh": 179.996388888889,
+        "component_ids": [
+          "RD-SCRAP-10",
+          "RD-SCRAP-11",
+          "RD-SCRAP-14",
+          "RD-SCRAP-15",
+          "RD-SCRAP-19",
+          "RD-SCRAP-20",
+          "RD-SCRAP-17",
+          "RD-SCRAP-16"
+        ],
+        "refastened_id": "RD-SCRAP-17"
+      },
+      "stage": "build"
+    },
+    "drive": {
+      "checks": 45,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 145,
+      "snapshot": {
+        "cargo_deck_offset_m": [
+          -3.07362352032214e-05,
+          0.0514775812625885,
+          -0.0001220703125
+        ],
+        "cargo_mass_kg": 11.2799997329712,
+        "cargo_slip_m": 0.082028329372406,
+        "charge_wh": 179.995981481057,
+        "component_ids": [
+          "RD-SCRAP-10",
+          "RD-SCRAP-11",
+          "RD-SCRAP-14",
+          "RD-SCRAP-15",
+          "RD-SCRAP-19",
+          "RD-SCRAP-20",
+          "RD-SCRAP-17",
+          "RD-SCRAP-16"
+        ],
+        "lateral": {
+          "angle_deg": 1.2924063670374,
+          "braked_mps": 0.0146469231694937,
+          "local_m": [
+            0.494093507528305,
+            -0.000272256700554863,
+            0.00274290982633829
+          ],
+          "peak_mps": 0.444185316562653,
+          "peak_w": 240.0,
+          "wheel_contacts": 4
+        },
+        "lift_m": 1.22346651554108,
+        "reverse": {
+          "angle_deg": 0.11869406690113,
+          "braked_mps": 0.0106070265173912,
+          "local_m": [
+            -0.000764369964599609,
+            -0.000215085077797994,
+            0.291873455047607
+          ],
+          "peak_mps": 0.334542602300644,
+          "peak_w": 240.0,
+          "wheel_contacts": 4
+        },
+        "tension_n": [
+          1109.23885345459,
+          1058.09326171875
+        ],
+        "turn": {
+          "angle_deg": 50.6483115637458,
+          "braked_mps": 5.61013803235255e-05,
+          "local_m": [
+            0.319815069437027,
+            -0.00018878368427977,
+            0.152011200785637
+          ],
+          "peak_mps": 0.0228925291448832,
+          "peak_w": 240.0,
+          "wheel_contacts": 4
+        }
+      },
+      "stage": "drive"
+    },
+    "suspended": {
+      "checks": 27,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 266,
+      "snapshot": {
+        "cargo_deck_offset_m": [
+          -0.0260601043701172,
+          0.0588536262512207,
+          0.0672407150268555
+        ],
+        "cargo_mass_kg": 11.2799997329712,
+        "charge_wh": 179.764277385854,
+        "component_ids": [
+          "RD-SCRAP-10",
+          "RD-SCRAP-11",
+          "RD-SCRAP-14",
+          "RD-SCRAP-15",
+          "RD-SCRAP-19",
+          "RD-SCRAP-20",
+          "RD-SCRAP-17",
+          "RD-SCRAP-16"
+        ],
+        "suspended_drift_m": 0.0710529610514641,
+        "suspended_peak_mps": 0.0248358324170113
+      },
+      "stage": "suspended"
+    },
+    "recovery": {
+      "checks": 26,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 384,
+      "snapshot": {
+        "cargo_deck_offset_m": [
+          -0.0154476165771484,
+          0.0510072112083435,
+          0.111075878143311
+        ],
+        "cargo_mass_kg": 11.2799997329712,
+        "charge_wh": 179.700651607829,
+        "component_ids": [
+          "RD-SCRAP-10",
+          "RD-SCRAP-11",
+          "RD-SCRAP-14",
+          "RD-SCRAP-15",
+          "RD-SCRAP-19",
+          "RD-SCRAP-20",
+          "RD-SCRAP-17",
+          "RD-SCRAP-16"
+        ],
+        "destination_progress_m": 0.646451741456985,
+        "route_state": "Destination reached"
+      },
+      "stage": "recovery"
+    },
+    "backup": {
+      "checks": 28,
+      "desktop": false,
+      "display": "X11",
+      "failures": [],
+      "pid": 495,
+      "snapshot": {
+        "cargo_deck_offset_m": [
+          -3.07362352032214e-05,
+          0.0514775812625885,
+          -0.0001220703125
+        ],
+        "cargo_mass_kg": 11.2799997329712,
+        "charge_wh": 179.995981481057,
+        "component_ids": [
+          "RD-SCRAP-10",
+          "RD-SCRAP-11",
+          "RD-SCRAP-14",
+          "RD-SCRAP-15",
+          "RD-SCRAP-19",
+          "RD-SCRAP-20",
+          "RD-SCRAP-17",
+          "RD-SCRAP-16"
+        ]
+      },
+      "stage": "backup"
+    }
+  },
+  "witness": {
+    "batteries": [
+      "RD-SCRAP-17"
+    ],
+    "bolt_count": 13.0,
+    "cargo": "RD-SCRAP-21",
+    "cargo_rest": [
+      -3.064714837819e-05,
+      0.0514646172523499,
+      -0.00011253356933593
+    ],
+    "charge": 179.700670189425,
+    "cluster": "RD-SCRAP-18",
+    "deck": "RD-SCRAP-13",
+    "eyes": [
+      "RD-SCRAP-19",
+      "RD-SCRAP-20"
+    ],
+    "go_target": [
+      1.28847587108612,
+      0.401259511709213,
+      14.2207546234131
+    ],
+    "seat": "RD-SCRAP-16",
+    "seat_charge": 179.995999999576,
+    "sling_lengths": [
+      2.40250137329102,
+      2.42722480773926
+    ],
+    "suspended_pose": [
+      [
+        0.629613816738129,
+        -0.0388258993625641,
+        0.775937497615814
+      ],
+      [
+        -0.209397614002228,
+        0.953308939933777,
+        0.217611253261566
+      ],
+      [
+        -0.74815708398819,
+        -0.299490511417389,
+        0.592086434364319
+      ],
+      [
+        0.58980119228363,
+        1.56603181362152,
+        15.6094827651978
+      ]
+    ],
+    "suspended_root": "RD-SCRAP-9",
+    "wheels": [
+      "RD-SCRAP-10",
+      "RD-SCRAP-11",
+      "RD-SCRAP-14",
+      "RD-SCRAP-15"
+    ]
+  }
+}

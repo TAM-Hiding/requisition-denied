@@ -1,0 +1,626 @@
+[
+  {
+    "seed": 2107,
+    "generation": 0,
+    "pid": 17,
+    "display": "X11",
+    "checks": 92,
+    "failures": [],
+    "ids": 57,
+    "root_delta_m": 0.0,
+    "actions": [
+      "dropped tool",
+      "tools",
+      "loose belt",
+      "belt",
+      "pouches",
+      "retained floor anchor",
+      "floor_anchor",
+      "locker",
+      "repair",
+      "furniture",
+      "search",
+      "interrupted generator service",
+      "wrench",
+      "plant",
+      "damage",
+      "aurora"
+    ],
+    "history": [
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "hoist_brake",
+          "hoist_motor",
+          "trolley_drive_a",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.3
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "hoist_motor",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "hoist_brake",
+          "hoist_motor",
+          "trolley_drive_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.28
+      }
+    ],
+    "denied": "SAVE DENIED \u00b7 Finish climbing or placing equipment before saving.\nPREVIOUS CHECKPOINT PRESERVED"
+  },
+  {
+    "seed": 2107,
+    "generation": 1,
+    "pid": 294,
+    "display": "X11",
+    "checks": 574,
+    "failures": [],
+    "ids": 58,
+    "root_delta_m": 0.00025542188086547,
+    "actions": [
+      "plant",
+      "dropped tool",
+      "tools",
+      "retained floor anchor",
+      "floor_anchor",
+      "locker",
+      "loose belt",
+      "belt",
+      "furniture",
+      "interrupted generator service",
+      "wrench",
+      "search",
+      "aurora",
+      "damage",
+      "repair",
+      "pouches"
+    ],
+    "history": [
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "hoist_brake",
+          "hoist_motor",
+          "trolley_drive_a",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.3
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "hoist_motor",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "hoist_brake",
+          "hoist_motor",
+          "trolley_drive_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "hoist_motor",
+          "trolley_drive_b"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "hoist_brake",
+          "hoist_motor",
+          "trolley_drive_b",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      }
+    ],
+    "denied": "SAVE DENIED \u00b7 Finish climbing or placing equipment before saving.\nPREVIOUS CHECKPOINT PRESERVED"
+  },
+  {
+    "seed": 2107,
+    "generation": 2,
+    "pid": 575,
+    "display": "X11",
+    "checks": 519,
+    "failures": [],
+    "ids": 58,
+    "root_delta_m": 6.32420706097037e-05,
+    "actions": [],
+    "history": [
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "hoist_brake",
+          "hoist_motor",
+          "trolley_drive_a",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.3
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "hoist_motor",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "hoist_brake",
+          "hoist_motor",
+          "trolley_drive_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "hoist_motor",
+          "trolley_drive_b"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "hoist_brake",
+          "hoist_motor",
+          "trolley_drive_b",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      }
+    ],
+    "denied": ""
+  },
+  {
+    "seed": 2111,
+    "generation": 0,
+    "pid": 8,
+    "display": "headless",
+    "checks": 558,
+    "failures": [],
+    "ids": 57,
+    "root_delta_m": 0.00132899556774646,
+    "actions": [
+      "pouches",
+      "aurora",
+      "search",
+      "plant",
+      "damage",
+      "furniture",
+      "retained floor anchor",
+      "floor_anchor",
+      "loose belt",
+      "belt",
+      "dropped tool",
+      "tools",
+      "interrupted generator service",
+      "wrench",
+      "locker",
+      "repair"
+    ],
+    "history": [
+      {
+        "axis": "bridge",
+        "components": [
+          "bridge_drive_a",
+          "bridge_drive_b",
+          "trolley_drive_b",
+          "trolley_drive_a"
+        ],
+        "fault": "Repeated high-speed bridge travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "trolley_drive_a",
+          "hoist_motor"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.28
+      }
+    ],
+    "denied": "SAVE DENIED \u00b7 Finish climbing or placing equipment before saving.\nPREVIOUS CHECKPOINT PRESERVED"
+  },
+  {
+    "seed": 2111,
+    "generation": 1,
+    "pid": 235,
+    "display": "headless",
+    "checks": 568,
+    "failures": [],
+    "ids": 58,
+    "root_delta_m": 8.78885402926244e-05,
+    "actions": [
+      "furniture",
+      "dropped tool",
+      "tools",
+      "locker",
+      "loose belt",
+      "belt",
+      "retained floor anchor",
+      "floor_anchor",
+      "plant",
+      "aurora",
+      "interrupted generator service",
+      "wrench",
+      "repair",
+      "damage",
+      "pouches",
+      "search"
+    ],
+    "history": [
+      {
+        "axis": "bridge",
+        "components": [
+          "bridge_drive_a",
+          "bridge_drive_b",
+          "trolley_drive_b",
+          "trolley_drive_a"
+        ],
+        "fault": "Repeated high-speed bridge travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "trolley_drive_a",
+          "hoist_motor"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "hoist_motor",
+          "hoist_brake",
+          "bridge_roller_b"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "bridge_drive_a",
+          "hoist_motor",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      }
+    ],
+    "denied": "SAVE DENIED \u00b7 Finish climbing or placing equipment before saving.\nPREVIOUS CHECKPOINT PRESERVED"
+  },
+  {
+    "seed": 2111,
+    "generation": 2,
+    "pid": 462,
+    "display": "headless",
+    "checks": 515,
+    "failures": [],
+    "ids": 58,
+    "root_delta_m": 0.000198710302356631,
+    "actions": [],
+    "history": [
+      {
+        "axis": "bridge",
+        "components": [
+          "bridge_drive_a",
+          "bridge_drive_b",
+          "trolley_drive_b",
+          "trolley_drive_a"
+        ],
+        "fault": "Repeated high-speed bridge travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "trolley_drive_a",
+          "hoist_motor"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "hoist_motor",
+          "hoist_brake",
+          "bridge_roller_b"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "bridge_drive_a",
+          "hoist_motor",
+          "bridge_roller_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      }
+    ],
+    "denied": ""
+  },
+  {
+    "seed": 2137,
+    "generation": 0,
+    "pid": 519,
+    "display": "headless",
+    "checks": 558,
+    "failures": [],
+    "ids": 57,
+    "root_delta_m": 0.00132899556774646,
+    "actions": [
+      "plant",
+      "repair",
+      "pouches",
+      "dropped tool",
+      "tools",
+      "locker",
+      "interrupted generator service",
+      "wrench",
+      "loose belt",
+      "belt",
+      "furniture",
+      "aurora",
+      "retained floor anchor",
+      "floor_anchor",
+      "search",
+      "damage"
+    ],
+    "history": [
+      {
+        "axis": "bridge",
+        "components": [
+          "bridge_drive_a",
+          "bridge_roller_a",
+          "bridge_drive_b"
+        ],
+        "fault": "Repeated high-speed bridge travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "bridge_drive_a",
+          "trolley_drive_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.28
+      }
+    ],
+    "denied": "SAVE DENIED \u00b7 Finish climbing or placing equipment before saving.\nPREVIOUS CHECKPOINT PRESERVED"
+  },
+  {
+    "seed": 2137,
+    "generation": 1,
+    "pid": 746,
+    "display": "headless",
+    "checks": 568,
+    "failures": [],
+    "ids": 58,
+    "root_delta_m": 8.80512088770047e-05,
+    "actions": [
+      "interrupted generator service",
+      "wrench",
+      "furniture",
+      "retained floor anchor",
+      "floor_anchor",
+      "damage",
+      "locker",
+      "repair",
+      "aurora",
+      "pouches",
+      "dropped tool",
+      "tools",
+      "plant",
+      "loose belt",
+      "belt",
+      "search"
+    ],
+    "history": [
+      {
+        "axis": "bridge",
+        "components": [
+          "bridge_drive_a",
+          "bridge_roller_a",
+          "bridge_drive_b"
+        ],
+        "fault": "Repeated high-speed bridge travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "bridge_drive_a",
+          "trolley_drive_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "hoist_motor",
+          "hoist_brake",
+          "bridge_roller_b"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "bridge_roller_b",
+          "hoist_brake"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      }
+    ],
+    "denied": "SAVE DENIED \u00b7 Finish climbing or placing equipment before saving.\nPREVIOUS CHECKPOINT PRESERVED"
+  },
+  {
+    "seed": 2137,
+    "generation": 2,
+    "pid": 973,
+    "display": "headless",
+    "checks": 515,
+    "failures": [],
+    "ids": 58,
+    "root_delta_m": 0.000198562527657486,
+    "actions": [],
+    "history": [
+      {
+        "axis": "bridge",
+        "components": [
+          "bridge_drive_a",
+          "bridge_roller_a",
+          "bridge_drive_b"
+        ],
+        "fault": "Repeated high-speed bridge travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_b",
+          "bridge_drive_a",
+          "trolley_drive_a"
+        ],
+        "fault": "Repeated high-speed trolley travel into the positive end stop.",
+        "side": 1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "hoist_motor",
+          "hoist_brake",
+          "bridge_roller_b"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      },
+      {
+        "axis": "trolley",
+        "components": [
+          "trolley_drive_a",
+          "trolley_drive_b",
+          "bridge_roller_b",
+          "hoist_brake"
+        ],
+        "fault": "Repeated high-speed trolley travel into the negative end stop.",
+        "side": -1,
+        "speed": 1.28
+      }
+    ],
+    "denied": ""
+  }
+]

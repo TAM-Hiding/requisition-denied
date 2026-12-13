@@ -124,7 +124,8 @@ func _component_inputs(root: PhysicsBody3D, part: PhysicsBody3D, system: Fasteni
 		kilograms = authored.get("mass_kg", 0.0)
 	var integrity: int = part.integrity if part is MechanicalComponent else 0
 	return [part, _relative_transform(root, part), kilograms, density, override_center,
-		confidence, integrity, size_revision, authored.get("name", "")]
+		confidence, integrity, size_revision, authored.get("name", ""),
+		part.occupant_kg if part is VehicleModule else 0.0]
 
 
 func _relative_transform(root: PhysicsBody3D, part: PhysicsBody3D) -> Transform3D:
@@ -163,6 +164,11 @@ func _build(root: PhysicsBody3D, members: Array[PhysicsBody3D], inputs: Array) -
 		result.confidence = mini(result.confidence, sample[2])
 		weighted += relative * center * kilograms
 		result.mass_kg += kilograms
+		var occupant: float = input[9]
+		if occupant > 0.0:
+			var seat := input[0] as VehicleModule
+			weighted += relative * seat.rider_center() * occupant
+			result.mass_kg += occupant
 	if result.mass_kg > 0.0 and is_finite(result.mass_kg) and weighted.is_finite():
 		result.local_center = weighted / result.mass_kg
 	else:

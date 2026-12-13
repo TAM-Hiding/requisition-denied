@@ -1,0 +1,49 @@
+diff --git a/scripts/locomotion/contact_push.gd b/scripts/locomotion/contact_push.gd
+index 8766d56..0417d76 100644
+--- a/scripts/locomotion/contact_push.gd
++++ b/scripts/locomotion/contact_push.gd
+@@ -46 +46,4 @@ static func apply(actor: OtisController, approach: Vector3, delta: float, platfo
+-			body.apply_impulse(contact.direction * impulse, contact.point - body.global_position)
++			if body is AuroraProbe:
++				body.contact_with_otis(contact.direction * impulse, contact.point, delta)
++			else:
++				body.apply_impulse(contact.direction * impulse, contact.point - body.global_position)
+@@ -48 +51 @@ static func apply(actor: OtisController, approach: Vector3, delta: float, platfo
+-static func apply_weight(actor: OtisController) -> void:
++static func apply_weight(actor: OtisController, delta: float) -> void:
+@@ -61 +64 @@ static func apply_weight(actor: OtisController) -> void:
+-		apply_support_force(actor, hit.collider, hit.position)
++		apply_support_force(actor, hit.collider, hit.position, delta)
+@@ -68 +71 @@ static func apply_weight(actor: OtisController) -> void:
+-				apply_support_force(actor, slide.get_collider(contact), slide.get_position(contact))
++				apply_support_force(actor, slide.get_collider(contact), slide.get_position(contact), delta)
+@@ -72 +75 @@ static func apply_weight(actor: OtisController) -> void:
+-static func apply_support_force(actor: OtisController, support: Object, point: Vector3) -> void:
++static func apply_support_force(actor: OtisController, support: Object, point: Vector3, delta: float) -> void:
+@@ -80 +83,5 @@ static func apply_support_force(actor: OtisController, support: Object, point: V
+-	body.apply_force(-actor.up_direction * actor.supporting_load_kg() * actor.gravity, point - body.global_position)
++	var load_force := -actor.up_direction * actor.supporting_load_kg() * actor.gravity
++	if body is AuroraProbe:
++		body.contact_with_otis(load_force * delta, point, delta)
++	else:
++		body.apply_force(load_force, point - body.global_position)
+@@ -107 +114 @@ static func eligible(body: RigidBody3D, member: InteractableObject) -> bool:
+-	return member == body and member.mobility() != ObjectDefinition.Mobility.FIXED
++	return member == body and (member is AuroraProbe or member.mobility() != ObjectDefinition.Mobility.FIXED)
+diff --git a/scripts/locomotion/otis_locomotion.gd b/scripts/locomotion/otis_locomotion.gd
+index 4dfda1e..e679c07 100644
+--- a/scripts/locomotion/otis_locomotion.gd
++++ b/scripts/locomotion/otis_locomotion.gd
+@@ -4,0 +5,2 @@ signal feedback(message: String)
++signal jumped
++signal landed(impact_speed: float)
+@@ -170,0 +173 @@ func request_jump() -> bool:
++	jumped.emit()
+@@ -213,0 +217,2 @@ func tick(delta: float) -> void:
++	var airborne_before := not actor.is_on_floor()
++	var impact_speed := -actor.velocity.y
+@@ -216 +221,3 @@ func tick(delta: float) -> void:
+-		ContactPush.apply_weight(actor)
++		if airborne_before:
++			landed.emit(impact_speed)
++		ContactPush.apply_weight(actor, delta)

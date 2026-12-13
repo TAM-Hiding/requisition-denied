@@ -1,0 +1,119 @@
+{
+  "profile": "Qwen3-0.6B Q4_K_M",
+  "threads": 2,
+  "context": 1024,
+  "fresh": [
+    {
+      "jobs": [
+        {
+          "case": "A seated joint",
+          "wall_s": 24.973,
+          "cpu_s": 18.99,
+          "raw": "{\"dialogue\":\"At least one fastener is installed in the assembly.\",\"speak\":true,\"mood\":\"skeptical\",\"observation_id\":\"obs-1\"}",
+          "schema_valid": true
+        }
+      ],
+      "load_s": 2.523,
+      "load_cpu_s": 1.23,
+      "after_first_kib": {
+        "VmHWM": 893108,
+        "VmRSS": 893108
+      },
+      "exit": 0
+    },
+    {
+      "jobs": [
+        {
+          "case": "A crane service",
+          "wall_s": 16.53,
+          "cpu_s": 10.38,
+          "raw": "{\"dialogue\":\"I can appreciate the service work.\",\"speak\":true,\"mood\":\"neutral\",\"observation_id\":\"obs-2\"}",
+          "schema_valid": true
+        }
+      ],
+      "load_s": 2.654,
+      "load_cpu_s": 1.18,
+      "after_first_kib": {
+        "VmHWM": 880460,
+        "VmRSS": 880460
+      },
+      "exit": 0
+    },
+    {
+      "jobs": [
+        {
+          "case": "A second crane service",
+          "wall_s": 15.907,
+          "cpu_s": 13.9,
+          "raw": "{\"dialogue\":\"That repair looks promising.\",\"speak\":true,\"mood\":\"skeptical\",\"observation_id\":\"obs-3\"}",
+          "schema_valid": true
+        }
+      ],
+      "load_s": 1.293,
+      "load_cpu_s": 0.77,
+      "after_first_kib": {
+        "VmHWM": 880932,
+        "VmRSS": 880932
+      },
+      "exit": 0
+    },
+    {
+      "jobs": [
+        {
+          "case": "A repair after an observed impact",
+          "wall_s": 11.272,
+          "cpu_s": 10.61,
+          "raw": "{\"dialogue\":\"I can appreciate the service work.\",\"speak\":true,\"mood\":\"skeptical\",\"observation_id\":\"obs-4\"}",
+          "schema_valid": true
+        }
+      ],
+      "load_s": 1.322,
+      "load_cpu_s": 0.7,
+      "after_first_kib": {
+        "VmHWM": 881112,
+        "VmRSS": 881112
+      },
+      "exit": 0
+    }
+  ],
+  "resident": {
+    "jobs": [
+      {
+        "case": "A seated joint",
+        "wall_s": 11.336,
+        "cpu_s": 11.78,
+        "raw": "{\"dialogue\":\"At least one fastener is installed in the assembly.\",\"speak\":true,\"mood\":\"skeptical\",\"observation_id\":\"obs-1\"}",
+        "schema_valid": true
+      },
+      {
+        "case": "A crane service",
+        "wall_s": 4.472,
+        "cpu_s": 7.18,
+        "raw": "{\"dialogue\":\"I can appreciate the service work.\",\"speak\":true,\"mood\":\"neutral\",\"observation_id\":\"obs-2\"}",
+        "schema_valid": true
+      },
+      {
+        "case": "A second crane service",
+        "wall_s": 4.76,
+        "cpu_s": 7.95,
+        "raw": "{\"dialogue\":\"That repair looks promising.\",\"speak\":true,\"mood\":\"skeptical\",\"observation_id\":\"obs-3\"}",
+        "schema_valid": true
+      },
+      {
+        "case": "A repair after an observed impact",
+        "wall_s": 5.182,
+        "cpu_s": 8.04,
+        "raw": "{\"dialogue\":\"I can appreciate the service work.\",\"speak\":true,\"mood\":\"skeptical\",\"observation_id\":\"obs-4\"}",
+        "schema_valid": true
+      }
+    ],
+    "load_s": 1.617,
+    "load_cpu_s": 0.75,
+    "after_first_kib": {
+      "VmHWM": 893104,
+      "VmRSS": 893104
+    },
+    "idle_cpu_s_per_second": 0.0,
+    "exit": 0
+  }
+}

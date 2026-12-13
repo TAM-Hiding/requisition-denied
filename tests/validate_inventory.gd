@@ -59,8 +59,8 @@ func run() -> void:
 	check(eq.equip_item(wrench).ok and eq.held_item() == wrench and container.items().is_empty()
 		and wrench.equipment_owner == eq and wrench.storage_owner == null, "Equipping removes container ownership")
 	check(not eq.equip_item(wrench).ok and not eq.pick_up(wrench).ok, "Repeated equipment requests cannot duplicate references")
-	check(is_equal_approx(actor.carrying_loads().total, wrench.mass), "Equipment mass is counted once")
-	check(eq.stow().ok and is_equal_approx(actor.carrying_loads().total, wrench.mass), "Stowing preserves total carried mass")
+	check(is_equal_approx(actor.carrying_loads().total, wrench.mass + eq.workshop.thigh_socket.mass), "Equipment mass is counted once")
+	check(eq.stow().ok and is_equal_approx(actor.carrying_loads().total, wrench.mass + eq.workshop.thigh_socket.mass), "Stowing preserves total carried mass")
 	check(wrench.get_instance_id() == identity, "Item identity survives equipment and inventory transfers")
 	check(notifications[0] == 3, "Container listeners see one notification per completed storage transaction")
 	var no_tree := InteractableObject.new()
@@ -154,10 +154,23 @@ func run() -> void:
 		and not wrench.freeze and wrench.collision_layer == 1 and wrench.get_instance_id() == identity,
 		"Clear retrieval restores the original physical body")
 	wrench.global_position = Vector3(4, 2, 3)
+	# The enclosing blocker can displace the eye. Let camera recovery finish
+	# before placing the thin target and the edge obstruction relative to it.
+	for tick in Engine.physics_ticks_per_second:
+		if actor.camera.position.distance_to(actor.locomotion.tuning.standing_eye) < 0.005:
+			break
+		await physics_frame
 	var wide := item(facility, "Wide_retrieval_fixture", Vector3(0.4, 0.1, 0.2), 0.2)
 	wide.global_position = actor.camera.global_position + Vector3.FORWARD * 1.6
 	await frames(3)
-	check(InteractionService.new().request(&"store", actor, actor.camera, wide, actor.interaction_distance, actor.knowledge).ok,
+	var service := InteractionService.new()
+	actor.camera.look_at(wide.global_position + Vector3.RIGHT * 0.6)
+	check(not service.request(&"store", actor, actor.camera, wide, actor.interaction_distance, actor.knowledge).ok
+		and wide.state == InteractableObject.State.WORLD and wide.storage_owner == null and not container.contains(wide),
+		"Storage outside the aim ray preserves world ownership")
+	actor.camera.look_at(wide.global_position)
+	check(service.request(&"store", actor, actor.camera, wide, actor.interaction_distance, actor.knowledge).ok
+		and wide.storage_owner == container and container.contains(wide),
 		"World storage works through the normal contextual action permission gate")
 	var edge := StaticBody3D.new()
 	var edge_shape := CollisionShape3D.new()
@@ -168,12 +181,17 @@ func run() -> void:
 	edge.global_position = actor.camera.global_position + Vector3(0.15, 0, -0.30)
 	await frames(3)
 	var routed := eq.retrieve(wide)
-	check(routed.ok or container.contains(wide),
-		"An obstructed drop either finds a safe alternate arc or retains the item")
+	if routed.ok:
+		check(wide.state == InteractableObject.State.WORLD and wide.storage_owner == null and not container.contains(wide),
+			"An alternate drop route releases the item to the world")
+	else:
+		check(wide.state == InteractableObject.State.STOWED and wide.storage_owner == container and container.contains(wide),
+			"An obstructed drop retains the item and its ownership")
 	edge.queue_free()
 	await frames()
 	if routed.ok:
 		eq.store_world(wide)
+	check(wide.storage_owner == container and container.contains(wide), "Item remains available for the clear-route test")
 	check(eq.retrieve(wide).ok, "Retrieval resumes when the edge obstruction clears")
 	wide.queue_free()
 	# A non-equippable entry precedes the tool while a separate workpiece
@@ -224,9 +242,9 @@ func run() -> void:
 	screen.route(rotate)
 	screen._process(0.5)
 	check(screen.preview.pivot.rotation.y < -0.1 and actor.global_transform == pose, "Q rotates only the preview")
+	check(screen.bag.active and not screen.grid_scroll.visible, "Inventory defaults to Bag View with a collapsed grid")
 	screen.collapse.pressed.emit()
-	check(not screen.grid_scroll.visible, "Inventory grid collapses without modifying contents")
-	screen.collapse.pressed.emit()
+	check(screen.bag.active and screen.grid_scroll.visible, "Item grid expands alongside Bag View")
 	check(screen.grid.get_child_count() == container.items().size() and screen.grid.get_child_count() > 8,
 		"The scrollable grid has one entry per object without a fixed slot limit")
 	var count := tool.rounds.size()

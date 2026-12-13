@@ -1,5 +1,7 @@
 extends SceneTree
 
+const SHARED_PROPERTIES := {"drawing": "A-123", "inspection": {"finish": "brass", "revision": 2}}
+
 var checks := 0
 var failures := 0
 
@@ -91,6 +93,32 @@ func codec_checks() -> void:
 	check(elevated.ok and elevated.records == records,
 		"Schema version one round-trips an elevated base and custom rotation without rounding")
 
+func encode_repeatedly(records: Array[Dictionary], expected: String, gate: Semaphore) -> bool:
+	gate.wait()
+	for iteration in 200:
+		if LayoutStorage.encode(records) != expected:
+			return false
+	return true
+
+func parallel_codec_check() -> void:
+	var first := sample()
+	var second := sample()
+	first[0].properties = SHARED_PROPERTIES
+	second[0].properties = SHARED_PROPERTIES
+	second[0].name = "Competing writer"
+	var first_json := LayoutStorage.encode(first)
+	var second_json := LayoutStorage.encode(second)
+	var gate := Semaphore.new()
+	var a := Thread.new()
+	var b := Thread.new()
+	var started_a := a.start(encode_repeatedly.bind(first, first_json, gate))
+	var started_b := b.start(encode_repeatedly.bind(second, second_json, gate))
+	gate.post()
+	gate.post()
+	var correct_a: bool = a.wait_to_finish() if started_a == OK else false
+	var correct_b: bool = b.wait_to_finish() if started_b == OK else false
+	check(correct_a and correct_b, "Concurrent encoders preserve shared nested properties and unit labels")
+
 func file_checks() -> void:
 	var directory := "user://rd-layout-test-" + Crypto.new().generate_random_bytes(8).hex_encode()
 	if DirAccess.make_dir_absolute(directory) != OK:
@@ -137,6 +165,7 @@ func file_checks() -> void:
 
 func run() -> void:
 	codec_checks()
+	parallel_codec_check()
 	file_checks()
 	print("RD-014B layout storage: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

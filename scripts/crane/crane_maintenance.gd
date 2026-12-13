@@ -47,10 +47,24 @@ func register_impact(axis: StringName, side: int, speed: float) -> bool:
 		var broken := index == 0 or (index > 1 and random.randf() < 0.28)
 		component(affected[index]).apply_damage(
 			MaintenanceComponent.Condition.BROKEN if broken else MaintenanceComponent.Condition.DAMAGED, fault)
-	var event := {"axis": axis, "side": side, "speed": speed, "components": affected, "fault": fault}
+	# Keep history portable in memory too; the signal and the journal share one
+	# representation, including events appended after loading an older journal.
+	var members: Array[String] = []
+	for id in affected:
+		members.append(String(id))
+	var event := {"axis": String(axis), "side": side, "speed": speed, "components": members, "fault": fault}
 	events.append(event)
 	event_recorded.emit(event.duplicate(true))
 	return true
+
+func restore_history(saved: Array) -> void:
+	events.clear()
+	for event: Dictionary in saved:
+		var members: Array[String] = []
+		for id in event.components:
+			members.append(String(id))
+		events.append({"axis": String(event.axis), "side": int(event.side), "speed": float(event.speed),
+			"components": members, "fault": String(event.fault)})
 
 func motion_allowed(axis: StringName, direction: float) -> bool:
 	if components.is_empty():

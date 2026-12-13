@@ -1,7 +1,7 @@
 class_name TerminalDisplay
 extends MarginContainer
 ## The UI lives in the workstation's screen texture, including its focus targets.
-const SECTIONS := ["Messages", "Requisitions", "Inventory", "Records", "Settings"]
+const SECTIONS := ["Messages", "Requisitions", "Inventory", "Records", "Settings", "Checkpoint"]
 const PHOSPHOR := Color("a8d5a3")
 var session: AdministrativeSession
 var actor: OtisController
@@ -133,6 +133,8 @@ func set_active(active: bool) -> void:
 				break
 
 func show_section(value: String) -> void:
+	if is_instance_valid(actor) and section != value and is_visible_in_tree():
+		FacilitySound.play(actor,&"interface",0.65)
 	if value not in SECTIONS:
 		return
 	section = value
@@ -143,6 +145,7 @@ func show_section(value: String) -> void:
 	entries.clear()
 	entries.visible = value in ["Messages", "Requisitions", "Records"]
 	submit_button.hide()
+	submit_button.text = "SUBMIT REQUEST"
 	settings_panel.visible = value == "Settings"
 	detail.visible = value != "Settings"
 	match value:
@@ -161,6 +164,10 @@ func show_section(value: String) -> void:
 			detail.text = "OTIS / INSPECTION RECORDS\n\n" + ("No objects inspected." if entries.item_count == 0 else "Select an inspected object.")
 		"Settings":
 			settings_panel.refresh()
+		"Checkpoint":
+			detail.text = actor.get_parent().world_status()
+			submit_button.text = "SAVE FACILITY STATE"
+			submit_button.show()
 	_update_footer()
 
 func _add_entry(label: String, metadata: Variant) -> void:
@@ -206,6 +213,11 @@ func _select_entry(index: int) -> void:
 			detail.text = "%s\n\n%s" % [_selected, "\n\n".join(notes)]
 
 func _submit() -> void:
+	if section == "Checkpoint":
+		detail.text = "SAVING FACILITY STATE"
+		submit_button.disabled = true
+		save_world.call_deferred()
+		return
 	if section != "Requisitions" or not (_selected is StringName):
 		return
 	_request_result = session.submit(_selected, terminal_id)
@@ -216,6 +228,12 @@ func _submit() -> void:
 	_show_request(_request_result)
 	submit_button.hide()
 	entries.grab_focus()
+
+func save_world() -> void:
+	var report: String = actor.get_parent().save_world()
+	if section == "Checkpoint":
+		detail.text = report
+	submit_button.disabled = false
 
 func _show_request(request: Dictionary) -> void:
 	detail.text = "%s\n\nREFERENCE  %s\nSTATUS     %s\n\n%s" % [

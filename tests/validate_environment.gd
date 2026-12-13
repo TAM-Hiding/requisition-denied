@@ -113,7 +113,7 @@ func run() -> void:
 	place(weight, Vector3(4.4, 0.13, 2.1))
 	actor.global_position = center + Vector3.UP * 0.01
 	await frames(38)
-	check(is_equal_approx(plate.measured_kg, actor.body_mass_kg) and controller.input_active, "Otis loads plate using explicit body mass")
+	check(is_equal_approx(plate.measured_kg, actor.body_mass_kg + actor.equipment.workshop.thigh_socket.mass) and controller.input_active, "Otis loads plate using explicit body mass")
 	actor.global_position = Vector3(0, 0.01, 4)
 	await frames(5)
 	var source := EnvironmentalSignal.new()

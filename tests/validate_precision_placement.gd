@@ -65,7 +65,7 @@ func run() -> void:
 	placement.set_rotating(true)
 	placement.rotate_from_mouse(Vector2(25, 0))
 	await frames(5)
-	var response := PrecisionPlacement.response_factor(wrench.mass, placement.lift_capacity())
+	var response := PrecisionPlacement.response_factor(wrench.mass, placement.manipulation_capacity())
 	var expected_turn := asin(25 * placement.rotation_sensitivity * response)
 	var expected_basis := Basis(actor.camera.global_basis.y, expected_turn) * before.basis
 	check(wrench.global_basis.is_equal_approx(expected_basis), "Horizontal drag turns about camera up")

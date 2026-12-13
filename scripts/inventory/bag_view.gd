@@ -6,6 +6,7 @@ signal dump_requested
 signal drag_drop_requested(item: InteractableObject)
 signal manipulation_changed(text: String)
 @export var tuning: SatchelTuning = preload("res://data/inventory/satchel_tuning.tres")
+var sound_source: Node3D
 var container: InventoryContainer
 var interior: ContainerInterior
 var simulation: SubViewport
@@ -18,10 +19,12 @@ var view_yaw := 0.0
 var view_tilt := 0.25
 var bag_angle := 0.0
 var dumping := false
+var allow_dump := true
 var inversion_time := 0.0
 var _rmb_pending := false
 var _rmb_consumed := false
 var _rmb_elapsed := 0.0
+var right_moved := false
 var _press_point := Vector2.ZERO
 var _press_hit := {}
 var _dragging := false
@@ -35,7 +38,12 @@ func open() -> String:
 		return ""
 	if not is_instance_valid(container) or not container.accessible or container.definition == null:
 		return "Container inaccessible."
-	if not container.initialize_packing():
+	# Preserve the arrangement left by physical searching or world restoration.
+	var tolerance := ContainerInterior.packing_tolerance(get_viewport().find_world_3d())
+	var needs_packing := container.records().any(func(record: InventoryItem) -> bool:
+		return not record.packed or not ContainerPacking.inside(ContainerPacking.bounds(record, record.internal_pose),
+			container.definition.packing_dimensions(), tolerance))
+	if needs_packing and not container.initialize_packing():
 		return "Existing contents have no safe arrangement. Grid access remains available."
 	simulation = SubViewport.new()
 	simulation.size = Vector2i(900, 650)
@@ -53,6 +61,7 @@ func open() -> String:
 		return "Container interior scene must provide ContainerInterior."
 	interior = scene
 	interior.container = container
+	interior.sound_source = sound_source
 	interior.exit_clearance = tuning.exit_clearance
 	world.add_child(interior)
 	camera = Camera3D.new()
@@ -103,6 +112,10 @@ func update_camera() -> void:
 	var focus := Vector3(0, envelope.y * 0.35, 0)
 	var tilt := clampf(view_tilt, 0.08, 0.65)
 	var distance := maxf(envelope.x, envelope.z) * 1.5
+	if is_instance_valid(interior.case_model) and interior.case_model.has_node("LidHinge"):
+		# Include the upright lid without lowering the camera behind the front lip.
+		focus += Vector3(0, envelope.z * 0.29, -envelope.z * 0.19)
+		distance = maxf(distance, (envelope.y + envelope.z) * 2.25)
 	camera.position = focus + Vector3(sin(view_yaw) * sin(tilt), cos(tilt), cos(view_yaw) * sin(tilt)) * distance
 	camera.look_at(focus)
 
@@ -125,6 +138,13 @@ func end_drag() -> void:
 	if is_instance_valid(interior):
 		interior.end_drag()
 
+func take_pointer_transfer() -> InteractableObject:
+	if not _dragging or not is_instance_valid(interior):
+		return null
+	var item := interior.drag_item
+	end_drag()
+	return item
+
 func finish_pointer_drag() -> void:
 	var was_dragging := _dragging
 	_dragging = false
@@ -139,9 +159,9 @@ func release_held() -> void:
 		end_drag()
 
 func release_right(open_context := true) -> void:
-	if _rmb_pending and not _rmb_consumed and open_context and not _press_hit.is_empty():
+	if _rmb_pending and not _rmb_consumed and open_context and not right_moved and not _press_hit.is_empty():
 		var item := _press_hit.get("item") as InteractableObject
-		if container.contains(item):
+		if container.contains(item) and interior.pick(camera, cursor).get("item") == item:
 			select(item)
 			context_requested.emit(item)
 	_rmb_pending = false
@@ -166,13 +186,13 @@ func advance_gestures(delta: float) -> void:
 				return
 			interior.begin_plow(_press_hit.position + _press_hit.normal * 0.028)
 			update_pointer_target()
-	if orbiting:
+	if orbiting and allow_dump:
 		bag_angle = clampf(view_tilt - 0.65, 0.0, PI)
 	elif bag_angle > 0:
 		bag_angle = move_toward(bag_angle, 0.0, delta * 3.0)
 		view_tilt = 0.65 + bag_angle
 	update_bag_orientation()
-	if opening_direction().dot(Vector3.UP) <= cos(deg_to_rad(tuning.inversion_degrees)):
+	if allow_dump and opening_direction().dot(Vector3.UP) <= cos(deg_to_rad(tuning.inversion_degrees)):
 		inversion_time += delta
 		if inversion_time >= tuning.inversion_dwell and not container.items().is_empty():
 			dumping = true
@@ -281,11 +301,13 @@ func _gui_input(event: InputEvent) -> void:
 			if event.pressed:
 				_dragging = false
 				_rmb_pending = true
+				right_moved = false
 				_rmb_consumed = false
 				_rmb_elapsed = 0
 				_press_point = cursor
 				_press_hit = interior.pick(camera, cursor)
 			else:
+				right_moved = right_moved or cursor.distance_to(_press_point) >= tuning.plow_motion_pixels
 				release_right()
 			accept_event()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
@@ -305,10 +327,12 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 	elif event is InputEventMouseMotion:
 		cursor = event.position
+		if _rmb_pending and cursor.distance_to(_press_point) >= tuning.plow_motion_pixels:
+			right_moved = true
 		queue_redraw()
 		if orbiting:
 			view_yaw += event.relative.x * 0.006
-			view_tilt = clampf(view_tilt + event.relative.y * 0.006, 0.08, PI + 0.65)
+			view_tilt = clampf(view_tilt + event.relative.y * 0.006, 0.08, PI + 0.65 if allow_dump else 0.85)
 			update_camera()
 		elif bag_angle <= 0.001:
 			var hit := interior.pick(camera, cursor)

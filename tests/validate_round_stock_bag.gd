@@ -65,7 +65,6 @@ func setup(indices: Array[int], with_tool := false) -> void:
 		check(equipment.pick_up(tool).ok, "Real Uni-Bolt equips before storage transfer")
 		items.append(tool)
 	screen.show_inventory(facility.get_node("InteractionUI").hud)
-	screen.toggle_view()
 	if with_tool:
 		screen.selected = items.back()
 		screen.perform_action(1)

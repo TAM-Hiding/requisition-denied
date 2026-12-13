@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="ObjectDefinition" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="ObjectDefinition" load_steps=6 format=3]
 [ext_resource type="Script" path="res://scripts/world/object_definition.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/player/held_item_profile.gd" id="2"]
+[ext_resource type="Resource" path="res://data/grips/wrench.tres" id="3"]
 [sub_resource type="BoxShape3D" id="Envelope"]
 size = Vector3(0.14, 0.1, 0.39)
 [sub_resource type="Resource" id="HeldProfile"]
@@ -14,5 +15,7 @@ description = "A small steel service wrench. Stamped on the handle: RETURN TO AU
 mass_kg = 0.6
 condition = "Intact"
 mobility = 2
+grip = ExtResource("3")
 held_profile = SubResource("HeldProfile")
 available_actions = Array[StringName]([&"inspect"])
+properties = {"workshop_kind": &"wrench"}

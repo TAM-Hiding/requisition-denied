@@ -3,9 +3,12 @@ extends Node3D
 ## Temporary physics representations. The records retain gameplay ownership.
 const PLOW_ACCELERATION := 6.0
 const PLOW_SPEED := 0.45
+var sound_source: Node3D
+var _next_rummage := 0
 var container: InventoryContainer
 var proxies: Dictionary = {}
 var safe_poses: Dictionary = {}
+var case_model: Node3D
 var walls: Array[Node3D] = []
 var pusher: AnimatableBody3D
 var lid: StaticBody3D
@@ -23,20 +26,25 @@ var selected: InteractableObject
 var _highlight: StandardMaterial3D
 var _contact_shape: SphereShape3D
 
+## The interior simulator and restored poses use the same allowance for resting contacts.
+static func packing_tolerance(world: World3D) -> float:
+	if world.direct_space_state.get_class() == "JoltPhysicsDirectSpaceState3D":
+		return 0.004 + clampf(ProjectSettings.get_setting("physics/jolt_physics_3d/simulation/penetration_slop", 0.0), 0.0, 0.02)
+	return 0.004
+
 func _ready() -> void:
 	extent = container.definition.packing_dimensions()
-	# This is an escape guard, not a second contact solver. Jolt may retain
-	# shallow resting penetration within its configured slop. Resetting such
-	# contacts here erases newly submitted drag/plow impulses every frame.
-	if get_world_3d().direct_space_state.get_class() == "JoltPhysicsDirectSpaceState3D":
-		containment_tolerance += clampf(ProjectSettings.get_setting(
-			"physics/jolt_physics_3d/simulation/penetration_slop", 0.0), 0.0, 0.02)
+	containment_tolerance = packing_tolerance(get_world_3d())
 	_contact_shape = SphereShape3D.new()
 	_contact_shape.radius = 0.028
 	_highlight = StandardMaterial3D.new()
 	_highlight.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_highlight.albedo_color = Color(0.45, 0.85, 0.76, 0.25)
 	_highlight.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var carrier := container.get_parent() as PhysicalContainer
+	if carrier != null and carrier.case_model != null:
+		case_model = carrier.make_search_model()
+		add_child(case_model)
 	make_boundary(Vector3(extent.x + 0.06, 0.03, extent.z + 0.06), Vector3(0, -0.015, 0), true)
 	for sign_value in [-1.0, 1.0]:
 		make_boundary(Vector3(0.03, extent.y, extent.z + 0.06),
@@ -71,8 +79,9 @@ func make_boundary(size: Vector3, at: Vector3, visible_shell: bool) -> void:
 	body.add_child(shape)
 	body.position = at
 	add_child(body)
-	if visible_shell:
-		var segments := 3 if size.x > size.z and size.y > 0.05 else 1
+	if visible_shell and case_model == null:
+		var flexible := container.definition.interior_style in [&"satchel", &"pouch"]
+		var segments := 3 if flexible and size.x > size.z and size.y > 0.05 else 1
 		for segment in segments:
 			make_wall_panel(size, at, segment, segments)
 
@@ -86,12 +95,25 @@ func make_wall_panel(size: Vector3, at: Vector3, segment: int, segments: int) ->
 		wall.set_meta(&"rest_position", wall.position)
 		wall.set_meta(&"long_face", segments > 1)
 		var material := StandardMaterial3D.new()
-		material.albedo_color = Color("#625d46")
+		var style := container.definition.interior_style
+		material.albedo_color = Color({"satchel": "#625d46", "pouch": "#455845", "box": "#5c7075",
+			"bin": "#52636e", "parts_box": "#596650", "toolbox": "#42656d", "crate": "#5f6456"}.get(String(style), "#5c7075"))
+		if style not in [&"satchel", &"pouch"]:
+			material.metallic = 0.25
 		material.roughness = 0.95
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		wall.material_override = material
+		var pouch := container.get_parent() as WorkshopWearable
+		wall.material_override = pouch.fabric if pouch != null and pouch.fabric != null else material
+		if pouch != null and pouch.webbing_visual != null and segments == 3 and segment == 1 and at.z > extent.z*0.5:
+			# Mount the original strip to the center front pleat so it follows the canvas.
+			var trim := pouch.webbing_visual.duplicate(0) as Node3D
+			trim.name = "PouchWebbing"
+			trim.position = Vector3(0, pouch.webbing_visual.position.y, size.z * 0.5 + 0.003)
+			wall.add_child(trim)
 		add_child(wall)
 		walls.append(wall)
+		if style not in [&"satchel", &"pouch"]:
+			return
 		for index in 4:
 			var seam := MeshInstance3D.new()
 			seam.mesh = BoxMesh.new()
@@ -135,7 +157,8 @@ func make_proxy(record: InventoryItem) -> void:
 func pick(camera: Camera3D, point: Vector2) -> Dictionary:
 	var start := camera.project_ray_origin(point)
 	var direction := camera.project_ray_normal(point)
-	var query := PhysicsRayQueryParameters3D.create(start, start + direction * 3.0, 1)
+	var mask := 1 if container.definition.interior_style == &"satchel" else 1 | 4
+	var query := PhysicsRayQueryParameters3D.create(start, start + direction * 3.0, mask)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return {}
@@ -215,6 +238,13 @@ func contained(box: AABB, item: InteractableObject) -> bool:
 		envelope.y += box.size.y + exit_clearance + 0.08
 	return ContainerPacking.inside(box, envelope, containment_tolerance)
 
+func rummage(strength: float) -> void:
+	var frame := Engine.get_physics_frames()
+	if not is_instance_valid(sound_source) or frame < _next_rummage:
+		return
+	FacilitySound.play(sound_source, &"rummage", clampf(strength, 0.25, 0.60))
+	_next_rummage = frame + ceili(0.34 * Engine.physics_ticks_per_second)
+
 func _physics_process(delta: float) -> void:
 	if is_instance_valid(drag_item) and proxies.has(drag_item):
 		var body: RigidBody3D = proxies[drag_item]
@@ -228,6 +258,10 @@ func _physics_process(delta: float) -> void:
 			extent.z / 2) - relative_max - Vector3.ONE * 0.003
 		drag_goal = drag_goal.clamp(low, high)
 		var desired := ((drag_goal - body.position) * 9.0).limit_length(0.45)
+		if not returning and desired.length_squared() > 0.03 and body.linear_velocity.length_squared() > 0.01:
+			var contact_state := PhysicsServer3D.body_get_direct_state(body.get_rid())
+			if contact_state != null and contact_state.get_contact_count() > 0:
+				rummage(body.linear_velocity.length())
 		var change := (desired - body.linear_velocity).limit_length(12.0 * delta)
 		body.apply_central_impulse((change + Vector3.UP * 9.8 * delta) * body.mass)
 	if plowing:
@@ -264,6 +298,8 @@ func _physics_process(delta: float) -> void:
 					maxf(0.0, PLOW_SPEED - body.linear_velocity.dot(direction)))
 				var impulse := direction * body.mass * change
 				body.apply_impulse(impulse, contact.point - body.global_position)
+				if impulse.length() > 0.003:
+					rummage(push.length() / delta)
 			motion -= contact.normal * minf(0.0, motion.dot(contact.normal))
 		pusher.position += motion * fractions[0]
 	for source in proxies:
@@ -289,6 +325,8 @@ func _physics_process(delta: float) -> void:
 		var box := ContainerPacking.bounds(InventoryItem.from_body(drag_item), proxies[drag_item].transform)
 		if box.end.y <= extent.y - 0.001:
 			end_drag(true)
+	if not is_instance_valid(container) or container.definition.interior_style not in [&"satchel", &"pouch"]:
+		return
 	for wall in walls:
 		var rest: Vector3 = wall.get_meta(&"rest_position")
 		var offset := Vector3.ZERO

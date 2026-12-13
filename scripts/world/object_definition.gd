@@ -3,6 +3,7 @@ extends Resource
 ## Authoritative properties; never store actor knowledge on this resource.
 enum Mobility { FIXED, MOVABLE, CARRYABLE }
 @export var equipment_slots: Array[StringName] = []
+@export var grip: EquipmentGrip
 @export var held_profile: HeldItemProfile
 @export var mobility: Mobility = Mobility.FIXED
 @export var object_id: StringName

@@ -22,6 +22,8 @@ static func local_bounds(item: InteractableObject) -> AABB:
 ## Compose the pose before taking bounds. Rotating an already merged AABB
 ## invents corners in cylinders, convex stock and empty compound-body space.
 static func bounds(record: InventoryItem, pose: Transform3D) -> AABB:
+	if record.planned_envelope.has_volume():
+		return pose * record.planned_envelope
 	var result := AABB()
 	var initialized := false
 	var scale_basis := Basis.from_scale(record.body.global_basis.get_scale().abs())
@@ -87,7 +89,8 @@ static func find_pose(record: InventoryItem, envelope: Vector3, occupied: Array[
 	var attempts := 0
 	for angles: Vector3 in ROTATIONS:
 		var rotation := Basis.from_euler(angles)
-		var rotated: AABB = Transform3D(rotation, Vector3.ZERO) * local_bounds(record.body)
+		var local := record.planned_envelope if record.planned_envelope.has_volume() else local_bounds(record.body)
+		var rotated: AABB = Transform3D(rotation, Vector3.ZERO) * local
 		for y in ys:
 			for z in zs:
 				for x in xs:

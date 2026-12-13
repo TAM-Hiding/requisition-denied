@@ -33,6 +33,16 @@ func run() -> void:
 		"The visual rig adds no gameplay collision bodies")
 	check(not rig.visible and actor.camera.is_current(), "The first-person camera is clear on startup")
 	check_handedness(rig)
+	var tested_covers := 0
+	for child in rig.core.get_children():
+		if child is MeshInstance3D and child.mesh is ArrayMesh:
+			var arrays: Array = child.mesh.surface_get_arrays(0)
+			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+			check(uvs.size() == arrays[Mesh.ARRAY_VERTEX].size() and tangents.size() == 4 * uvs.size(),
+				"Formed metal cover supports the shared normal-mapped finish")
+			tested_covers += 1
+	check(tested_covers > 0,"Character finish test covers real chassis geometry")
 	var before := actor.global_transform
 	var look := actor.camera.transform
 	var chassis := actor.chassis
@@ -48,6 +58,12 @@ func run() -> void:
 	var hand: Node3D = rig.limbs[1].hand
 	var grip := hand.get_node("PrimaryGrip") as Marker3D
 	var alignment := hand.get_node("ToolAlignment") as Marker3D
+	var palm_back := hand.get_node("BackPlate") as MeshInstance3D
+	check((palm_back.mesh as BoxMesh).size.is_equal_approx(Vector3(0.065, 0.048, 0.016) * 1.12)
+		and grip.position.is_equal_approx(Vector3(0, -0.081, -0.036) * 1.12)
+		and hand.global_basis.get_scale().is_equal_approx(Vector3.ONE)
+		and rig.limbs[1].forearm.get_node("WristConnection").position == Vector3(0, -0.31, 0),
+		"The larger palm and grip landmarks retain the independent forearm and tool size")
 	var grip_transform := grip.global_transform
 	var gun_transform := tool.global_transform
 	check(not rig.display_meshes.is_empty() and rig.displayed_item == tool, "The hand carries a visual projection of the equipped tool")
@@ -70,12 +86,10 @@ func run() -> void:
 	actor.velocity = Vector3.ZERO
 	actor.set_tool_aiming(true)
 	rig.animate(1.0, true, false)
-	var pitch := clampf(actor.camera.rotation.x, -0.32, 0.38) - float(rig.limbs[1].shoulder.rotation.x) \
-		- float(rig.limbs[1].forearm.rotation.x)
-	check(hand.basis.is_equal_approx(Basis(Vector3.RIGHT, clampf(pitch, -0.70, 0.70)))
-		and grip.transform == Transform3D(Basis.IDENTITY, Vector3(0, -0.091, -0.035))
-		and alignment.transform == grip.transform,
-		"Aiming bounds wrist flexion while preserving the exact grip sockets")
+	check(hand.basis.is_equal_approx(WayfarerRig.occupied_wrist())
+		and grip.basis.is_equal_approx(EquipmentGrip.HAND_IN_TOOL_FRAME.inverse())
+		and alignment.transform == grip.transform and (hand.basis * Vector3.UP).dot(Vector3.UP) > 0.999,
+		"Aiming keeps the wrist inline with the forearm and shares the tool alignment across both sockets")
 	actor.set_tool_aiming(false)
 	actor.view_camera.set_orbiting(false)
 	check(actor.camera.is_current() and not rig.visible and rig.display_meshes.is_empty()

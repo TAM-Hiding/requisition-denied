@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="coating" cx=".43" cy=".39" r=".65">
+      <stop offset="0" stop-color="#43878f" stop-opacity=".43"/>
+      <stop offset=".29" stop-color="#498f98" stop-opacity=".39"/>
+      <stop offset=".53" stop-color="#77bcc4" stop-opacity=".13"/>
+      <stop offset=".73" stop-color="#3d7a86" stop-opacity=".22"/>
+      <stop offset=".90" stop-color="#20434f" stop-opacity=".57"/>
+      <stop offset="1" stop-color="#122f39" stop-opacity=".73"/>
+    </radialGradient>
+    <radialGradient id="element">
+      <stop offset="0" stop-color="#346571" stop-opacity=".31"/>
+      <stop offset=".75" stop-color="#458492" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#30606c" stop-opacity=".39"/>
+    </radialGradient>
+  </defs>
+  <circle cx="128" cy="128" r="128" fill="url(#coating)"/>
+  <circle cx="128" cy="128" r="63" fill="url(#element)"/>
+  <g fill="none" stroke="#234955">
+    <circle cx="128" cy="128" r="110" stroke-width="2" opacity=".28"/>
+    <circle cx="128" cy="128" r="101" stroke-width="1" opacity=".23"/>
+    <circle cx="128" cy="128" r="67" stroke-width="1" opacity=".2"/>
+  </g>
+  <path d="M49 190a102 102 0 0 0 105 37" fill="none" stroke="#b5e3df" stroke-width="1.2" opacity=".29"/>
+</svg>

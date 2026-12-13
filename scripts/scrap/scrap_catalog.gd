@@ -3,17 +3,17 @@ extends RefCounted
 
 ## Length runs along local X. Dimensions and wall thicknesses are in metres.
 const STOCK := [
-	["Flat bar", "▰", Vector2(0.075, 0.018), [0.32, 0.65, 1.25]],
-	["Angle iron", "∟", Vector2(0.13, 0.12), [0.32, 0.65, 1.25]],
-	["Square tubing", "□", Vector2(0.09, 0.09), [0.40, 0.75, 1.25]],
-	["Round tubing", "○", Vector2(0.10, 0.10), [0.40, 0.80]],
-	["Steel rod", "━", Vector2(0.034, 0.034), [0.35, 0.75, 1.40]],
-	["Flat plate", "▭", Vector2(0.018, 0.43), [0.28, 0.50, 0.75]],
-	["Triangular gusset", "◣", Vector2(0.020, 0.30), [0.24, 0.44]],
-	["Rectangular gusset", "▣", Vector2(0.025, 0.24), [0.32]],
-	["Channel stock", "⊏", Vector2(0.14, 0.13), [0.38, 0.80]],
-	["Solid block", "■", Vector2(0.085, 0.13), [0.13, 0.22]],
-	["Irregular scrap", "◆", Vector2(0.033, 0.22), [0.25, 0.38, 0.49]],
+	["Flat bar", "▰", Vector2(0.075, 0.018), [0.32, 0.65, 1.25], "flat_bar"],
+	["Angle iron", "∟", Vector2(0.13, 0.12), [0.32, 0.65, 1.25], "angle_iron"],
+	["Square tubing", "□", Vector2(0.09, 0.09), [0.40, 0.75, 1.25], "square_tube"],
+	["Round tubing", "○", Vector2(0.10, 0.10), [0.40, 0.80], "round_tube"],
+	["Steel rod", "━", Vector2(0.034, 0.034), [0.35, 0.75, 1.40], "steel_rod"],
+	["Flat plate", "▭", Vector2(0.018, 0.43), [0.28, 0.50, 0.75], "flat_plate"],
+	["Triangular gusset", "◣", Vector2(0.020, 0.30), [0.24, 0.44], "triangular_gusset"],
+	["Rectangular gusset", "▣", Vector2(0.025, 0.24), [0.32], "rectangular_gusset"],
+	["Channel stock", "⊏", Vector2(0.14, 0.13), [0.38, 0.80], "channel"],
+	["Solid block", "■", Vector2(0.085, 0.13), [0.13, 0.22], "solid_block"],
+	["Irregular scrap", "◆", Vector2(0.033, 0.22), [0.25, 0.38, 0.49], "irregular"],
 ]
 const WALL := 0.012
 const TUBE_VISUAL_SEGMENTS := 48
@@ -36,7 +36,8 @@ static func entries() -> Array[Dictionary]:
 			var section: Vector2 = row[2]
 			var size := Vector3(sizes[index], section.x, section.y)
 			var entry := {"category": row[0], "icon": row[1], "title": "%s %s" % [labels[index], row[0].to_lower()],
-				"size": size, "shapes": [], "volume": 0.0, "first_moment": Vector3.ZERO}
+				"size": size, "shapes": [], "volume": 0.0, "first_moment": Vector3.ZERO,
+				"recipe": "%s_%dmm" % [row[4], roundi(size.x * 1000)]}
 			describe(entry, index)
 			entry.mass = snappedf(entry.volume * DENSITY, 0.01)
 			entry.center_of_mass = entry.first_moment / entry.volume
@@ -45,13 +46,13 @@ static func entries() -> Array[Dictionary]:
 	return catalog
 
 static func industrial_entries() -> Array[Dictionary]:
-	var flat := industrial_entry("Flat Bar — 20 ft", "▰", Vector3(6.096, 0.0127, 0.1524),
+	var flat := industrial_entry("industrial_flat_20ft", "Flat Bar — 20 ft", "▰", Vector3(6.096, 0.0127, 0.1524),
 		"Solid steel flat bar, 6,096 mm long by 152.4 mm wide by 12.7 mm thick.")
 	add_box(flat, flat.size, Vector3.ZERO)
-	var round := industrial_entry("Round Bar — 20 ft", "━", Vector3(6.096, 0.0762, 0.0762),
+	var round := industrial_entry("industrial_round_20ft", "Round Bar — 20 ft", "━", Vector3(6.096, 0.0762, 0.0762),
 		"Solid steel round bar, 6,096 mm long by 76.2 mm diameter.")
 	add_rod(round, 32)
-	var beam := industrial_entry("Wide-Flange Beam — 30 ft", "Ⅰ",
+	var beam := industrial_entry("industrial_w12x50_30ft", "Wide-Flange Beam — 30 ft", "Ⅰ",
 		Vector3(9.144, W12_50_DEPTH_M, W12_50_WIDTH_M),
 		"W12×50 structural steel, 9,144 mm long with 309.9 mm section depth and 205.2 mm flange width.")
 	var flange_size := Vector3(beam.size.x, W12_50_FLANGE_M, W12_50_WIDTH_M)
@@ -62,7 +63,7 @@ static func industrial_entries() -> Array[Dictionary]:
 	# AISC Shapes Database v16.0 section area includes the small root fillets omitted from collision.
 	beam.volume = W12_50_AREA_M2 * beam.size.x
 
-	var machine := industrial_entry("Machinery Test Block — 5 t", "▣", Vector3(1.5, 0.8, 1.0),
+	var machine := industrial_entry("industrial_casting_5t", "Machinery Test Block — 5 t", "▣", Vector3(1.5, 0.8, 1.0),
 		"Chamfered machinery test casting, 1,500 mm long by 1,000 mm wide by 800 mm high. Ballasted to 5,000 kg.")
 	var outline := PackedVector2Array([
 		Vector2(-0.75, -0.40), Vector2(-0.65, -0.50), Vector2(0.65, -0.50), Vector2(0.75, -0.40),
@@ -76,8 +77,8 @@ static func industrial_entries() -> Array[Dictionary]:
 	machine.mass = 5000.0
 	return entries
 
-static func industrial_entry(title: String, icon: String, size: Vector3, description: String) -> Dictionary:
-	return {"category": "Industrial test stock", "industrial": true, "title": title, "icon": icon,
+static func industrial_entry(recipe: String, title: String, icon: String, size: Vector3, description: String) -> Dictionary:
+	return {"recipe": recipe, "category": "Industrial test stock", "industrial": true, "title": title, "icon": icon,
 		"size": size, "description": description, "shapes": [], "volume": 0.0, "first_moment": Vector3.ZERO}
 
 static func describe(entry: Dictionary, variant: int) -> void:

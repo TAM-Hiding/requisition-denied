@@ -73,9 +73,8 @@ func run() -> void:
 	var rejection := tiny.insert(two)
 	check(rejection.contains("physical placement") and two.storage_owner == null and two.state == InteractableObject.State.WORLD
 		and tiny.items().size() == count, "A fragmented physical fit rejects atomically even below nominal volume")
-	check(screen.show_inventory(facility.get_node("InteractionUI").hud), "Inventory still opens with T's normal screen")
 	screen.selected = wrench
-	screen.toggle_view()
+	check(screen.show_inventory(facility.get_node("InteractionUI").hud), "Inventory still opens with T's normal screen")
 	await frames(30)
 	check(screen.bag.active and screen.bag.simulation.own_world_3d and screen.bag.interior.proxies.size() == container.items().size(),
 		"Bag view creates an isolated physics world with one representation per record")

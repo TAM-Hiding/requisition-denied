@@ -16,8 +16,10 @@ var trolley_min: float
 var trolley_max: float
 var suspension_origin_y: float
 var component_anchors: Dictionary = {}
+var festoon := CraneFestoon.new()
 var bridge: Node3D
 var trolley: Node3D
+var moving_supports: Array[RID] = []
 var hook: Node3D
 var hoist_outlet: Marker3D
 var hook_anchor: Marker3D
@@ -49,14 +51,43 @@ func build(hall_width: float, hall_depth: float, rail_height: float) -> void:
 	build_bridge(rail_x)
 	trolley = group(bridge, &"Trolley")
 	build_trolley()
+	add_moving_support(bridge, ["GirderWeb", "UpperFlange", "LowerFlange", "TrolleyTrack"])
+	add_moving_support(trolley, ["GuideCheek", "TrolleyChassis", "HoistHousing", "DriveGuard"])
+	for truck_name in ["WestEndTruck", "EastEndTruck"]:
+		add_moving_support(bridge.get_node(truck_name), ["TruckFrame", "TruckSpine", "DriveCase"])
+	festoon.name = "Festoon"
+	bridge.add_child(festoon)
+	festoon.build(self,rail_height)
 	hook = group(trolley, &"HookBlock")
 	build_hook()
 	build_chain()
 	pose(bridge_min, 0.0, suspension_origin_y - 1.4, 0.0)
 
+func add_moving_support(parent: Node3D, names: Array[String]) -> void:
+	var body := AnimatableBody3D.new()
+	body.name = "CraneStructure"
+	body.sync_to_physics = false
+	body.collision_mask = 0
+	body.set_meta(PhysicalContactSound.MATERIAL, &"steel")
+	parent.add_child(body)
+	moving_supports.append(body.get_rid())
+	for child in parent.get_children():
+		if child is MeshInstance3D and child.mesh is BoxMesh:
+			for prefix in names:
+				if String(child.name).begins_with(prefix):
+					var shape := BoxShape3D.new()
+					shape.size = child.mesh.size
+					var proxy := CollisionShape3D.new()
+					proxy.name = child.name
+					proxy.shape = shape
+					proxy.transform = child.transform
+					body.add_child(proxy)
+					break
+
 func pose(bridge_z: float, trolley_x: float, hook_y: float, hook_yaw: float) -> void:
 	bridge.position.z = bridge_z
 	trolley.position.x = trolley_x
+	festoon.pose(trolley_x)
 	hook.position = Vector3.UP * hook_y
 	hook.rotation.y = hook_yaw
 	pose_chain(Vector3.UP * (hook_y + 0.23))
@@ -65,6 +96,7 @@ func pose(bridge_z: float, trolley_x: float, hook_y: float, hook_yaw: float) -> 
 func pose_suspended(bridge_z: float, trolley_x: float, block: Transform3D) -> void:
 	bridge.position.z = bridge_z
 	trolley.position.x = trolley_x
+	festoon.pose(trolley_x)
 	hook.global_transform = block
 	pose_chain(trolley.to_local(block * (Vector3.UP * 0.23)))
 
@@ -247,7 +279,7 @@ func hook_mesh() -> ArrayMesh:
 	surface.generate_normals()
 	return surface.commit()
 
-func hook_center(t: float) -> Vector3:
+static func hook_center(t: float) -> Vector3:
 	var angle := lerpf(PI * 0.74, PI * 2.25, t)
 	return Vector3(cos(angle) * 0.123, -0.325 + sin(angle) * 0.119, 0)
 

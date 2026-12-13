@@ -2,6 +2,7 @@ class_name InventoryItem
 extends RefCounted
 ## A record references the live object. It never instantiates a replacement.
 var body: InteractableObject
+var planned_envelope := AABB()
 var packed := false
 var internal_pose := Transform3D.IDENTITY
 
@@ -11,6 +12,8 @@ static func from_body(item: InteractableObject) -> InventoryItem:
 	return record
 
 func dimensions() -> Vector3:
+	if planned_envelope.has_volume():
+		return planned_envelope.size
 	var bounds := AABB()
 	var initialized := false
 	for child in body.get_children():

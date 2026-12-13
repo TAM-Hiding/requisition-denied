@@ -48,6 +48,12 @@ func configure_scrap(otis: OtisController, target: InteractableObject, supply: S
 	configure_camera(otis, target, surface, view_anchor, display)
 	scrap_panel = ScrapPanel.new()
 	scrap_panel.supply = supply
+	scrap_panel.pilot_requested.connect(func(probe: ObservationProbe) -> void:
+		if active:
+			leave()
+			var ui := _otis.get_parent().get_node("InteractionUI")
+			ui.probe_remote.start(probe))
+
 	_display.add_child(scrap_panel)
 
 func configure_camera(otis: OtisController, target: InteractableObject,

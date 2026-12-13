@@ -8,9 +8,9 @@ var display: SubViewport
 
 func _ready() -> void:
 	super._ready()
-	var steel := _finish(Color("424b48"))
-	var graphite := _finish(Color("222b2a"))
-	var edge := _finish(Color("68706a"))
+	var steel := FacilityPalette.get_surface("teal")
+	var graphite := FacilityPalette.get_surface("graphite")
+	var edge := FacilityPalette.get_surface("cream")
 	_part("Desktop", Vector3(1.82, 0.12, 0.92), Vector3(0, -0.57, 0.30), steel, true)
 	_part("FrontLip", Vector3(1.82, 0.10, 0.035), Vector3(0, -0.64, 0.75), edge)
 	for x in [-0.76, 0.76]:
@@ -27,16 +27,29 @@ func _ready() -> void:
 	for x in [-0.518, 0.518]:
 		_part("VerticalBevel", Vector3(0.075, 0.64, 0.09), Vector3(x, 0, 0.273), steel)
 	_part("Keyboard", Vector3(0.85, 0.055, 0.23), Vector3(0, -0.48, 0.57), graphite, true)
+	var trim := MachineSkin.new()
 	for row in 3:
 		for column in 12:
-			_part("Key", Vector3(0.051, 0.015, 0.036),
-				Vector3((column - 5.5) * 0.063, -0.447, 0.51 + row * 0.052), edge)
+			var center := Vector3((column - 5.5) * 0.063, -0.447, 0.51 + row * 0.052)
+			var key := "cream" if column < 10 else "teal"
+			if row == 2 and column == 11:
+				key = "yellow"
+			trim.casting(center, Vector3(0.052,0.018,0.037), key, 0.006)
+	# Two smooth die-cast cheeks and the removable shell meet at a rubber seam.
+	for side: float in [-1.0,1.0]:
+		trim.casting(Vector3(side*0.552,0.006,0.13), Vector3(0.038,0.72,0.20), "ivory",0.017)
+		for vent in 6:
+			trim.block(Vector3(side*0.473,0.21-vent*0.04,0.011),Vector3(0.010,0.012,0.17),"rubber")
+	trim.tube(Vector3(0.462,-0.349,0.316),Vector3(0.462,-0.349,0.334),0.022,"rubber")
+	trim.tube(Vector3(-0.462,-0.349,0.316),Vector3(-0.462,-0.349,0.323),0.009,"cool_lamp")
+	trim.fit(self,"ServiceTrim")
 	_part("Cable", Vector3(0.026, 0.028, 0.28), Vector3(-0.36, -0.50, 0.38), graphite)
 	var badge := Label3D.new()
 	badge.text = "THE FACILITY  /  RD-TERM-001"
 	badge.font_size = 28
 	badge.pixel_size = 0.00105
-	badge.modulate = Color("b5b69a")
+	badge.outline_size = 0
+	badge.modulate = Color("333e3c")
 	badge.position = Vector3(0, -0.352, 0.323)
 	add_child(badge)
 
@@ -59,13 +72,6 @@ func _ready() -> void:
 	view_anchor = Marker3D.new()
 	view_anchor.position = Vector3(0, 0, 1.14)
 	add_child(view_anchor)
-
-func _finish(color: Color) -> StandardMaterial3D:
-	var surface := StandardMaterial3D.new()
-	surface.albedo_color = color
-	surface.metallic = 0.35
-	surface.roughness = 0.76
-	return surface
 
 func _part(label: String, dimensions: Vector3, at: Vector3, material: Material, solid := false) -> void:
 	var part := MeshInstance3D.new()
