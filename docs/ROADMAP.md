@@ -17,6 +17,10 @@ This is the operator-approved development sequence. Reference it in future work 
 | RD-032 | Stage 01 audit, refinement and acceptance |
 | Subsequent | Additional stages, procedural cells and expanded gameplay systems |
 
+## RD-030A candidate · 2026-12-13
+
+[OEM components and inspection rigs](rd030a/README.md) await operator design acceptance. Powered bench poses and onboard optics establish the test interfaces. RD-030B covers functional articulation, manipulation and locomotion. RD-030C covers damage, repair and physical identity transfer. Neither follow-on is implemented here.
+
 ## RD-029A candidate · 2026-12-13
 
 The [LF-01 welding trial](rd029/README.md) now uses guided, speed-limited strokes and a heavier cart. RD-029 (`eb2c4df`) was accepted in native Linux playtesting. RD-029A awaits operator review. The next checkpoint is RD-030A, modular robotic component design and mechanical interface standards. Identity transfer, robotic articulation and Stage 01 construction remain deferred.

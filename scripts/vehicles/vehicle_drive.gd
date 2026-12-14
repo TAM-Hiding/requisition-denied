@@ -395,8 +395,8 @@ func _step(data: Dictionary, delta: float) -> void:
 	data.power_limited = false
 	if not is_instance_valid(root) or root.freeze:
 		if cluster:
-			data.demand_w = STANDBY_W
-			MachinePower.draw(data, STANDBY_W, delta)
+			data.demand_w = STANDBY_W + data.oem_w
+			MachinePower.draw(data, data.demand_w, delta)
 		_audio(data,false)
 		return
 	var state := PhysicsServer3D.body_get_direct_state(root.get_rid())
@@ -464,7 +464,7 @@ func _step(data: Dictionary, delta: float) -> void:
 		copper_w += wheel.power_w*0.38*pow(force/maxf(wheel.motor_force_n,1.0),2.0)
 		if driving:
 			idle_w += 4.0+slip*6.0
-	var controller_w := STANDBY_W if is_instance_valid(cluster) and cluster.functional() else 0.0
+	var controller_w: float = STANDBY_W + data.oem_w if is_instance_valid(cluster) and cluster.functional() else 0.0
 	data.demand_w = controller_w + idle_w + mechanical_w + copper_w
 	var standby := minf(controller_w, data.available_w)
 	idle_w = minf(idle_w,maxf(0.0,data.available_w-standby))

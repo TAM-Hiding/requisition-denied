@@ -6,7 +6,11 @@ extends RefCounted
 static func capture(facility: Node3D) -> Dictionary:
 	var system: FasteningSystem = facility.fastening
 	var records := []
+	var latches := []
 	for group in system.connections:
+		if group.latched:
+			latches.append({"group":group.id,"a":WorldEntities.id_for(group.a),"b":WorldEntities.id_for(group.b),
+				"root":WorldEntities.id_for(system.physics_root(group.a)),"gone_a":false,"gone_b":false,"broken":false})
 		for bolt in group.bolts:
 			var row := _bolt(bolt, "")
 			var issue := _bolt_issue(row)
@@ -30,7 +34,7 @@ static func capture(facility: Node3D) -> Dictionary:
 	var crane_data := _capture_crane(facility.overhead_crane)
 	if crane_data.has("error"):
 		return crane_data
-	return {"welding": welding, "bolts": records, "crane": crane_data, "next_bolt":system._next_bolt, "next_group":system._next_group}
+	return {"latches":latches,"welding": welding, "bolts": records, "crane": crane_data, "next_bolt":system._next_bolt, "next_group":system._next_group}
 
 static func _resolved_endpoint(facility: Node, body: PhysicsBody3D) -> bool:
 	var id := WorldEntities.id_for(body)
@@ -188,11 +192,14 @@ static func validate(data: Variant, entities: Dictionary) -> String:
 		if not issue.is_empty():
 			return issue
 		welds = data.welding.welds
-	# Both joint types share groups, reachable solver roots and crane constraints.
+	var latches: Variant = data.get("latches",[])
+	var fault := WorldRobotics.validate_latches(latches,entities.records,data.bolts + welds)
+	if not fault.is_empty(): return fault
+	# All joint types share groups, reachable solver roots and crane constraints.
 	# The owning table (never a field from an untrusted record) determines type.
 	var index := 0
-	for link: Dictionary in data.bolts + welds:
-		var is_weld: bool = index >= data.bolts.size()
+	for link: Dictionary in data.bolts + welds + latches:
+		var non_bolt: bool = index >= data.bolts.size()
 		index += 1
 		for key in ["a", "b"]:
 			if not _endpoint_ok(link.get(key), link.get("gone_" + key), link.broken, entities):
@@ -214,7 +221,7 @@ static func validate(data: Variant, entities: Dictionary) -> String:
 		for endpoint: String in pair:
 			if entities.records.has(endpoint) and entities.records[endpoint].get("where") not in ["world", "mechanical"]:
 				return "A stored or carried object cannot retain an installed fastener."
-		if not is_weld and entities.records.has(link.a) and entities.records.has(link.b):
+		if not non_bolt and entities.records.has(link.a) and entities.records.has(link.b):
 			var front_pose: Variant = InventoryItem.parse_pose(entities.records[link.a].get("pose"))
 			var back_pose: Variant = InventoryItem.parse_pose(entities.records[link.b].get("pose"))
 			var head: Transform3D = InventoryItem.parse_pose(link.head)
@@ -410,6 +417,17 @@ static func restore(facility: Node3D, data: Dictionary) -> String:
 		var issue := WorldWelding.restore(facility, data.welding, groups, preferred_roots)
 		if not issue.is_empty():
 			return issue
+	for row: Dictionary in data.get("latches",[]):
+		var link := FastenerConnection.new()
+		link.id = int(row.group)
+		link.a = WorldEntities.resolve(facility,row.a) as VehicleModule
+		link.b = WorldEntities.resolve(facility,row.b) as VehicleModule
+		var root := WorldEntities.resolve(facility,row.root) as PhysicsBody3D
+		if not link.a or not link.b or not root: return "Missing socket hardware."
+		RoboticsService.lock_link(link)
+		system.connections.append(link)
+		groups[link.id] = link
+		preferred_roots[root] = root.sleeping if root is RigidBody3D else false
 	system._next_bolt = maxi(system._next_bolt, int(data.next_bolt))
 	system._next_group = maxi(system._next_group, int(data.next_group))
 	if not groups.is_empty():

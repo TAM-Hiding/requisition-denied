@@ -2,6 +2,8 @@
 
 **Development baseline · Godot 4.8 stable** (`6b1d9928d`), Jolt and GL Compatibility. See the [RD-027C handoff](docs/rd027c/handoff.md) for checkout, launcher, rollback and integration instructions.
 
+[Inspect and service the modular robotics prototypes](docs/rd030a/README.md) · [Component photographs](docs/rd030a/review.md)
+
 [Move the LF-01 cart and weld your first joint](docs/rd029/README.md).
 
 [Build, diagnose and disconnect a machine in the Hall](docs/rd028/README.md) · [Machine architecture](docs/rd028/architecture.md).

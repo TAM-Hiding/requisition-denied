@@ -4,6 +4,8 @@ const PLATE_CENTER := Vector3(2.7, 0, 1.4)
 const PLATE_WIDTH := 2.1
 var welder: WelderCart
 var fusion := FusionTool.new()
+var optics: OemOptics
+var robotics: RoboticsService
 var machines: MachineNetwork
 var vehicle_drive: VehicleDrive
 var vehicle_operation: VehicleOperation
@@ -20,6 +22,8 @@ var administration: AdministrativeSession
 var terminal_session: TerminalInteraction
 var ram_session: TerminalInteraction
 var scrap_session: TerminalInteraction
+var robotics_session: TerminalInteraction
+var robotics_kiosk: InteractableObject
 var scrap_supply: ScrapSupply
 var overhead_crane: BridgeCrane
 var crane_remote: CraneRemote
@@ -155,6 +159,13 @@ func _ready() -> void:
 	vehicle_operation.configure(self)
 	machines.capability_providers.append(vehicle_drive.describe_drive)
 	machines.owner_for = vehicle_operation.control_owner
+	optics = OemOptics.new()
+	add_child(optics)
+	optics.configure(self)
+	robotics = RoboticsService.new()
+	add_child(robotics)
+	robotics.configure(self)
+	machines.capability_providers.append(robotics.describe)
 	welder = WelderCart.new()
 	welder.name = "LF-01"
 	welder.position = Vector3(-4.55, .008, 14.05)
@@ -836,6 +847,31 @@ func build_scrap_rack(dark: Material, amber: Material, steel: Material) -> void:
 	for end in [-1, 1]:
 		box(self, "ScrapPadStripe", Vector3(1.64, 0.004, 0.035),
 			Vector3(scrap_supply.delivery.x, 0.009, scrap_supply.delivery.z + end * 0.31), amber)
+	scrap_session = rack_display(rack,"ScrapRackInteraction")
+	terminal_session.screen_ui.settings_panel.scrap_supply = scrap_supply
+	# The satellite shares supply and serial allocation with the workshop.
+	robotics_kiosk = InteractableObject.new()
+	var kiosk := robotics_kiosk
+	kiosk.name = "RoboticsKiosk"
+	kiosk.position = ScrapSupply.INDUSTRIAL_PAD + Vector3(-5.64,1.23,0)
+	kiosk.rotation.y = PI
+	kiosk.definition = part_definition(&"RD-OEM-ISSUE","Robotics development station",80.0)
+	kiosk.definition.mobility = ObjectDefinition.Mobility.FIXED
+	kiosk.definition.description = "OEM components and bolted test fixtures. Keep the striped pad clear for delivery."
+	kiosk.definition.available_actions.assign([&"inspect",&"use_terminal"])
+	kiosk.set_meta(&"no_fasteners",true)
+	$EngineeringTestHall.add_child(kiosk)
+	box(kiosk,"Monitor",Vector3(1.12,.78,.30),Vector3.ZERO,dark)
+	add_shape(kiosk,Vector3(1.12,.78,.30),Vector3.ZERO)
+	box(kiosk,"Pedestal",Vector3(.40,.84,.24),Vector3(0,-.81,0),steel)
+	add_shape(kiosk,Vector3(.40,.84,.24),Vector3(0,-.81,0))
+	box(kiosk,"Bumper",Vector3(1.13,.04,.31),Vector3(0,-.37,0),amber)
+	var sign := IndustrialKit.new(kiosk,"StationCode",Vector3(0,.339,.152))
+	sign.lettering("RD MOTIVE   /   ROBOTICS  01",Vector3.ZERO,.84,.046,Color("ffdb86"),0)
+	robotics_session = rack_display(kiosk,"RoboticsInteraction")
+	robotics_session.scrap_panel.show_oem_catalog()
+
+func rack_display(rack: InteractableObject, station_name: String) -> TerminalInteraction:
 	var display := SubViewport.new()
 	display.disable_3d = true
 	display.size = Vector2i(800, 490)
@@ -854,13 +890,12 @@ func build_scrap_rack(dark: Material, amber: Material, steel: Material) -> void:
 	var anchor := Marker3D.new()
 	anchor.position.z = 1.29
 	rack.add_child(anchor)
-	scrap_session = TerminalInteraction.new()
-	scrap_session.name = "ScrapRackInteraction"
-	add_child(scrap_session)
-	scrap_session.configure_scrap($Otis, rack, scrap_supply, screen, anchor, display)
-	scrap_session.active_changed.connect($InteractionUI.set_terminal_active)
-	terminal_session.screen_ui.settings_panel.scrap_supply = scrap_supply
-
+	var session := TerminalInteraction.new()
+	session.name = station_name
+	add_child(session)
+	session.configure_scrap($Otis, rack, scrap_supply, screen, anchor, display)
+	session.active_changed.connect($InteractionUI.set_terminal_active)
+	return session
 
 func mark_industrial_delivery_pad(amber: Material) -> void:
 	var hall: Node3D = $EngineeringTestHall
@@ -876,5 +911,9 @@ func mark_industrial_delivery_pad(amber: Material) -> void:
 				Vector3(x - signf(x) * 0.27, 0.008, z), amber)
 			box(pad, "EndMark", Vector3(0.035, 0.003, 0.32),
 				Vector3(x, 0.008, z - signf(z) * 0.16), amber)
+	var bay := IndustrialKit.new(pad,"RobotService",Vector3(-3.3,.013,-.88))
+	bay.lettering("ROBOTICS   /   TEST BAY",Vector3.ZERO,2.0,.12,Color("bfa65f"),-PI/2)
+	for x in [-4.78,-1.82]:
+		box(pad,"ServiceLimit",Vector3(.035,.003,1.45),Vector3(x,.008,-1.64),amber)
 	var stencil := IndustrialKit.new(pad, "DeliveryStencil", Vector3(0, 0.013, -0.88))
 	stencil.lettering("INDUSTRIAL DELIVERY", Vector3.ZERO, 1.82, 0.12, Color("bfa65f"), -PI / 2.0)

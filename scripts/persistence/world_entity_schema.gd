@@ -33,8 +33,8 @@ static func recipes() -> Dictionary:
 		_recipes[DeliverySkid.ID] = {"kind":"object"}
 		for entry in ScrapCatalog.entries():
 			_recipes[entry.recipe] = {"kind":"object"}
-		for entry: Dictionary in VehicleCatalog.entries():
-			_recipes[entry.recipe] = {"kind":"vehicle_module", "capacity_wh":float(entry.get("capacity_wh", 0.0))}
+		for entry: Dictionary in VehicleCatalog.entries() + OemCatalog.entries():
+			_recipes[entry.recipe] = {"kind":"vehicle_module","role":entry.module_kind,"mass":entry.mass, "capacity_wh":float(entry.get("capacity_wh", 0.0))}
 	return _recipes
 
 static func stock_serial(id: String) -> int:

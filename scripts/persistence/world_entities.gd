@@ -19,7 +19,11 @@ static func kind(item: InteractableObject) -> String:
 
 static func bodies(facility: Node) -> Array[InteractableObject]:
 	var result: Array[InteractableObject] = []
+	# The fixed satellite display has no inventory, attachment points or
+	# independent saved state. Keep pre-robotics authored profiles intact.
+	var satellite: Node = facility.get("robotics_kiosk")
 	for node in facility.find_children("*", "RigidBody3D", true, false):
+		if node == satellite: continue
 		if node is InteractableObject and not node.is_queued_for_deletion():
 			result.append(node)
 	return result
@@ -127,6 +131,7 @@ static func capture(facility: Node) -> Dictionary:
 		data.authored[id] = known[id].kind
 	var all: Array[InteractableObject] = []
 	for node: RigidBody3D in facility.find_children("*", "RigidBody3D", true, false):
+		if node == facility.robotics_kiosk: continue
 		if node.is_queued_for_deletion():
 			continue
 		if node is InteractableObject:
@@ -196,6 +201,8 @@ static func capture(facility: Node) -> Dictionary:
 			row.opened = item.opened
 		if item is ObservationProbe:
 			row.probe = item.capture_state()
+		if item is VehicleModule and String(row.definition).begins_with("oem_"):
+			row.oem = {"version":1,"label":item.oem_label,"slot":item.oem_slot,"primary":item.oem_primary,"pose":item.oem_pose}
 		if item is VehicleModule and item.module_kind == "cluster":
 			if facility.vehicle_drive.parking_requested(item):
 				row.park_after_stop = true
@@ -281,7 +288,9 @@ static func restore(facility: Node, data: Dictionary) -> String:
 		if row.source == "stock":
 			if not objects.has(id):
 				var catalog: Array[Dictionary] = supply.vehicle_catalog if row.kind == "vehicle_module" else supply.catalog
-				if row.definition == DeliverySkid.ID:
+				if String(row.definition).begins_with("oem_"):
+					catalog = supply.oem_catalog
+				elif row.definition == DeliverySkid.ID:
 					catalog = [DeliverySkid.recipe()]
 				elif row.definition == "op01":
 					catalog = [ObservationProbe.recipe()]
@@ -342,6 +351,12 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			body.definition.condition = row.condition
 		body.freeze = true
 		body.lock_rotation = row.rotation_locked
+		if row.has("oem"):
+			body.oem_label = row.oem.label
+			body.oem_slot = int(row.oem.slot)
+			body.oem_primary = row.oem.primary
+			body.pose_goal = float(row.oem.pose)
+			OemCatalog.pose(body,body.pose_goal)
 		if body is VehicleModule and body.module_kind == "cluster":
 			body.parking_brake = row.get("parking_brake",false)
 			body.park_on_commission = false

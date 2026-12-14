@@ -1,6 +1,12 @@
 class_name VehicleModule
 extends MachineComponent
 
+var oem_label := ""
+var oem_primary := false
+var oem_slot := 0
+var oem_pose := 0.0
+var wrist_rest: CollisionShape3D
+var pose_goal := 0.0
 var handedness := 0
 ## Mechanical selector on a control cluster. Propulsion requests never persist.
 var parking_brake := false
@@ -14,6 +20,12 @@ var occupant_kg := 0.0
 var seat_point := Vector3(0,0.36,0)
 var rotor: Node3D
 var indicator: MeshInstance3D
+
+## Loose arms rest on the flange and wrist. Drop this handling proxy
+## before the fastening graph copies the cartridge into a rigid island.
+func set_transport(loose: bool) -> void:
+	if wrist_rest != null:
+		wrist_rest.disabled = not loose
 
 func rider_center() -> Vector3:
 	return seat_point + Vector3.UP*0.36
@@ -32,6 +44,9 @@ func configure(entry: Dictionary) -> void:
 	power_w = entry.power_w
 	wheel_radius = entry.wheel_radius
 	motor_force_n = entry.motor_force_n
+	if String(entry.recipe).begins_with("oem_"):
+		OemCatalog.build(self,entry)
+		return
 	var size: Vector3 = entry.size
 	var skin := MachineSkin.new()
 	match module_kind:

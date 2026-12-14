@@ -47,6 +47,7 @@ static func capture(facility: Node) -> Dictionary:
 	data.environment = WorldEnvironmentState.capture(facility, room.room_id)
 	data.machinery = WorldMachinery.capture(facility)
 	data.welding_version = WorldWelding.VERSION
+	data.robotics_version = 1
 	data.connections = WorldConnections.capture(facility)
 	data.vehicles = vehicles
 	data.administration = WorldAdministration.capture(facility)
@@ -82,6 +83,8 @@ static func validate(data: Dictionary) -> String:
 		issue = WorldMachinery.validate(data.machinery, data.entities)
 	if issue.is_empty():
 		issue = WorldConnections.validate(data.connections, data.entities)
+	if issue.is_empty():
+		issue = WorldRobotics.validate(data)
 	if issue.is_empty():
 		issue = WorldVehicles.validate(data)
 	if issue.is_empty():
@@ -158,7 +161,7 @@ static func diagnostics(data: Dictionary, elapsed: int, path: String) -> String:
 	var bolts: Array = data.connections.get("bolts", [])
 	var groups := {}
 	var welds: Array = data.connections.get("welding", {}).get("welds", [])
-	for bolt: Dictionary in bolts + welds:
+	for bolt: Dictionary in bolts + welds + data.connections.get("latches",[]):
 		if not bolt.broken:
 			groups[bolt.root] = true
 	var strap: Dictionary = data.connections.crane.strap

@@ -176,6 +176,8 @@ func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody
 static func logical_body(body: PhysicsBody3D, shape_index := -1) -> PhysicsBody3D:
 	if not is_instance_valid(body):
 		return null
+	if body.has_meta(&"oem_host"):
+		return body.get_meta(&"oem_host")
 	if body.has_meta(&"fastener_body"):
 		return body.get_meta(&"fastener_body")
 	if shape_index >= 0:
@@ -365,6 +367,12 @@ func reconcile() -> void:
 	for group: FastenerConnection in connections.duplicate():
 		var endpoints_valid := usable_body(group.a) and usable_body(group.b) and group.a != group.b
 		if not endpoints_valid:
+			if group.latched:
+				group.latched = false
+				if usable_body(group.a):
+					OemFrames.latch(group.a,false)
+				if usable_body(group.b):
+					group.b.remove_meta(&"no_fasteners")
 			for bead in group.welds.duplicate():
 				break_bead(group, bead, "MEMBER LOST")
 		var retained: Array[InstalledFastener] = []
@@ -595,6 +603,7 @@ func apply_structural_load(body: PhysicsBody3D, point: Vector3, force: Vector3,
 	report_failures(failures_before)
 
 func overload_group(group: FastenerConnection, point: Vector3, force: Vector3, source: String) -> bool:
+	if group.latched: return false
 	while not group.empty():
 		group.estimate(point, force)
 		var weakest: InstalledFastener = null
@@ -791,6 +800,7 @@ func rebuild(preferred_roots: Dictionary = {}) -> void:
 	for body in _roots:
 		if is_instance_valid(body) and body is InteractableObject:
 			body.fastened = false
+			if body is VehicleModule: body.set_transport(true)
 			body.fastening_system = null
 	_followers.clear()
 	_root_masses.clear()
@@ -849,6 +859,7 @@ func build_island(island: Array[PhysicsBody3D], preferred_roots: Dictionary = {}
 		_roots[member] = root
 		if member is InteractableObject:
 			member.fastened = true
+			if member is VehicleModule: member.set_transport(false)
 			member.fastening_system = self
 	# Keep isolated query shapes to resolve material layers after compounding.
 	make_probe(root)
