@@ -7,6 +7,8 @@ var stage := 1
 var capacity_wh := 0.0
 var charge_wh := 0.0
 var power_w := 0.0
+var forward_quarters := 0
+var settling_s := 0.0
 
 func _ready() -> void:
 	super()

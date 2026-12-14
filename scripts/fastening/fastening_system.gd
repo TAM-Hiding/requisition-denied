@@ -77,6 +77,22 @@ func cast(from: Vector3, to: Vector3, exclusions: Array[RID] = [], inside := fal
 	params.hit_from_inside = inside
 	return get_world_3d().direct_space_state.intersect_ray(params)
 
+## A second bolt inside one rigid island is legal. Bridging a bearing
+## or combining two independently simulated shafts is not.
+func joint_conflict(a: PhysicsBody3D,b: PhysicsBody3D) -> bool:
+	var left := physics_root(a)
+	var right := physics_root(b)
+	if left == right: return false
+	if left.has_meta(&"oem_cartridge") and (anchored(right) or right.has_meta(&"oem_cartridge")): return true
+	if right.has_meta(&"oem_cartridge") and anchored(left): return true
+	return b in articulated_members(a)
+
+func mounting_hit(body: PhysicsBody3D, hit: Dictionary) -> bool:
+	if not body.has_meta(&"oem_cartridge"): return true
+	var collider: PhysicsBody3D = hit.collider
+	var owner := collider.shape_owner_get_owner(collider.shape_find_owner(hit.shape))
+	return owner != null and owner.has_meta(&"oem_pad")
+
 func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody3D = null) -> Dictionary:
 	if not origin.is_finite() or not direction.is_finite() or direction.is_zero_approx() or not is_finite(reach) or reach <= 0.0:
 		return {"issue": "NO TARGET SURFACE"}
@@ -109,7 +125,7 @@ func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody
 	var first := hit.collider as PhysicsBody3D
 	var a := logical_body(first)
 	var result := {"issue": "INVALID SURFACE", "a": a, "point": hit.position, "normal": hit.normal}
-	if not is_instance_valid(a) or not compatible(a, actor):
+	if not is_instance_valid(a) or not compatible(a, actor) or not mounting_hit(a,hit):
 		return result
 	if hit.normal.dot(-forward) < 0.5:
 		result.issue = "INVALID APPROACH DIRECTION"
@@ -126,8 +142,11 @@ func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody
 	var b := logical_body(backing.collider)
 	result.b = b
 	result.depth = entry.distance_to(backing.position)
-	if not is_instance_valid(b) or b == a or not compatible(b, actor):
+	if not is_instance_valid(b) or b == a or not compatible(b, actor) or not mounting_hit(b,backing):
 		result.issue = "FASTENER OBSTRUCTED"
+		return result
+	if joint_conflict(a,b):
+		result.issue = "KEEP ARTICULATED JOINTS FREE"
 		return result
 	if anchored(a) and anchored(b):
 		result.issue = "INVALID SURFACE · BOTH BODIES FIXED"
@@ -278,6 +297,7 @@ static func rigid_basis(value: Basis) -> Basis:
 func weld(a: PhysicsBody3D, b: PhysicsBody3D, start: Vector3, end: Vector3, normal: Vector3) -> String:
 	if a == b or not compatible(a) or not compatible(b) or anchored(a) or anchored(b):
 		return "Use two free structural parts or mounting plates"
+	if joint_conflict(a,b): return "Keep articulated joints free"
 	if not start.is_finite() or not end.is_finite() or not normal.is_finite() or normal.is_zero_approx():
 		return "Invalid seam"
 	var length := start.distance_to(end)
@@ -537,6 +557,25 @@ func connected_members(body: PhysicsBody3D) -> Array[PhysicsBody3D]:
 	for member in _roots:
 		if member != root and _roots[member] == root and usable_body(member):
 			result.append(member)
+	return result
+
+## Bearings carry power and control but never compound the adjacent bodies.
+func articulated_members(body: PhysicsBody3D) -> Array[PhysicsBody3D]:
+	var pending := [body]
+	var visited := {}
+	var result: Array[PhysicsBody3D] = []
+	while pending:
+		var next = pending.pop_back()
+		if not usable_body(next): continue
+		var root := physics_root(next)
+		if visited.has(root): continue
+		visited[root] = true
+		for member in connected_members(root):
+			result.append(member)
+			if member.has_meta(&"oem_cartridge"):
+				pending.append(member.get_meta(&"oem_cartridge"))
+			if member.has_meta(&"oem_rig"):
+				pending.append_array(member.get_meta(&"oem_rig").joints)
 	return result
 
 ## The root's RigidBody mass includes its followers while compounded.
@@ -800,7 +839,6 @@ func rebuild(preferred_roots: Dictionary = {}) -> void:
 	for body in _roots:
 		if is_instance_valid(body) and body is InteractableObject:
 			body.fastened = false
-			if body is VehicleModule: body.set_transport(true)
 			body.fastening_system = null
 	_followers.clear()
 	_root_masses.clear()
@@ -820,6 +858,10 @@ func rebuild(preferred_roots: Dictionary = {}) -> void:
 					island.append(next)
 			index += 1
 		build_island(island, preferred_roots)
+	if is_inside_tree():
+		for part in get_tree().get_nodes_in_group(&"vehicle_modules"):
+			if part.has_meta(&"oem_rig") and get_parent().is_ancestor_of(part):
+				OemLimbs.rebind(part,self)
 
 ## A grabbed member can become a follower before manipulation gets its
 ## topology notification. Restore its ordinary filters for future unbolting.
@@ -845,6 +887,11 @@ func build_island(island: Array[PhysicsBody3D], preferred_roots: Dictionary = {}
 		if preferred_roots.has(member) and anchored(member) == anchored(root):
 			root = member
 			break
+	if not anchored(root):
+		for member in island:
+			if member.has_meta(&"oem_cartridge"):
+				root = member
+				break
 	if root is RigidBody3D and not anchored(root):
 		_root_masses[root] = root.mass
 	# Followers lose their solver bodies when their shapes move to the
@@ -859,7 +906,6 @@ func build_island(island: Array[PhysicsBody3D], preferred_roots: Dictionary = {}
 		_roots[member] = root
 		if member is InteractableObject:
 			member.fastened = true
-			if member is VehicleModule: member.set_transport(false)
 			member.fastening_system = self
 	# Keep isolated query shapes to resolve material layers after compounding.
 	make_probe(root)
@@ -908,6 +954,7 @@ func make_probe(body: PhysicsBody3D) -> void:
 func copy_shape(parent: PhysicsBody3D, source: CollisionShape3D) -> CollisionShape3D:
 	var collider := CollisionShape3D.new()
 	collider.shape = source.shape
+	if source.has_meta(&"oem_pad"): collider.set_meta(&"oem_pad",true)
 	collider.transform = parent.global_transform.affine_inverse() * source.global_transform
 	parent.add_child(collider)
 	return collider

@@ -3,6 +3,7 @@ extends RefCounted
 ## OEM metrology uses the outside mounting face as Y=0. The shoulder
 ## cartridge turns a common Y-axis spar into the hanging (+Z) arm frame.
 const Formed := preload("res://scripts/visual/formed.gd")
+const Link := preload("res://scripts/robotics/oem_link.gd")
 const W := [.100,.160,.220]
 const T := [.012,.016,.020]
 const H := [.049,.105,.146]
@@ -37,7 +38,7 @@ static func entries() -> Array[Dictionary]:
 			row.merge({"stage":tier,"handedness":hand,"power_w":float(spec[5]),"center_of_mass":mass_center,
 				"rating":"%d kg %s" % [spec[6],"payload" if arm else "support"],
 				"interface":"%d mm square · %d mm land" % [roundi(1000*W[tier-1]),roundi(1000*T[tier-1])],
-				"description":title+" · articulated pose rig · "+("parallel grip" if arm else "support prototype"),
+				"description":title+" · motorized linkage · "+("parallel grip" if arm else "support leg"),
 				"bounds":AABB(base,size),"load_kg":spec[6]},true)
 			result.append(row)
 	return result
@@ -59,108 +60,139 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 	var tier: int = entry.stage
 	var arm: bool = entry.kind == "arm"
 	var hand: int = entry.handedness
+	body.rated_capacity_kg = entry.load_kg
 	var width: float = W[tier-1]
 	var depth: float = T[tier-1]
 	var rise: float = H[tier-1]
 	var r: float = [.022,.052,.084][tier-1]
 	body.collider(Vector3.UP*depth*.5, Vector3(width,depth,width))
-	# Weight, handling and fasteners belong to the rigid service cartridge.
-	# A separate moving link must never become a fastening-graph member.
+	# The flange and actuator base remain one rigid service cartridge.
+	# Each moving link has its own solver body and attachment geometry.
 	body.collider(Vector3.UP*(rise+depth)*.5,Vector3(1.65*r,rise-depth,1.65*r))
 	_base(body,tier,width,depth,rise)
 	var chain := _chain(arm,tier)
-	var driver := Node3D.new()
-	driver.name = "Shoulder" if arm else "Hip"
-	driver.position = Vector3(0,rise,.01 if tier==1 else 0.0)
-	if arm:
-		driver.rotation.x = PI*.5
-	body.add_child(driver)
-	var parent := driver
 	var joints: Array[Node3D] = []
+	var weights := masses(tier,arm,entry.mass)
+	if body.definition != null:
+		body.definition.mass_kg = weights[0]
+		body.definition.properties[&"center_of_mass_local"] = Vector3.UP*rise*.5
 	for i in chain.neutral.size():
-		var joint := AnimatableBody3D.new()
-		joint.sync_to_physics = false
+		var joint := Link.new()
 		joint.name = "Pivot%d" % i
-		joint.collision_layer = 4
-		joint.collision_mask = 0
-		joint.set_meta(&"oem_host",body)
-		joint.set_meta(&"no_fasteners",true)
-		if i > 0:
-			joint.position.y = chain.lengths[i-1]
-		parent.add_child(joint)
+		joint.set_meta(&"oem_cartridge",body)
+		joint.definition = ObjectDefinition.new()
+		var serial := String(body.definition.object_id) if body.definition else "Preview"
+		joint.definition.object_id = "%s-L%d" % [serial,i]
+		joint.definition.display_name = "%s · link %d" % [entry.title,i+1]
+		joint.definition.mass_kg = weights[i+1]
+		joint.definition.mobility = ObjectDefinition.Mobility.MOVABLE
+		body.add_child(joint)
 		joints.append(joint)
-		parent = joint
 		var key: String = "%s_%d" % [entry.recipe,i]
 		if i < chain.lengths.size():
 			var length: float = chain.lengths[i]
 			_spar(joint,key,tier,hand,r,length,i,arm)
-			_shape(joint,Vector3.UP*length*.5,Vector3(r*1.90,length,r*1.72))
+			# Keep both bearing caps in the contact envelope but expose only
+			# the structural yoke between them to bolts and seam discovery.
+			var guard := .8*r
+			_shape(joint,Vector3.UP*length*.5,Vector3(r*1.90,length-2*guard,r*1.72))
+			for station in [guard*.5,length-guard*.5]:
+				_shape(joint,Vector3.UP*station,Vector3(r*1.84,guard,r*1.66),false)
 		elif arm:
 			_gripper(joint,key,r,hand)
-			_shape(joint,Vector3.UP*1.45*r,Vector3(2*r,2.9*r,2*r))
+			joint.set_meta(&"no_fasteners",true)
+			_shape(joint,Vector3.UP*1.45*r,Vector3(2*r,2.9*r,2*r),false)
 		else:
 			_foot(joint,key,tier,r)
 	var datum := Marker3D.new()
 	datum.name = "GripCenter" if arm else "SoleCenter"
 	datum.position = Vector3.UP*2.55*r if arm else Vector3(0,[.056,.086,.123][tier-1],[0.0,.035,.050][tier-1])
-	parent.add_child(datum)
-	var rig := {"chain":chain,"joints":joints,"arm":arm,"hand":hand,"datum":datum}
-	body.set_meta(&"oem_rig",rig)
-	if arm:
-		var rest := SphereShape3D.new()
-		rest.radius = r*1.13
-		body.add_shape(rest,Vector3.ZERO,Basis.IDENTITY)
-		body.wrist_rest = body.get_child(-1)
-	pose(body,0.0)
+	var tip: Node3D = joints.back()
+	tip.add_child(datum)
 	if not arm:
-		# Sole datum supports a parked machine. No moving wheel or gait forces.
-		var pad: Vector3 = [Vector3(.079,.015,.079),Vector3(.136,.036,.245),Vector3(.278,.056,.410)][tier-1]
-		var at := datum.position-Vector3.UP*pad.y*.5
-		var link := driver.transform
-		for joint in joints:
-			link = link*joint.transform
-		body.collider(link*at,pad)
-		var shoe := Node3D.new()
-		shoe.name = "ServiceShoe"
-		shoe.position = link*at
-		body.add_child(shoe)
-		rig.shoe = shoe
-		var key := "oem_shoe_%d" % tier
-		if not MachineSkin.cached(shoe,"Stand",key):
-			var s := Formed.new()
-			s.round_box(Vector3.ZERO,pad,&"yellow",pad.y*.18)
-			for side: float in [-1.,1.]:
-				s.block(Vector3.BACK*side*pad.z*.29,Vector3(pad.x*1.01,pad.y*1.01,pad.z*.10),&"graphite")
-			s.fit(shoe,"Stand",key)
-		shoe.visible = false
+		var pad: Vector3 = [Vector3(.064,.028,.064),Vector3(.136,.050,.245),Vector3(.278,.080,.410)][tier-1]
+		_shape(tip,datum.position-Vector3.UP*pad.y*.5,pad)
+		tip.set_meta(&"sole",true)
+	body.set_meta(&"oem_rig",{"chain":chain,"joints":joints,"arm":arm,"hand":hand,"datum":datum,
+		"targets":[],"angles":chain.neutral.duplicate(),"error_deg":0.0,"contacts":0})
+	pose(body,0.0)
 
-static func pose(body: VehicleModule,value: float) -> void:
-	if not body.has_meta(&"oem_rig"):
-		return
+static func masses(tier: int,arm: bool,total: float) -> Array[float]:
+	var weights: Array[float] = [.28,.30,.25,.17]
+	if tier == 3 and not arm:
+		weights.assign([.22,.24,.22,.16,.16])
+	for i in weights.size(): weights[i] *= total
+	return weights
+
+static func limits(tier: int,arm: bool,index: int) -> Vector2:
+	var chain := _chain(arm,tier)
+	var angle: float = chain.neutral[index]
+	var travel: float = absf(chain.travel[index])
+	return Vector2(angle-travel,angle+travel)
+
+static func anchor(tier: int,arm: bool,index: int) -> Transform3D:
+	if index == 0:
+		return Transform3D(Basis(Vector3.RIGHT,PI*.5) if arm else Basis.IDENTITY,Vector3(0,H[tier-1],.01 if tier==1 else 0.0))
+	return Transform3D(Basis.IDENTITY,Vector3.UP*_chain(arm,tier).lengths[index-1])
+
+static func _axis(rig: Dictionary) -> Vector3:
+	return Vector3.FORWARD*rig.hand if rig.arm else Vector3.RIGHT
+
+## Off-tree previews use the same frame convention as the hinge solver.
+## Live poses are commands only. Never teleport the links through obstacles.
+static func pose(body: VehicleModule,value: float, initialize := false) -> void:
+	if (body.is_inside_tree() and not initialize) or not body.has_meta(&"oem_rig"): return
 	var rig: Dictionary = body.get_meta(&"oem_rig")
-	var v := clampf(value,-1,1)
-	var chain: Dictionary = rig.chain
+	var local := Transform3D.IDENTITY
 	for i in rig.joints.size():
-		var angle := deg_to_rad(float(chain.neutral[i])+v*float(chain.travel[i]))
-		var pivot: Node3D = rig.joints[i]
-		pivot.basis = Basis(Vector3.BACK,-angle*rig.hand) if rig.arm else Basis(Vector3.RIGHT,angle)
+		var angle := deg_to_rad(float(rig.chain.neutral[i])+clampf(value,-1,1)*float(rig.chain.travel[i]))
+		local = local*anchor(body.stage,rig.arm,i)
+		local.basis *= Basis(_axis(rig),angle)
+		rig.joints[i].transform = body.global_transform*local if body.is_inside_tree() else local
 
-	if rig.arm:
-		var wrist: Node3D = rig.joints.back()
-		var local := wrist.transform
-		while wrist.get_parent() != body:
-			wrist = wrist.get_parent()
-			local = wrist.transform*local
-		body.wrist_rest.position = local.origin
-	elif rig.has("shoe"):
-		rig.shoe.visible = not is_zero_approx(v)
+static func rebind(body: VehicleModule,graph: FasteningSystem) -> void:
+	if not body.has_meta(&"oem_rig"): return
+	var rig: Dictionary = body.get_meta(&"oem_rig")
+	var previous: PhysicsBody3D = body
+	for i in rig.joints.size():
+		var child: Link = rig.joints[i]
+		child.top_level = true
+		# Reflected gearbox inertia keeps small, light links stable under load.
+		if not rig.arm:
+			child.inertia = Vector3.ONE * [0.065,0.5,3.5][body.stage-1] + child.attachment_inertia(graph)
+		var root := graph.physics_root(previous) if graph else previous
+		var relative := root.global_transform.affine_inverse()*previous.global_transform
+		child.mount = anchor(body.stage,rig.arm,i)
+		child.axis = _axis(rig)
+		child.range_deg = limits(body.stage,rig.arm,i)
+		child.bind_hinge(root,relative*child.mount)
+		previous = child
 
-static func _shape(joint: Node3D,center: Vector3,size: Vector3) -> void:
+static func drive(body: VehicleModule,delta: float,scale: float) -> void:
+	var rig: Dictionary = body.get_meta(&"oem_rig")
+	var previous: PhysicsBody3D = body
+	var rated: float = [86.,420.,2300.][body.stage-1]
+	if rig.arm: rated = 260. if body.stage==2 else 1500.
+	rig.error_deg = 0.
+	rig.contacts = 0
+	for i in rig.joints.size():
+		var link: Link = rig.joints[i]
+		var target: float = rig.chain.neutral[i] + body.oem_pose*rig.chain.travel[i]
+		if rig.targets.size() == rig.joints.size():
+			target = clampf(rig.targets[i],link.range_deg.x,link.range_deg.y)
+			rig.targets[i] = target
+		rig.angles[i] = link.servo(previous,target,rated,delta,scale)
+		rig.error_deg = maxf(rig.error_deg,absf(target-rig.angles[i]))
+		rig.contacts += link.get_contact_count()
+		previous = link
+
+static func _shape(joint: Node3D,center: Vector3,size: Vector3,pad := true) -> void:
 	var box := BoxShape3D.new()
 	box.size = size
 	var shape := CollisionShape3D.new()
 	shape.shape = box
 	shape.position = center
+	if pad: shape.set_meta(&"oem_pad",true)
 	joint.add_child(shape)
 
 static func _base(body: VehicleModule,tier: int,w: float,t: float,h: float) -> void:

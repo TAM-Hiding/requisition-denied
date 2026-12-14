@@ -8,6 +8,8 @@ const FAN := ^"Azimuth/EntrancePupil/Sight"
 const FIELD := {"oem_stub":65.0, "oem_stalk":73.0, "oem_head_1":86.0, "oem_head_2":65.0, "oem_head_3":38.0}
 const PAN := [70.0,85.0,55.0]
 const UV_RANGE := 3.0
+const Pilot := preload("res://scripts/robotics/oem_pilot.gd")
+var pilot := Pilot.new(self)
 var world: Node
 var actor: OtisController
 var camera: Camera3D
@@ -190,13 +192,14 @@ func _physics_process(_delta: float) -> void:
 		finish()
 		return
 	var machine: Dictionary = world.machines.describe(selected)
-	if machine.cluster != control or not machine.controlled or not machine.oem_powered:
+	if machine.cluster != control or not machine.controlled or not machine.oem_powered or (pilot.control and machine.owner != "Remote pilot"):
 		finish()
 		return
 	_follow()
 
 func finish() -> void:
 	if not active(): return
+	pilot.clear()
 	_connected = false
 	selected = null
 	control = null
@@ -210,7 +213,7 @@ func _notification(what: int) -> void:
 
 func route(event: InputEvent) -> bool:
 	if not active(): return false
-	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact"):
+	if event.is_action_pressed("ui_cancel") or (not pilot.control and event.is_action_pressed("interact")) or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE):
 		finish()
 		return true
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -225,8 +228,10 @@ func route(event: InputEvent) -> bool:
 				finish()
 				return true
 			_select(primary(machine) if key == KEY_TAB else registry(machine).get(10 if key == KEY_0 else key-KEY_0),machine)
+			return true
 		elif digit and not event.shift_pressed and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 			# Restore Otis before interpreting belt input in his own context.
 			finish()
 			return false
+	if pilot.control: pilot.route(event)
 	return true

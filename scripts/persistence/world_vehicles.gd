@@ -59,19 +59,22 @@ static func validate(world: Dictionary) -> String:
 		if not link.broken:
 			roots[link.a] = link.root
 			roots[link.b] = link.root
+	# Controller authority crosses valid hinges. Physical velocity and
+	# positional checks still use the seat's own rigid island.
+	var domains := control_domains(roots,rows)
 	var controller_counts := {}
 	var wheeled := {}
 	for id: String in roots:
 		var component: Dictionary = rows.get(id,{})
 		if component.get("kind") != "vehicle_module": continue
-		var root: String = roots[id]
+		var root: String = domains[roots[id]]
 		if component.definition == "veh_cluster":
 			controller_counts[root] = int(controller_counts.get(root,0))+1
 		elif String(component.definition).begins_with("veh_wheel_"):
 			wheeled[root] = true
 	for id in rows:
 		if not rows[id].get("park_after_stop",false): continue
-		var root: String = roots.get(id,"")
+		var root: String = domains.get(roots.get(id,""),"")
 		if controller_counts.get(root,0)!=1 or not wheeled.has(root):
 			return "Pending Park requires one connected controller and a powered wheel: " + id
 	if data.seat.is_empty():
@@ -82,7 +85,7 @@ static func validate(world: Dictionary) -> String:
 		return "Occupied vehicle seat is missing or has another owner: " + seat
 	if not _recipe(rows, cluster, "veh_cluster") or rows[cluster].where != "world":
 		return "Occupied vehicle has no valid control cluster: " + cluster
-	if not roots.has(seat) or roots[seat] != roots.get(cluster):
+	if not roots.has(seat) or not roots.has(cluster) or domains[roots[seat]] != domains[roots[cluster]]:
 		return "Occupied seat and controller are no longer in the same physical assembly."
 	var body: Dictionary = rows.get(roots[seat], {})
 	if body.is_empty():
@@ -93,9 +96,31 @@ static func validate(world: Dictionary) -> String:
 	if WorldEntities.vector(body.linear_velocity).length() >= VehicleOperation.MAX_SEAT_LINEAR_MPS or WorldEntities.vector(body.angular_velocity).length() >= VehicleOperation.MAX_SEAT_ANGULAR_RADPS:
 		return "Stop the occupied vehicle before saving."
 	for id: String in roots:
-		if id != cluster and roots[id] == roots[seat] and _recipe(rows, id, "veh_cluster"):
+		if id != cluster and domains[roots[id]] == domains[roots[seat]] and _recipe(rows, id, "veh_cluster"):
 			return "Occupied seat has conflicting controllers in its assembly."
 	return ""
+
+static func control_domains(roots: Dictionary, rows: Dictionary) -> Dictionary:
+	var neighbors := {}
+	for id in rows:
+		var row: Dictionary = rows[id]
+		if row.source != "link": continue
+		var a: String = roots.get(id,id)
+		var b: String = roots.get(row.cartridge,row.cartridge)
+		if not neighbors.has(a): neighbors[a] = []
+		if not neighbors.has(b): neighbors[b] = []
+		neighbors[a].append(b)
+		neighbors[b].append(a)
+	var domains := {}
+	for root in roots.values():
+		if domains.has(root): continue
+		var pending := [root]
+		while not pending.is_empty():
+			var next: String = pending.pop_back()
+			if domains.has(next): continue
+			domains[next] = root
+			pending.append_array(neighbors.get(next,[]))
+	return domains
 
 static func _recipe(rows: Dictionary, id: String, recipe: String) -> bool:
 	var row: Dictionary = rows.get(id, {})

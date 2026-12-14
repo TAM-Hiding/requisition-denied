@@ -118,10 +118,18 @@ static func _endpoint_ok(id: Variant, gone: Variant, broken: bool, entities: Dic
 	if not gone is bool or not id is String or id.is_empty():
 		return false
 	if not gone:
+		var endpoint: Dictionary = entities.records.get(id,{})
+		if endpoint.get("kind") == "oem_link":
+			var recipe: Dictionary = WorldEntitySchema.recipes()[entities.records[endpoint.cartridge].definition]
+			if recipe.role == &"arm" and int(endpoint.pivot) == 2: return false # Gripper
 		return _body_id(id, entities)
 	if not broken or entities.records.has(id):
 		return false
 	var serial := WorldEntitySchema.stock_serial(id)
+	if serial == 0 and entities.has("articulation_version"):
+		var parent := WorldEntitySchema.link_parent(id)
+		if not entities.records.has(parent):
+			serial = WorldEntitySchema.stock_serial(parent)
 	return id in entities.get("removed", []) or (serial > 0 and serial < entities.get("next_scrap_id", 0))
 
 static func _invalid(bolt: Dictionary, field: String, actual: Variant, expected: String) -> String:
@@ -260,6 +268,8 @@ static func validate(data: Variant, entities: Dictionary) -> String:
 					queue.append(neighbor)
 		if not found:
 			return "Missing root in fastened assembly."
+	var issue := WorldRobotics.validate_islands(roots,entities.records)
+	if not issue.is_empty(): return issue
 	return _validate_crane(data.crane, entities, roots)
 
 static func _validate_crane(data: Dictionary, entities: Dictionary, roots: Dictionary) -> String:

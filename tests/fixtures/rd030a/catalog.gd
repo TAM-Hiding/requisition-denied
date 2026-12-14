@@ -32,7 +32,7 @@ func run() -> void:
 	var first := supply.next_id
 	panel._tabs[2].pressed.emit()
 	check(panel.oem_mode and panel.preview.visible and not panel.mode_row.visible, "OEM mode replaces bulk ordering")
-	check(panel.stock.item_count == supply.oem_catalog.size() + 6, "All individual components and six prototypes")
+	check(panel.stock.item_count == supply.oem_catalog.size() + 11, "All individual components and eleven prototypes")
 	for i in panel.stock.item_count:
 		panel.select_stock(i)
 		check(panel.preview.bounds.has_volume() and panel.preview.model.get_child_count() > 0, panel.stock.get_item_text(i))
@@ -42,8 +42,12 @@ func run() -> void:
 				and panel.product.text.contains(row.rating) and panel.product.text.contains(ScrapSupply.dimensions(row.size)),
 				"Product specification for " + row.recipe)
 		else:
-			var wheeled := panel.stock.get_item_text(i).contains("Wheeled")
-			check(panel.product.text.contains("Wheels + optics" if wheeled else "Articulation only"), "Prototype limits disclosed")
+			var capabilities := ["Stationary manipulation","Wheels + optics","Passive chassis",
+				"Ground stepping + optics","Ground stepping + optics","Ground stepping + optics",
+				"Ground stepping + arms","Ground stepping + optics","Ground stepping + optics",
+				"Ground stepping + optics","Wheels + arm"]
+			check(panel.product.text.contains(capabilities[i - supply.oem_catalog.size()])
+				and panel.product.text.contains("W rated load"), "Prototype limits disclosed")
 	check(supply.next_id == first and not panel.preview.find_children("*","PhysicsBody3D",true,false).size(),
 		"Browsing consumes no identities or simulation bodies")
 	var initial := panel.preview.camera.transform

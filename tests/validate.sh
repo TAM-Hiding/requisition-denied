@@ -164,3 +164,11 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030a1/oem
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030a1/geometry.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030a1/deposition.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030a1/deposition.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b/domain.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b/links.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b/rigs.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b/pilot.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b/gait.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b/skis.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b/checkpoint.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b/checkpoint.gd -- --restore

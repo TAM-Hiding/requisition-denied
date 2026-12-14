@@ -5,6 +5,8 @@ const AUTHORED := &"world_authored_entities"
 const SATCHEL := WorldEntitySchema.SATCHEL
 
 static func kind(item: InteractableObject) -> String:
+	if item.has_meta(&"oem_cartridge"):
+		return "oem_link"
 	if item is VehicleModule:
 		return "vehicle_module"
 	if item is WorkshopWearable:
@@ -32,7 +34,7 @@ static func register_authored(facility: Node) -> void:
 	WorldFixedAnchors.register(facility)
 	var known: Dictionary = facility.get_meta(AUTHORED, {})
 	for item in bodies(facility):
-		if not item.has_meta(ScrapSupply.PROVENANCE):
+		if not item.has_meta(ScrapSupply.PROVENANCE) and not item.has_meta(&"oem_cartridge"):
 			var id := id_for(item)
 			if not known.has(id):
 				known[id] = {"body": weakref(item), "kind": kind(item)}
@@ -126,7 +128,7 @@ static func capture(facility: Node) -> Dictionary:
 		return {"issue":"Conflicting active hand ownership."}
 	if not shop.ready_to_transfer():
 		return {"retryable":true, "issue":"Finish moving or emptying equipment before saving."}
-	var data := {"records": {}, "authored": {}, "removed": [], "bindings": {}, "next_scrap_id": facility.scrap_supply.next_id, "hand_origin": storage_id(shop.hand_origin, equipment)}
+	var data := {"articulation_version":1, "records": {}, "authored": {}, "removed": [], "bindings": {}, "next_scrap_id": facility.scrap_supply.next_id, "hand_origin": storage_id(shop.hand_origin, equipment)}
 	for id in known:
 		data.authored[id] = known[id].kind
 	var all: Array[InteractableObject] = []
@@ -160,12 +162,20 @@ static func capture(facility: Node) -> Dictionary:
 		if id.is_empty() or data.records.has(id):
 			return {"issue":"Missing or duplicate world entity identity: " + id}
 		var stock := item.has_meta(ScrapSupply.PROVENANCE)
-		if not stock and (not known.has(id) or known[id].body.get_ref() != item):
+		if not stock and not item.has_meta(&"oem_cartridge") and (not known.has(id) or known[id].body.get_ref() != item):
 			return {"issue":"Unsupported world object definition: " + id}
 		var row := {}
 		row.source = "stock" if stock else "authored"
 		row.definition = String(item.get_meta(&"stock_recipe", "")) if stock else id
 		row.kind = kind(item)
+		if row.kind == "oem_link":
+			var cartridge: VehicleModule = item.get_meta(&"oem_cartridge")
+			if not is_instance_valid(cartridge) or not cartridge.has_meta(&"oem_rig"):
+				return {"issue":"Missing cartridge for actuator link " + id}
+			row.source = "link"
+			row.definition = "segment"
+			row.cartridge = id_for(cartridge)
+			row.pivot = cartridge.get_meta(&"oem_rig").joints.find(item)
 		if item.storage_owner != null:
 			if not storage_entries.has(item) or item.equipment_owner != null or item.state != InteractableObject.State.STOWED:
 				return {"issue":"Conflicting container ownership for " + id}
@@ -203,7 +213,10 @@ static func capture(facility: Node) -> Dictionary:
 			row.probe = item.capture_state()
 		if item is VehicleModule and String(row.definition).begins_with("oem_"):
 			row.oem = {"version":1,"label":item.oem_label,"slot":item.oem_slot,"primary":item.oem_primary,"pose":item.oem_pose}
+			if item.module_kind == &"arm":
+				row.oem.targets = item.get_meta(&"oem_rig").targets.duplicate()
 		if item is VehicleModule and item.module_kind == "cluster":
+			row.forward_quarters = item.forward_quarters
 			if facility.vehicle_drive.parking_requested(item):
 				row.park_after_stop = true
 			row.parking_brake = item.parking_brake
@@ -300,6 +313,15 @@ static func restore(facility: Node, data: Dictionary) -> String:
 						break
 			if not objects.has(id) or objects[id].get_meta(&"stock_recipe","") != row.definition:
 				return "Cannot reconstruct stock recipe: " + str(row.definition)
+	# Generated links are owned by the cartridge factory. Resolve them after
+	# all stock exists, independently of JSON order, before rebuilding bolts.
+	for id in data.records:
+		var row: Dictionary = data.records[id]
+		if row.source == "link":
+			var link: InteractableObject = objects[row.cartridge].get_meta(&"oem_rig").joints[int(row.pivot)]
+			if id_for(link) != id:
+				return "Incompatible actuator link: " + id
+			objects[id] = link
 	var equipment: EquipmentController = facility.get_node("Otis").equipment
 	var shop := equipment.workshop
 	if equipment.held_item() != null:
@@ -356,8 +378,17 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			body.oem_slot = int(row.oem.slot)
 			body.oem_primary = row.oem.primary
 			body.pose_goal = float(row.oem.pose)
-			OemCatalog.pose(body,body.pose_goal)
+			if body.has_meta(&"oem_rig"):
+				body.oem_pose = body.pose_goal
+				if data.has("articulation_version"):
+					body.get_meta(&"oem_rig").targets = row.oem.get("targets",[]).duplicate()
+				else:
+					# RD-030A encoded one scalar pose and total cartridge mass.
+					OemLimbs.pose(body,body.pose_goal,true)
+			else:
+				OemCatalog.pose(body,body.pose_goal)
 		if body is VehicleModule and body.module_kind == "cluster":
+			body.forward_quarters = int(row.get("forward_quarters",0))
 			body.parking_brake = row.get("parking_brake",false)
 			body.park_on_commission = false
 		if body is VehicleModule and body.capacity_wh > 0:
@@ -367,7 +398,7 @@ static func restore(facility: Node, data: Dictionary) -> String:
 		elif body is FasteningTool:
 			restore_ammo(body, row.ammo)
 		if PhysicalContainer.contents_of(body) == null and not body is WorkshopWearable:
-			body.mass = row.mass
+			body.mass = body.definition.mass_kg if body.has_meta(&"oem_rig") else row.mass
 	var children := {}
 	var roots: Array = []
 	for id in data.records:
