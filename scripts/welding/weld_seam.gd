@@ -6,123 +6,136 @@ const AIM := 0.045
 const GAP := 0.004
 const OVERLAP := 0.002
 const RECHECK := 0.0025
+const Profile := preload("res://scripts/welding/weld_profile.gd")
+# Five microns cover float conversion at Hall coordinates, including rotated
+# 4 mm fits. Physical limits still apply before aim assistance.
+const FIT_EPS := .000005
 
-static func _boxes(body: PhysicsBody3D, at: Vector3, radius: float) -> Array[CollisionShape3D]:
+static func _profile(node: CollisionShape3D) -> Profile:
+	if not node.has_meta(&"weld_profile"):
+		node.set_meta(&"weld_profile",Profile.new(node))
+	return node.get_meta(&"weld_profile")
+
+static func _owners(body: PhysicsBody3D, at: Vector3, radius: float) -> Array[CollisionShape3D]:
 	var result: Array[CollisionShape3D] = []
 	if not is_instance_valid(body) or not body is InteractableObject or not body.is_inside_tree() \
 			or body.is_queued_for_deletion() or body.has_meta(&"no_fasteners") or body is ObservationProbe \
 			or not body.has_meta(ScrapSupply.PROVENANCE):
 		return result
-	# Iterate only collision owners. A long seam may have thousands of
-	# visual children and every span must revalidate on a checkpoint.
+	var pads: bool = body is VehicleModule and body.module_kind in [&"frame",&"adapter",&"battery_socket",&"cluster_socket"]
+	var single := body is VehicleModule or String(body.get_meta(&"stock_recipe","")).begins_with("round_tube_")
 	for id in body.get_shape_owners():
 		var node := body.shape_owner_get_owner(id) as CollisionShape3D
-		# Compound copies on the solver root belong to other articles.
-		if node == null or node.has_meta(&"fastener_body"):
+		if node == null or node.has_meta(&"fastener_body") or (pads and not node.has_meta(&"oem_pad")):
 			continue
-		if body is VehicleModule and body.module_kind in [&"frame",&"adapter",&"battery_socket",&"cluster_socket"] and not node.has_meta(&"oem_pad"):
-			continue
-		var box := node.shape as BoxShape3D
-		if box and not node.disabled:
-			var p: Vector3 = node.to_local(at)
-			var half := box.size * 0.5
-			if p.distance_to(p.clamp(-half, half)) <= radius + GAP:
+		if not node.disabled and (node.shape is BoxShape3D or node.shape is ConvexPolygonShape3D or node.shape is CylinderShape3D):
+			var bounds := _profile(node).bounds
+			var p := node.to_local(at)
+			if p.distance_to(p.clamp(bounds.position,bounds.end)) <= radius + GAP:
 				result.append(node)
-		# VehicleModule builds the fixed mounting plate first. Never accept
-		# wheel rotors, fork arms, battery cans, eye rings or the seat itself.
-		if body is VehicleModule and not node.has_meta(&"oem_pad"):
-			break
+		# Other OEMs build their fixed mounting plate first. Tubes use a
+		# single outer profile assembled from all twelve wall sectors.
+		if single and not pads: break
 	return result
 
-## Intersect the physical edge with the support rectangle and the allowable
-## normal gap. Coordinates here are metres along the original box edge.
-static func _clip(p: Vector3, direction: Vector3, span: Vector3, face: int,
-		side: float, extent: float) -> Vector2:
-	var interval := Vector2(-extent, extent)
-	for i in 3:
-		var lo := -span[i]
-		var hi := span[i]
+## Clip a line against the support half spaces in the supporting face's
+## plane. Restrict the unprojected edge separately to the root gap band.
+static func _clip(profile: Profile, face: int, p: Vector3, d: Vector3, length: float) -> Vector2:
+	var backing := profile.planes[face]
+	var lo := 0.0
+	var hi := length
+	var gap := backing.distance_to(p)
+	var slope := backing.normal.dot(d)
+	var projected := backing.project(p)
+	var along := d - backing.normal*slope
+	for i in range(-1,profile.planes.size()):
+		var distance := -gap - OVERLAP
+		var rate := -slope
 		if i == face:
-			lo = span[i] - OVERLAP if side > 0 else -span[i] - GAP
-			hi = span[i] + GAP if side > 0 else -span[i] + OVERLAP
-		if absf(direction[i]) < 0.000001:
-			# A tiny allowance on in-plane coordinates for coincident edges.
-			var epsilon := 0.0 if i == face else 0.00001
-			if p[i] < lo - epsilon or p[i] > hi + epsilon:
-				return Vector2.ZERO
-			continue
-		var t0 := (lo - p[i]) / direction[i]
-		var t1 := (hi - p[i]) / direction[i]
-		interval.x = maxf(interval.x, minf(t0, t1))
-		interval.y = minf(interval.y, maxf(t0, t1))
-	return interval
+			distance = gap - GAP
+			rate = slope
+		elif i >= 0:
+			distance = profile.planes[i].distance_to(projected)
+			rate = profile.planes[i].normal.dot(along)
+		if absf(rate) < .000001:
+			if distance > FIT_EPS: return Vector2.ZERO
+		elif rate > 0:
+			hi = minf(hi,-distance/rate)
+		else:
+			lo = maxf(lo,-distance/rate)
+		if hi-lo < .00051: return Vector2.ZERO
+	return Vector2(lo,hi)
+
+## An apparent corner inside a continuous compound wall is not a stock edge.
+static func _internal(edge: CollisionShape3D, point: Vector3, u: Vector3, v: Vector3) -> bool:
+	var body := edge.get_parent()
+	if body is VehicleModule or body.get_shape_owners().size() == 1: return false
+	for other in _owners(body,edge.to_global(point),.001):
+		if other == edge: continue
+		var local := other.transform.affine_inverse()*edge.transform
+		var bounds := _profile(other).bounds
+		var across := (u-v)*.00015
+		if bounds.has_point(local*(point+across)) or bounds.has_point(local*(point-across)):
+			return true
+	return false
 
 static func _edges(edge: CollisionShape3D, support: CollisionShape3D, at: Vector3,
 		radius: float, candidates: Array[Dictionary]) -> void:
-	var half: Vector3 = edge.shape.size * 0.5
-	var span: Vector3 = support.shape.size * 0.5
-	var target := edge.to_local(at)
-	var pose := support.global_transform.affine_inverse() * edge.global_transform
-	# Preserve threshold fits across local/world conversion on later checks.
-	var epsilon := 0.00005 if radius == RECHECK else 0.0
-	for axis in 3:
-		var j := (axis + 1) % 3
-		var k := (axis + 2) % 3
-		for u: float in [-1, 1]:
-			for v: float in [-1, 1]:
-				var local := target.clamp(-half, half)
-				local[j] = u * half[j]
-				local[k] = v * half[k]
-				if target.distance_to(local) > radius + GAP:
-					continue
-				var near := pose * local
-				# The line must follow a supporting plane, not simply end
-				# at the side of another article or pass through it.
-				for face in 3:
-					if absf(pose.basis[axis][face]) > 0.035:
-						continue
-					var side := signf(near[face])
-					var p := near
-					var start := Vector3.ZERO
-					var finish := Vector3.ZERO
-					if radius != RECHECK:
-						var delta := pose.basis[axis]
-						var base := near - delta * local[axis]
-						var extent := _clip(base,delta,span,face,side,half[axis])
-						if extent.y - extent.x < .00051:
-							continue
-						var first := base + delta * extent.x
-						var last := base + delta * extent.y
-						first[face] = (first[face] + side * span[face]) * .5
-						last[face] = (last[face] + side * span[face]) * .5
-						start = support.to_global(first)
-						finish = support.to_global(last)
-						p = base + delta * clampf(local[axis],extent.x,extent.y)
-					var gap := absf(p[face]) - span[face]
-					if gap > GAP + epsilon or gap < -OVERLAP - epsilon:
-						continue
-					var protrusion := pose.origin[face] * side - span[face] - pose.basis.transposed()[face].abs().dot(half)
-					if protrusion < -OVERLAP - epsilon:
-						continue
-					var contact := p
-					contact[face] = side * span[face]
-					if contact.distance_to(contact.clamp(-span, span)) > 0.0005 + epsilon:
-						continue
-					var point := support.to_global((contact + p) * 0.5)
-					if point.distance_to(at) > radius:
-						continue
-					var backing := support.global_basis[face] * side
-					var flank := edge.global_basis[j] * u
-					if flank.dot(backing) < -0.707:
-						flank = edge.global_basis[k] * v
-					# At a flush butt joint the backing face ends here too.
-					var outward := support.global_basis.inverse() * flank
-					var flush := (contact + outward * 0.002).abs() - span
-					var normal := flank if flush[flush.max_axis_index()] > 0.001 else (flank + backing).normalized()
-					candidates.append({"ok":true, "a":edge.get_parent(), "b":support.get_parent(),
-						"point":point, "normal":normal, "tangent":start.direction_to(finish),
-						"edge":edge, "support":support, "face":face, "axis":axis, "backing":backing,
-						"start":start, "end":finish})
+	var source := _profile(edge)
+	var target := _profile(support)
+	var pose := support.global_transform.affine_inverse()*edge.global_transform
+	var aim := support.to_local(at)
+	for face in target.supports:
+		var plane := target.planes[face]
+		if absf(plane.distance_to(aim)) > radius+GAP: continue
+		var local_normal := pose.basis.transposed()*plane.normal
+		var lines := source.edges
+		if source.round_radius > 0:
+			var generator := source.generator(local_normal)
+			if generator.is_empty(): continue
+			lines = [generator]
+		else:
+			var penetrates := false
+			for vertex in source.vertices:
+				if plane.distance_to(pose*vertex) < -OVERLAP-FIT_EPS:
+					penetrates = true
+					break
+			if penetrates: continue
+		for axis in lines.size():
+			var line := lines[axis]
+			var p: Vector3 = pose*line[0]
+			var finish: Vector3 = pose*line[1]
+			var d := p.direction_to(finish)
+			if absf(plane.normal.dot(d)) > .035: continue
+			if minf(plane.distance_to(p),plane.distance_to(finish)) < -OVERLAP-FIT_EPS: continue
+			if Geometry3D.get_closest_point_to_segment(aim,p,finish).distance_to(aim)>radius+GAP: continue
+			var span := _clip(target,face,p,d,p.distance_to(finish))
+			if span.y <= span.x: continue
+			var first := p+d*span.x
+			var last := p+d*span.y
+			var start := first.lerp(plane.project(first),.5)
+			var end := last.lerp(plane.project(last),.5)
+			var near := Geometry3D.get_closest_point_to_segment(aim,start,end)
+			if near.distance_to(aim)>radius: continue
+			var round_line := source.round_radius > 0
+			if not round_line and _internal(edge,pose.affine_inverse()*(p+d*clampf(d.dot(near-p),span.x,span.y)),line[2],line[3]):
+				continue
+			var backing := support.global_basis*plane.normal
+			var flank: Vector3 = line[2] if line[2].dot(local_normal) > line[3].dot(local_normal) else line[3]
+			for side in (2 if round_line else 1):
+				var outward := pose.basis*flank
+				var flush := false
+				for limit in target.planes:
+					if limit.distance_to(plane.project(near)+outward*.002) > .001:
+						flush = true
+						break
+				var normal := edge.global_basis*flank
+				if not flush: normal = (normal+backing).normalized()
+				candidates.append({"ok":true,"a":edge.get_parent(),"b":support.get_parent(),
+					"point":support.to_global(near),"normal":normal,"tangent":support.global_basis*start.direction_to(end),
+					"edge":edge,"support":support,"face":face,"axis":axis,"backing":backing,
+					"start":support.to_global(start),"end":support.to_global(end)})
+				flank = -flank
 
 static func _collect(a: Array[CollisionShape3D], b: Array[CollisionShape3D], at: Vector3,
 		radius: float, candidates: Array[Dictionary]) -> void:
@@ -135,7 +148,7 @@ static func valid_pair(a: PhysicsBody3D, b: PhysicsBody3D, point: Vector3) -> bo
 	if a == b or not point.is_finite():
 		return false
 	var candidates: Array[Dictionary] = []
-	_collect(_boxes(a, point, RECHECK), _boxes(b, point, RECHECK), point, RECHECK, candidates)
+	_collect(_owners(a, point, RECHECK), _owners(b, point, RECHECK), point, RECHECK, candidates)
 	return not candidates.is_empty()
 
 ## The tube catalog splits a continuous side into two flange tips and a
@@ -151,8 +164,8 @@ static func _span(seam: Dictionary) -> Dictionary:
 	var sections: Array[Dictionary] = [seam.duplicate()]
 	if a.get_shape_owners().size() > 1 or b.get_shape_owners().size() > 1:
 		var candidates: Array[Dictionary] = []
-		for first in _boxes(a, origin, INF):
-			for second in _boxes(b, origin, INF):
+		for first in _owners(a, origin, INF):
+			for second in _owners(b, origin, INF):
 				if first != seam.edge or second != seam.support:
 					_edges(first, second, origin, INF, candidates)
 		var changed := true
@@ -199,7 +212,7 @@ static func valid_span(seam: Dictionary, point: Vector3) -> bool:
 			continue
 		if q.distance_to(Geometry3D.get_closest_point_to_segment(q,part.face_start,part.face_end)) > .00005:
 			continue
-		if edge not in _boxes(part.a,point,RECHECK) or support not in _boxes(part.b,point,RECHECK):
+		if edge not in _owners(part.a,point,RECHECK) or support not in _owners(part.b,point,RECHECK):
 			continue
 		var candidates: Array[Dictionary] = []
 		_edges(edge,support,point,RECHECK,candidates)
@@ -224,7 +237,7 @@ static func find(world: Node, origin: Vector3, aim: Vector3, exclude: Array[RID]
 	for hit in space.intersect_shape(query, 48):
 		var body := FasteningSystem.logical_body(hit.collider, hit.shape)
 		if body != null and not nearby.has(body) and system.compatible(body):
-			var boxes := _boxes(body, aim, AIM)
+			var boxes := _owners(body, aim, AIM)
 			if not boxes.is_empty():
 				nearby[body] = boxes
 	var candidates: Array[Dictionary] = []
