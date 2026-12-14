@@ -90,6 +90,7 @@ func select_parking(cluster: VehicleModule, park: bool) -> String:
 # Called by machine inspection. Never query the machine graph from this callback.
 func control_owner(cluster: VehicleModule, machine: Dictionary = {}) -> String:
 	if not is_instance_valid(cluster): return "None"
+	if facility.optics and facility.optics.pilot.control == cluster: return "Remote pilot"
 	if controller == cluster and actor.vehicle_seated and (machine.is_empty() or machine.seats.has(seat)):
 		return "Otis"
 	if assignments.has(cluster):
@@ -109,6 +110,7 @@ func route_valid(cluster: VehicleModule, config: Dictionary, route: Dictionary) 
 	return can_drive(cluster, config) and config.machine_id == route.machine_id
 
 func assign(cluster: VehicleModule, mode: String, target := Vector3.ZERO, resuming := false) -> String:
+	if facility.optics.pilot.control == cluster: return "Exit machine pilot first"
 	if not is_instance_valid(cluster) or cluster.module_kind != "cluster" or mode not in ["follow", "go"]:
 		return "A control cluster is required."
 	if controller == cluster: return "Direct operator control is active."
@@ -141,6 +143,25 @@ func diagnostics(part: VehicleModule) -> String:
 		"%s · %.1f / %.1f Wh · %.0f W available" % ["Powered" if machine.powered else "Unpowered", machine.charge_wh, machine.capacity_wh, machine.available_w],
 		"Demand %.1f W · Delivered %.1f W" % [machine.demand_w, machine.power_w],
 	])
+	if machine.roles.has(&"arm") or machine.roles.has(&"leg"):
+		var eye: VehicleModule = facility.optics.primary(machine)
+		lines.append("%.1f kg · %d arms · %d legs · Primary %s" % [machine.mass_kg,machine.roles.get(&"arm",[]).size(),machine.roles.get(&"leg",[]).size(),WorldEntities.id_for(eye) if eye else "missing"])
+		if machine.cluster:
+			lines.append("VC-1 forward %d° · OEM %.0f/%.0f W · effort %.0f%%" % [90*machine.cluster.forward_quarters,machine.oem_w,machine.oem_demand,100*machine.oem_scale])
+		if machine.owner == "Remote pilot":
+			lines.append(facility.optics.pilot.readout())
+		elif machine.roles.has(&"leg"):
+			var contact := 0
+			var rated := 0.0
+			for leg in machine.roles[&"leg"]:
+				if not leg.functional() or leg.global_basis.y.y > -.65: continue
+				var foot: RigidBody3D = leg.get_meta(&"oem_rig").joints.back()
+				rated += [24.,140.,480.][leg.stage-1]
+				if foot.get_contact_count(): contact += 1
+			lines.append("%d soles touching · %.0f kg rated · %s" % [contact,rated,"Overload or inverted" if rated<machine.mass_kg else "Pilot to test balance"])
+		if part.has_meta(&"oem_rig"):
+			var rig: Dictionary = part.get_meta(&"oem_rig")
+			lines.append("%d contacts · %.1f° target error" % [rig.contacts,rig.error_deg])
 	if part.module_kind in OemCatalog.SOCKETS:
 		var link: FastenerConnection = facility.robotics.latch(part)
 		lines.insert(1,"Latched · "+WorldEntities.id_for(link.b) if link else "Socket empty · no service")
@@ -184,6 +205,7 @@ func drive_readout(part: VehicleModule) -> String:
 		float(config.get("available_w",0)),"  ·  POWER LIMITED" if config.get("power_limited",false) else ""]
 
 func mount(part: VehicleModule, restoring := false) -> String:
+	if facility.optics.pilot.control: return "Exit machine pilot first"
 	if part == null or part.module_kind != "seat" or actor.vehicle_seated:
 		return "An unoccupied installed operator seat is required."
 	if not restoring and not InteractionService.new().permitted(actor, actor.camera, part, actor.interaction_distance):
@@ -449,6 +471,7 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 	if entry.paused:
 		entry.status = "Stopped"
 		return
+	if facility.optics.pilot.control == cluster: return
 	# Check ownership every tick, including ticks between obstacle scans.
 	var config: Dictionary = facility.vehicle_drive.configuration(cluster)
 	if not route_valid(cluster, config, entry):

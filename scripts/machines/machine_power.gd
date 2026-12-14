@@ -1,6 +1,6 @@
 class_name MachinePower
 extends RefCounted
-## One parallel bank per physical island. Ratings are W, storage is Wh.
+## One parallel bank per articulated domain. Ratings are W, storage is Wh.
 ## The meter is derived, and only the cells own energy across rebuilds.
 const STANDBY_W := 4.0
 
@@ -19,18 +19,28 @@ static func sample(data: Dictionary, delta: float) -> void:
 		data.available_w += limit(cell, delta)
 	data.controlled = is_instance_valid(data.cluster) and data.cluster.functional() and data.available_w > STANDBY_W
 
-	# Reserve optical standby and active pose motors once per physical domain.
 	data.oem_w = 0.0
+	data.oem_demand = 0.0
+	data.oem_scale = 0.0
 	data.oem_powered = false
-	if data.controlled:
-		var requested := 0.0
-		for kind in [&"camera",&"head",&"arm",&"leg"]:
-			for part: VehicleModule in data.get("roles",{}).get(kind,[]):
-				if part.functional() and (kind in OemCatalog.OPTICAL or part.pose_goal != part.oem_pose):
-					requested += part.power_w
-		data.oem_powered = data.available_w >= STANDBY_W + requested
-		if data.oem_powered:
-			data.oem_w = requested
+	if not data.controlled: return
+	var pilot = data.get("pilot")
+	var remote: bool = pilot != null and pilot.control == data.cluster
+	var optics := 0.0
+	var motors := 0.0
+	for kind in [&"camera",&"head",&"arm",&"leg"]:
+		for part: VehicleModule in data.get("roles",{}).get(kind,[]):
+			if not part.functional(): continue
+			if kind in OemCatalog.OPTICAL:
+				optics += part.power_w
+			elif part.pose_goal != part.oem_pose or part.settling_s > 0.0 or (remote and (kind == &"leg" or (pilot.arm == part and pilot.working()))):
+				motors += part.power_w
+	data.oem_demand = optics + motors
+	var budget: float = data.available_w - STANDBY_W
+	if budget < optics: return
+	data.oem_powered = true
+	data.oem_scale = minf(1.0,(budget-optics)/motors) if motors > 0 else 1.0
+	data.oem_w = optics + motors * data.oem_scale
 
 ## The actuator solver reports requested and actual demand separately.
 ## Debit once after allocation, sharing by each pack's sustainable output.

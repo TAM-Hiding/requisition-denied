@@ -270,6 +270,9 @@ func clear_loose() -> int:
 	for part in get_parent().get_children():
 		if part is InteractableObject and part.has_meta(PROVENANCE) and not part.is_queued_for_deletion() \
 				and part.state == InteractableObject.State.WORLD and not part.fastened and not part.freeze:
+			if part.has_meta(&"oem_rig") and part.get_meta(&"oem_rig").joints.any(
+					func(link): return link.fastened or link.freeze or link.has_meta(CraneRigging.ATTACHED_META)):
+				continue
 			part.queue_free()
 			count += 1
 	return count

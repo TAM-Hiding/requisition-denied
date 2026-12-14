@@ -5,7 +5,6 @@ var oem_label := ""
 var oem_primary := false
 var oem_slot := 0
 var oem_pose := 0.0
-var wrist_rest: CollisionShape3D
 var pose_goal := 0.0
 var handedness := 0
 ## Mechanical selector on a control cluster. Propulsion requests never persist.
@@ -21,18 +20,15 @@ var seat_point := Vector3(0,0.36,0)
 var rotor: Node3D
 var indicator: MeshInstance3D
 
-## Loose arms rest on the flange and wrist. Drop this handling proxy
-## before the fastening graph copies the cartridge into a rigid island.
-func set_transport(loose: bool) -> void:
-	if wrist_rest != null:
-		wrist_rest.disabled = not loose
-
 func rider_center() -> Vector3:
 	return seat_point + Vector3.UP*0.36
 
 func _ready() -> void:
 	super()
 	add_to_group(&"vehicle_modules")
+	if has_meta(&"oem_rig"):
+		lock_rotation = false
+		OemLimbs.rebind(self,null)
 
 func configure(entry: Dictionary) -> void:
 	module_kind = entry.kind

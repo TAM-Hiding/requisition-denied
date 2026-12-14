@@ -64,9 +64,25 @@ func is_grabbing() -> bool:
 func is_supported_grab() -> bool:
 	return is_grabbing() and _supported
 
+# Capture relative island transforms only for a suspended precision lift.
+# Floor drags keep every joint live.
+var _partners := {}
+
+func _load_kg(item: RigidBody3D) -> float:
+	var kg := item.mass
+	if item == _grab:
+		for other in _partners:
+			if is_instance_valid(other): kg += other.mass
+	return kg
+
+func _sync_lift(item: RigidBody3D) -> void:
+	for other in _partners:
+		if is_instance_valid(other):
+			other.global_transform = item.global_transform * _partners[other].offset
+
 func suspended_mass_kg() -> float:
 	if is_grabbing():
-		return 0.0 if _supported else _grab.mass
+		return 0.0 if _supported else _load_kg(_grab)
 	if actor.equipment.placing and is_instance_valid(actor.equipment.held_item()):
 		return actor.equipment.held_item().mass
 	return 0.0
@@ -182,22 +198,34 @@ func begin_world(target: InteractableObject) -> bool:
 			else "The object's physics body is unavailable.")
 		return false
 
+	var partners: Array[RigidBody3D] = []
+	var graph := actor.get_parent().get("fastening") as FasteningSystem
+	var kg := item.mass
+	if graph:
+		for part in graph.articulated_members(item):
+			var other := graph.physics_root(part)
+			if other == item or other in partners: continue
+			if not other is RigidBody3D or other.freeze or other.has_meta(CraneRigging.ATTACHED_META):
+				report_grab("Unrig and free the entire mechanism before lifting.")
+				return false
+			partners.append(other)
+			kg += other.mass
 	var details := PackedStringArray()
-	if target.fastened:
-		details.append("Connected assembly · %.2f kg." % item.mass)
+	if target.fastened or partners:
+		details.append("Connected assembly · %.2f kg." % kg)
 	var state := PhysicsServer3D.body_get_direct_state(item.get_rid())
 	var local_center := state.center_of_mass_local if state != null else item.center_of_mass
 	var lever: Vector3 = hit.position - item.to_global(local_center)
 	var offset := Vector2(lever.x, lever.z).length()
 	var capacity := available_capacity(offset)
-	var supported := item.mass > capacity
-	if supported and item.mass > actor.chassis.max_drag_mass(carried_gear_kg()):
+	var supported := kg > capacity
+	if supported and kg > actor.chassis.max_drag_mass(carried_gear_kg()):
 		report_grab("Load exceeds floor handling capacity. Use the crane or divide the assembly.")
 		return false
 	if supported:
-		details.append("Lift capacity exceeded · %.2f kg / %.2f kg. Drag only." % [item.mass, capacity])
+		details.append("Lift capacity exceeded · %.2f kg / %.2f kg. Drag only." % [kg, capacity])
 	var clearance := PlacementClearance.new()
-	if not clearance.configure(item):
+	if not clearance.configure(item,partners):
 		details.append("Pickup clearance is unavailable for this collision shape.")
 		report_grab(" ".join(details))
 		return false
@@ -226,12 +254,19 @@ func begin_world(target: InteractableObject) -> bool:
 		if not supported:
 			pose = recovered
 	if not supported:
+		for other in partners:
+			_partners[other] = {"layer":other.collision_layer,"mask":other.collision_mask,
+				"offset":item.global_transform.affine_inverse()*other.global_transform}
+			other.freeze = true
+			other.collision_layer = WORKPIECE_LAYER
+			other.collision_mask = 0
 		_world_layer = item.collision_layer
 		_world_mask = item.collision_mask
 		item.freeze = true
 		item.collision_layer = WORKPIECE_LAYER
 		item.collision_mask = 0
 		item.global_transform = pose
+		_sync_lift(item)
 		item.state = InteractableObject.State.CARRIED
 		item.support_carrier = actor
 		alignment.reset()
@@ -276,7 +311,7 @@ func refresh_assembly_grab() -> bool:
 	_grab_system = _grab.fastening_system
 	_grab_revision = _grab_system.topology_revision if is_instance_valid(_grab_system) else -1
 	if _grab.assembly_root() == _grab:
-		if _supported or _clearance.configure(_grab):
+		if _supported or _clearance.configure(_grab,_partners.keys()):
 			return true
 		_clearance = null
 	cancel()
@@ -309,7 +344,7 @@ func handoff_workpiece(item: InteractableObject) -> bool:
 ## Use the same bounded withdrawal as manual stock recovery. If its shape
 ## changed or no swept escape exists, native physics takes over at rest.
 func _settle_released_body(item: InteractableObject) -> bool:
-	if _clearance == null or (not _grab_graph_current() and not _clearance.configure(item)):
+	if _clearance == null or (not _grab_graph_current() and not _clearance.configure(item,_partners.keys())):
 		return true
 	var pose := item.global_transform
 	if _clearance.release_clear(pose):
@@ -318,6 +353,7 @@ func _settle_released_body(item: InteractableObject) -> bool:
 	if not contact.is_empty():
 		pose = _clearance.withdraw_overlap(pose, contact.normal * PlacementClearance.PICKUP_LIMIT)
 		item.global_transform = pose
+		_sync_lift(item)
 	return not _clearance.release_clear(pose)
 
 func _release_grab() -> void:
@@ -348,6 +384,19 @@ func _release_grab() -> void:
 	_forget_grab()
 
 func _forget_grab() -> void:
+	for other in _partners:
+		if not is_instance_valid(other): continue
+		var saved: Dictionary = _partners[other]
+		if other is InteractableObject and other.assembly_root() != other:
+			other.fastening_system.restore_follower_collision(other,saved.layer,saved.mask)
+			continue
+		other.collision_layer = saved.layer
+		other.collision_mask = saved.mask
+		other.freeze = false
+		other.linear_velocity = Vector3.ZERO
+		other.angular_velocity = Vector3.ZERO
+		other.sleeping = false
+	_partners.clear()
 	_grab = null
 	_grab_system = null
 	_grab_revision = -1
@@ -404,7 +453,7 @@ func rotate_from_mouse(relative: Vector2) -> void:
 	var item := _grab if is_grabbing() else actor.equipment.held_item()
 	if not is_instance_valid(item):
 		return
-	var response := response_factor(item.mass, manipulation_capacity())
+	var response := response_factor(_load_kg(item), manipulation_capacity())
 	if alignment.mode == PlacementAlignment.Mode.FACE and not alignment.bypass:
 		alignment.twist = wrapf(alignment.twist + relative.x * rotation_sensitivity * response * (-1.0 if invert_horizontal_rotation else 1.0),-PI,PI)
 		return
@@ -446,7 +495,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if input_suspended:
 		if is_grabbing() and refresh_assembly_grab() and not _supported and not is_seating():
-			yield_to_load(_grab.global_transform, maxf(0, manipulation_capacity() - _grab.mass) * actor.gravity)
+			yield_to_load(_grab.global_transform, maxf(0, manipulation_capacity() - _load_kg(_grab)) * actor.gravity)
 	elif is_active() or is_seating():
 		update_preview(delta)
 
@@ -470,7 +519,7 @@ func update_preview(delta: float) -> void:
 		return
 	if is_supported_grab():
 		var gear := carried_gear_kg()
-		if _grab.mass > actor.chassis.max_drag_mass(gear):
+		if _load_kg(_grab) > actor.chassis.max_drag_mass(gear):
 			cancel()
 			report_grab("Insufficient floor handling capacity with the current equipment.")
 			return
@@ -479,26 +528,27 @@ func update_preview(delta: float) -> void:
 		_grab.move_goal = Vector3(goal.x, _grab.global_position.y, goal.z)
 		return
 	var item := _grab if is_grabbing() else actor.equipment.held_item()
-	if is_grabbing() and item.mass > manipulation_capacity():
+	if is_grabbing() and _load_kg(item) > manipulation_capacity():
 		if _clearance.release_clear(item.global_transform):
 			cancel()
 			report_grab("Grip capacity exceeded. Unload equipment before lifting again.")
 			return
 		_recovering_stock = true
 	var capacity := manipulation_capacity()
-	var response := response_factor(item.mass, capacity)
+	var response := response_factor(_load_kg(item), capacity)
 	var pose := item.global_transform
 	var physics_frame := Engine.get_physics_frames()
 	if physics_frame != _contact_spent_frame:
 		contact_impulse_ns = 0.0
 		contact_body = ""
-	var spare_newtons := maxf(0.0, capacity - item.mass) * actor.gravity
+	var spare_newtons := maxf(0.0, capacity - _load_kg(item)) * actor.gravity
 	if is_grabbing() and yield_to_load(pose, spare_newtons):
 		return
 	if _recovering_stock:
 		var pull := target_position() - pose.origin
 		if pull.length() > 0.0002:
 			item.global_transform = _clearance.withdraw_overlap(pose, pull)
+			_sync_lift(item)
 		valid = _clearance.release_clear(item.global_transform)
 		_recovering_stock = not valid
 		return
@@ -553,6 +603,7 @@ func update_preview(delta: float) -> void:
 			_pending_turns[0] = (turn.inverse() * pending).normalized()
 	pose = alignment.apply(self,pose,response,delta)
 	item.global_transform = pose
+	_sync_lift(item)
 	valid = _clearance.release_clear(pose)
 
 func installation_candidate() -> MechanicalMount:
@@ -616,7 +667,7 @@ func advance_seating(delta: float) -> void:
 	var socket := _seating_socket
 	if (not is_instance_valid(socket) or not socket.is_inside_tree() or not is_instance_valid(_grab)
 			or socket.pending != _grab or not socket.compatibility_error(_grab).is_empty()
-			or socket.access_blocker() != &"" or _grab.mass > manipulation_capacity()):
+			or socket.access_blocker() != &"" or _load_kg(_grab) > manipulation_capacity()):
 		interrupt_seating("Installation interrupted.")
 		return
 	var seat := socket.global_transform * (_grab as MechanicalComponent).profile.mating_transform.affine_inverse()

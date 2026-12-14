@@ -29,7 +29,12 @@ func run() -> void:
 			await physics_frame
 		var data: Dictionary = world.machines.describe(base)
 		print("Kit %d: %s · %d parts · %d bolts · shift %.4f m" % [id,data.status,data.members.size(),result.bolts.size(),base.global_position.distance_to(start)])
-		check(data.members.size() == result.parts.size(),"All parts retained")
+		var expected: Array = result.parts.duplicate()
+		for part in result.parts:
+			if part.has_meta(&"oem_rig"):
+				expected.append_array(part.get_meta(&"oem_rig").joints)
+		check(data.members.size() == expected.size() and expected.all(func(part): return part in data.members),
+			"All delivered articles and physical links retained")
 		check(base.global_position.distance_to(start) < .05,"Freestanding support")
 		check(data.controlled == (id != 2),"Physical supply and authority")
 		check(data.oem_powered == (id != 2),"Available OEM power")

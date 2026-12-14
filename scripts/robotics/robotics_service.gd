@@ -2,7 +2,8 @@ class_name RoboticsService
 extends Node
 ## A latch is a removable physical graph edge. Neither dock owns its contents.
 const SEAT := Vector3(0,.024,0)
-const ACTIONS := [&"insert_module",&"release_latch",&"cycle_pose",&"view_onboard",&"assign_camera"]
+var gait := preload("res://scripts/robotics/oem_gait.gd").new()
+const ACTIONS := [&"pilot_machine",&"rotate_forward",&"insert_module",&"release_latch",&"cycle_pose",&"view_onboard",&"assign_camera"]
 var world: Node
 var graph: FasteningSystem
 var moving: Array[VehicleModule] = []
@@ -124,10 +125,21 @@ func actions(part: VehicleModule) -> Array[StringName]:
 		result.append(&"cycle_pose")
 	if part.module_kind in OemCatalog.OPTICAL:
 		result.append_array([&"view_onboard",&"assign_camera"])
+	if part.module_kind in OemCatalog.OPTICAL or part.module_kind == &"cluster":
+		result.append(&"pilot_machine")
+	if part.module_kind == &"cluster":
+		result.append(&"rotate_forward")
 	return result
 
 func act(part: VehicleModule, action: StringName) -> String:
 	match action:
+		&"pilot_machine":
+			project(null)
+			return world.optics.pilot.start(part)
+		&"rotate_forward":
+			if world.machines.describe(part).owner not in ["None","Idle"]: return "Stop the operator first"
+			part.forward_quarters = (part.forward_quarters+1)%4
+			return "Machine forward · %d° clockwise from VC-1" % (90*part.forward_quarters)
 		&"release_latch":
 			var issue := withdraw(part)
 			return "Released · Lift module clear with G" if issue.is_empty() else issue
@@ -151,14 +163,40 @@ func request_pose(part: VehicleModule, goal: float) -> String:
 		return "Actuator offline"
 	part.pose_goal = clampf(goal,-1,1)
 	var machine: Dictionary = world.machines.describe(part)
-	if not machine.controlled or not machine.oem_powered:
+	if not machine.controlled or not machine.oem_powered or machine.oem_scale < .9999:
 		part.pose_goal = part.oem_pose
 		return "Pose requires one controller and sufficient pack output"
+	if part.has_meta(&"oem_rig"):
+		part.get_meta(&"oem_rig").targets.clear()
+		part.settling_s = .75
 	if not moving.has(part):
 		moving.append(part)
 	return ""
 
 func _physics_process(delta: float) -> void:
+	if not world or not world.world_ready: return
+	var pilot = world.optics.pilot
+	var powered := {}
+	if is_instance_valid(pilot.control):
+		var active: Dictionary = world.machines.describe(pilot.control)
+		pilot.tick(active,active.oem_scale,delta)
+		if is_instance_valid(pilot.control):
+			gait.tick(world,active,pilot.move,pilot.yaw,pilot.boost,pilot.crouch,pilot.jump,active.oem_scale,delta)
+			pilot.jump = false
+			for leg in active.roles.get(&"leg",[]):
+				if leg.functional(): powered[leg] = active.oem_scale
+			if pilot.working(): powered[pilot.arm] = active.oem_scale
+			# End bench programs before the operator takes the same actuator.
+			for part in moving.duplicate():
+				if part in active.members and part.has_meta(&"oem_rig"):
+					part.pose_goal = part.oem_pose
+					part.settling_s = 0.0
+					moving.erase(part)
+			if not active.wheels.is_empty():
+				var move: Vector2 = pilot.move.rotated(-pilot.control.forward_quarters*PI*.5)
+				world.vehicle_drive.command(pilot.control,move,pilot.yaw)
+	if not is_instance_valid(pilot.control):
+		gait.reset()
 	for part in moving.duplicate():
 		if not graph.usable_body(part):
 			moving.erase(part)
@@ -166,20 +204,33 @@ func _physics_process(delta: float) -> void:
 		var machine: Dictionary = world.machines.describe(part)
 		if not machine.controlled or not machine.oem_powered or not part.functional():
 			part.pose_goal = part.oem_pose
+			part.settling_s = 0.0
+		else:
+			powered[part] = machine.oem_scale
 		OemCatalog.pose(part,move_toward(part.oem_pose,part.pose_goal,delta*.8))
 		if part.oem_pose == part.pose_goal:
+			if part.settling_s > 0 and part.get_meta(&"oem_rig").error_deg > .5:
+				part.settling_s = maxf(0,part.settling_s-delta)
+				if part.settling_s > 0: continue
+			part.settling_s = 0.0
 			moving.erase(part)
+
+	for part in get_tree().get_nodes_in_group(&"vehicle_modules"):
+		if part.has_meta(&"oem_rig") and world.is_ancestor_of(part):
+			OemLimbs.drive(part,delta,powered.get(part,0.0))
 
 func describe(machine: Dictionary) -> void:
 	if not machine.controlled: return
 	for kind in [&"arm",&"leg",&"camera",&"head"]:
 		for part: VehicleModule in machine.roles.get(kind,[]):
 			if not part.functional(): continue
-			var feature := "Onboard optics" if kind in OemCatalog.OPTICAL else String(kind).capitalize()+" pose"
+			var feature := "Onboard optics"
+			if kind == &"arm": feature = "Arm pose"
+			if kind == &"leg": feature = "Leg pose"
 			if machine.oem_powered and not machine.capabilities.has(feature):
 				machine.capabilities.append(feature)
 			if not machine.wheels.size():
-				machine.status = "OEM TEST · NO DRIVE" if machine.oem_powered else "INSUFFICIENT OEM POWER"
+				machine.status = "OEM READY" if machine.oem_powered else "INSUFFICIENT OEM POWER"
 
 func project(part: Node) -> void:
 	if is_instance_valid(projected) and projected != part:
@@ -189,7 +240,7 @@ func project(part: Node) -> void:
 		OemOptics.cone(projected,true)
 
 func assign(part: VehicleModule, caption: String, slot: int, primary: bool) -> void:
-	for other in graph.connected_members(part):
+	for other in world.machines.members_of(part):
 		if other is VehicleModule and other.module_kind in OemCatalog.OPTICAL:
 			if primary: other.oem_primary = false
 			if slot != 0 and other.oem_slot == slot: other.oem_slot = 0

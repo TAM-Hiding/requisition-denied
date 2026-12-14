@@ -31,6 +31,11 @@ const PROTOTYPES := {
 	4: "Radial crab · four legs",
 	6: "Radial crab · six legs",
 	8: "Radial crab · eight legs",
+	10: "Service biped · two arms",
+	11: "Powered digitigrade walker",
+	12: "Scrap plate · stride biped",
+	13: "Scrap plate · four outriggers",
+	14: "Wheeled service arm",
 }
 var _tabs: Array[Button] = []
 var _presets := {}
@@ -260,15 +265,24 @@ func _present_oem(index: int) -> void:
 			if row.entry.get("kind","") != "battery":
 				watts += row.entry.get("power_w",0.0)
 			parts.append(row.entry.title)
-		var capability := "Articulation only"
-		var guidance := "Independent pose controls. No gait."
-		if config == 0:
-			guidance = "BP-I supports two simultaneous arm motions."
-		elif config == 1:
-			capability = "Wheels + optics"
-			guidance = "Opposed camera views. Drive output limited by battery."
-		elif config == 2:
-			guidance = "Unpowered. Add VC-1 and BP-III for pose controls. No gait."
+		var capability := "Ground stepping + optics"
+		var guidance := "Requires powered legs and stable footing."
+		match config:
+			0:
+				capability = "Stationary manipulation"
+				guidance = "BP-I supports two simultaneous arm motions."
+			1:
+				capability = "Wheels + optics"
+				guidance = "Opposed camera views. Drive output limited by battery."
+			2:
+				capability = "Passive chassis"
+				guidance = "Unpowered. Add VC-1, BP-III and optics to pilot."
+			10:
+				capability = "Ground stepping + arms"
+				guidance = "BP-II shared by legs and both service arms."
+			14:
+				capability = "Wheels + arm"
+				guidance = "BP-I shared by four wheel drives and service arm."
 		product.text = "%s\nApprox. %s · %.2f kg\n%s · %.0f W rated load\n%s\n%s" % [
 			PROTOTYPES[config], ScrapSupply.dimensions(preview.bounds.size), kg, capability, watts, guidance, " · ".join(parts)]
 		dispense_button.text = "ASSEMBLE PROTOTYPE IN HALL"

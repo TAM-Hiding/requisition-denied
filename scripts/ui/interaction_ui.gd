@@ -293,7 +293,17 @@ func _physics_process(delta: float) -> void:
 	location_readout.visible = not probe_remote.active()
 	update_location_readout()
 	if get_parent().get("optics") != null and get_parent().optics.active():
-		prompt.text = get_parent().optics.status
+		var optics: OemOptics = get_parent().optics
+		equipment_readout.hide()
+		location_readout.hide()
+		prompt.text = optics.status
+		if optics.pilot.control:
+			help.text = "WASD Move · Mouse or Q/R Turn · Shift Boost · Alt Crouch · Space Jump · Ctrl+1–0 Views · Ctrl+Tab Primary · Esc Return"
+			tool_readout.text = optics.pilot.readout()
+			if optics.pilot.arm:
+				help.text += "\nTab Arm · J/L Shoulder · I/K Elbow · U/O Wrist · E Use · G Grip / release"
+			crosshair.hide()
+			return
 		help.text = "Ctrl+1–0 Views · Ctrl+Tab Primary · E Return"
 		tool_readout.text = ""
 		crosshair.hide()
@@ -1098,6 +1108,8 @@ func rebuild_actions() -> void:
 	for action in menu_actions:
 		var button := Button.new()
 		button.text = "Machine Diagnostics" if action == &"vehicle_diagnostics" else String(action).replace("_", " ").capitalize()
+		if action == &"pilot_machine": button.text = "Pilot Machine · Development"
+		if action == &"rotate_forward": button.text = "Rotate Forward 90°"
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
 		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and action not in RoboticsService.ACTIONS and action not in VehicleOperation.ACTIONS and not use_terminal and not repair_component

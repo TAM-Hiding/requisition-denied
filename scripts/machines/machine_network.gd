@@ -11,10 +11,9 @@ func _init(world: Node) -> void:
 	_world = world
 	_graph = world.fastening
 
-## Physical connection boundary. A future joint type must participate in the
-## same root/member and topology_revision contract before it can carry power.
+## Traverse both mechanical edge types. Fasteners alone define solver roots.
 func members_of(body: PhysicsBody3D) -> Array[PhysicsBody3D]:
-	return _graph.connected_members(body)
+	return _graph.articulated_members(body)
 
 func assemblies() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -24,8 +23,10 @@ func assemblies() -> Array[Dictionary]:
 			continue
 		var root := _graph.physics_root(component)
 		if not seen.has(root):
-			seen[root] = true
-			result.append(assembly(root))
+			var machine := assembly(root)
+			for island in machine.roots:
+				seen[island] = true
+			result.append(machine)
 	return result
 
 ## Prefer frame stock to service parts. Splits retain the datum on its side
@@ -34,6 +35,7 @@ func _datum(members: Array[PhysicsBody3D]) -> String:
 	var best := ""
 	var priority := 99
 	for part in members:
+		if part.has_meta(&"oem_cartridge"): continue
 		var id := WorldEntities.id_for(part)
 		if id.is_empty():
 			continue
@@ -58,7 +60,20 @@ func assembly(body: PhysicsBody3D) -> Dictionary:
 	var cluster: MachineComponent = null
 	if installed and clusters.size() == 1 and clusters[0].functional():
 		cluster = clusters[0]
-	return {"root":_graph.physics_root(body), "members":members, "roles":roles,
+	var roots: Array[PhysicsBody3D] = []
+	var mass_kg := 0.0
+	for member in members:
+		var island := _graph.physics_root(member)
+		if island in roots: continue
+		roots.append(island)
+		if island is RigidBody3D: mass_kg += island.mass
+	var carrier := _graph.physics_root(cluster if cluster else body)
+	var forward := Vector3.FORWARD
+	if cluster:
+		forward = (-cluster.global_basis.z).rotated(cluster.global_basis.y.normalized(),-PI*.5*cluster.forward_quarters)
+	var optics = _world.get("optics")
+	return {"root":carrier,"roots":roots,"mass_kg":mass_kg,"forward":forward,
+		"pilot":optics.get("pilot") if optics else null, "members":members, "roles":roles,
 		"machine_id":_datum(members), "cluster_id":WorldEntities.id_for(cluster) if cluster else "",
 		"clusters":clusters, "cluster":cluster, "installed":installed,
 		"batteries":roles.get(&"battery", []), "wheels":roles.get(&"wheel", []),

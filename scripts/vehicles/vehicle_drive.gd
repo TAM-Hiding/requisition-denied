@@ -183,6 +183,8 @@ func configuration_cached(part: VehicleModule) -> Dictionary:
 	var root := _fastening.physics_root(part)
 	if _islands.has(root):
 		return _islands[root]
+	for candidate: Dictionary in _islands.values():
+		if part in candidate.members: return candidate
 	return _empty(root)
 
 func configuration(part: VehicleModule) -> Dictionary:
@@ -315,7 +317,9 @@ func _physics_process(delta: float) -> void:
 func _supply(data: Dictionary, delta: float) -> void:
 	MachinePower.sample(data, delta)
 	data.occupant_kg = _occupant_kg if data.root == _ballast_root else 0.0
-	data.mass_kg = data.root.mass if data.root is RigidBody3D else 0.0
+	data.mass_kg = 0.0
+	for island in data.get("roots",[data.root]):
+		if island is RigidBody3D: data.mass_kg += island.mass
 
 ## Extend the generic snapshot only for this capability. Contact and rank
 ## affect practical performance without promising movement on every surface.
@@ -337,6 +341,9 @@ func _drive_fault(data: Dictionary) -> void:
 	data.fault = ""
 	if is_instance_valid(data.cluster):
 		for wheel: VehicleModule in data.wheels:
+			if _fastening.physics_root(wheel) != data.root:
+				data.fault = "FIT WHEELS TO CONTROLLER CHASSIS"
+				return
 			if not wheel.functional():
 				data.fault = "DRIVE MODULE OFFLINE"
 				return
@@ -410,6 +417,9 @@ func _step(data: Dictionary, delta: float) -> void:
 	var patches := []
 	var contacts: int = data.wheels.size()+data.casters.size()
 	for wheel: VehicleModule in data.wheels+data.casters:
+		# A wheel on a moving link cannot transmit its suspension force
+		# directly to the controller island.
+		if _fastening.physics_root(wheel) != root: continue
 		var patch := _contact(root,state,wheel,contacts,delta)
 		data.wheel_loads[String(wheel.definition.object_id)] = patch.normal_n
 		if wheel.module_kind == "wheel":

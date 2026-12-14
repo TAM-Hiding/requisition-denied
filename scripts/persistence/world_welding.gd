@@ -75,7 +75,7 @@ static func _segment_issue(row: Dictionary, records: Dictionary, deposits: Dicti
 			or not WorldPersistence.number(row.get("load"), 0, 1.0e16) or not row.get("source") is String:
 		return "requires a group, fracture flag, finite nonnegative load and source."
 	for side in ["a", "b"]:
-		if not row.get(side) is String or WorldEntitySchema.stock_serial(row[side]) == 0:
+		if not row.get(side) is String or (WorldEntitySchema.stock_serial(row[side]) == 0 and WorldEntitySchema.link_parent(row[side]).is_empty()):
 			return "requires two physical stock serials."
 	for key in ["start", "end", "back_start", "back_end", "normal"]:
 		if not WorldConnections._vector_ok(row.get(key), 200):

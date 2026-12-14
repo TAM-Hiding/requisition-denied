@@ -18,23 +18,31 @@ var space: PhysicsDirectSpaceState3D
 var radius: float
 var _contact_normal := Vector3.ZERO
 
-func configure(body: InteractableObject) -> bool:
+var offsets := {}
+var exclusions: Array[RID] = []
+
+func configure(body: InteractableObject, partners: Array = []) -> bool:
 	collider = body.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	if collider == null or collider.disabled or collider.shape == null:
 		return false
 	shapes.clear()
 	radius = 0.0
-	for owner in body.get_shape_owners():
-		if body.is_shape_owner_disabled(owner):
-			continue
-		var part := body.shape_owner_get_owner(owner) as CollisionShape3D
-		if part == null or not (part.shape is BoxShape3D or part.shape is SphereShape3D
-				or part.shape is CapsuleShape3D or part.shape is CylinderShape3D
-				or part.shape is ConvexPolygonShape3D):
-			return false
-		shapes.append(part)
-		var bounds := part.transform * part.shape.get_debug_mesh().get_aabb()
-		radius = maxf(radius, bounds.position.abs().max(bounds.end.abs()).length())
+	offsets.clear()
+	exclusions.clear()
+	for source: RigidBody3D in [body]+partners:
+		exclusions.append(source.get_rid())
+		for owner in source.get_shape_owners():
+			if source.is_shape_owner_disabled(owner):
+				continue
+			var part := source.shape_owner_get_owner(owner) as CollisionShape3D
+			if part == null or not (part.shape is BoxShape3D or part.shape is SphereShape3D
+					or part.shape is CapsuleShape3D or part.shape is CylinderShape3D
+					or part.shape is ConvexPolygonShape3D):
+				return false
+			shapes.append(part)
+			offsets[part] = part.transform if source == body else body.global_transform.affine_inverse()*part.global_transform
+			var bounds: AABB = offsets[part] * part.shape.get_debug_mesh().get_aabb()
+			radius = maxf(radius, bounds.position.abs().max(bounds.end.abs()).length())
 	item = body
 	space = body.get_world_3d().direct_space_state
 	return not shapes.is_empty()
@@ -45,9 +53,9 @@ func query(pose: Transform3D, mask: int, extra_margin: float = 0.0,
 		part = collider
 	var parameters := PhysicsShapeQueryParameters3D.new()
 	parameters.shape = part.shape
-	parameters.transform = pose * part.transform
+	parameters.transform = pose * offsets[part]
 	parameters.collision_mask = mask
-	parameters.exclude = [item.get_rid()]
+	parameters.exclude = exclusions.duplicate()
 	parameters.margin = RELEASE_MARGIN + extra_margin
 	return parameters
 
@@ -301,7 +309,7 @@ func withdraw_overlap(pose: Transform3D, displacement: Vector3) -> Transform3D:
 			for vertex in hull.points:
 				local_interior += vertex
 			local_interior /= maxf(1, hull.points.size())
-		var interior := pose * part.transform * local_interior
+		var interior: Vector3 = pose * offsets[part] * local_interior
 		for i in range(0, contacts.size(), 2):
 			var separation := contacts[i + 1] - contacts[i]
 			if separation.dot(interior - contacts[i]) <= 0.0:

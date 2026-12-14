@@ -65,6 +65,7 @@ func try_seat(system: FasteningSystem, hit: Dictionary, held: InteractableObject
 	return ""
 
 func independent(part: PhysicsBody3D) -> bool:
+	if part.has_meta(&"oem_cartridge") or part.has_meta(&"oem_rig"): return false
 	if not part is InteractableObject or part.fastened or part.has_meta(CraneRigging.ATTACHED_META) or part.mobility() == ObjectDefinition.Mobility.FIXED:
 		return false
 	if part.freeze and part.state != InteractableObject.State.CARRIED:

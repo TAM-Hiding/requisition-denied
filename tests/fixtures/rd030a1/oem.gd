@@ -65,9 +65,10 @@ func run() -> void:
 	center.x += 2
 	var leg := spawn("oem_leg_radial")
 	var foot := spawn("flat_plate_280mm",Vector3(0,.329,.37))
-	deny(leg,foot,Vector3(.0395,.32,.37),Vector3(.2,-.1,0),"Parked sole")
+	var edge := Vector3(.032,.32,.37)
+	check(not Seam.valid_pair(leg,foot,center+tilt*edge),"Cartridge has no fictitious parked sole")
 	var rig: Dictionary = leg.get_meta(&"oem_rig")
-	check(not Seam.valid_pair(rig.joints.back(),foot,center+tilt*Vector3(.0395,.32,.37)),"Moving foot")
+	expect(rig.joints.back(),foot,edge,Vector3(.2,-.1,0),Vector3.BACK,"Moving sole supports its own weld")
 	center.x += 2
 	var actuator := spawn("oem_arm_2_left")
 	var cover := spawn("flat_plate_280mm",Vector3(0,.114,-.215))

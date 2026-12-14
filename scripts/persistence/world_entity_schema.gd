@@ -34,7 +34,7 @@ static func recipes() -> Dictionary:
 		for entry in ScrapCatalog.entries():
 			_recipes[entry.recipe] = {"kind":"object"}
 		for entry: Dictionary in VehicleCatalog.entries() + OemCatalog.entries():
-			_recipes[entry.recipe] = {"kind":"vehicle_module","role":entry.module_kind,"mass":entry.mass, "capacity_wh":float(entry.get("capacity_wh", 0.0))}
+			_recipes[entry.recipe] = {"kind":"vehicle_module","role":entry.module_kind,"stage":entry.get("stage",0),"hand":entry.get("handedness",0),"mass":entry.mass, "capacity_wh":float(entry.get("capacity_wh", 0.0))}
 	return _recipes
 
 static func stock_serial(id: String) -> int:
@@ -44,10 +44,20 @@ static func stock_serial(id: String) -> int:
 	var serial := raw.to_int()
 	return serial if serial > 0 and serial <= MAX_ID and str(serial) == raw else 0
 
+# Removed, fractured endpoints no longer have a live row. Only a
+# canonical pivot suffix and an issued cartridge serial can name one.
+static func link_parent(id: String) -> String:
+	if id.right(3) not in ["-L0","-L1","-L2","-L3"]: return ""
+	var parent := id.left(-3)
+	return parent if stock_serial(parent) > 0 else ""
+
 static func validate(data: Dictionary) -> String:
 	if not data.get("records") is Dictionary or not data.get("authored") is Dictionary or not data.get("removed") is Array \
 			or not data.get("bindings") is Dictionary or not data.get("hand_origin") is String or not integer(data.get("next_scrap_id"), 1, MAX_ID):
 		return "Invalid world entity manifest."
+	var articulated := data.has("articulation_version")
+	if articulated and not integer(data.articulation_version,1,1):
+		return "Unsupported actuator version."
 	var records: Dictionary = data.records
 	var authored: Dictionary = data.authored
 	if records.size() > MAX_ENTITIES or authored.size() > 100 or data.removed.size() > authored.size():
@@ -80,6 +90,8 @@ static func validate(data: Dictionary) -> String:
 		var row: Dictionary = records[id]
 		if not row.get("kind") is String or not row.get("definition") is String or not row.get("source") is String:
 			return "Invalid entity definition: " + id
+		if row.has("forward_quarters") != (articulated and row.definition == "veh_cluster") or (row.has("forward_quarters") and not integer(row.forward_quarters,0,3)):
+			return "Invalid VC-1 forward assignment on " + id
 		if row.has("park_after_stop") and (row.definition != "veh_cluster" or not row.park_after_stop is bool or not row.has("parking_brake") or (row.park_after_stop and row.parking_brake)):
 			return "Invalid pending Park request on " + id
 		if row.has("parking_brake") and (row.definition != "veh_cluster" or not row.parking_brake is bool):
@@ -87,6 +99,11 @@ static func validate(data: Dictionary) -> String:
 		if authored.has(id):
 			if row.get("source") != "authored" or row.get("definition") != id or row.get("kind") != authored[id]:
 				return "Unsupported authored definition: " + id
+		elif row.source == "link":
+			if not articulated or row.kind != "oem_link" or row.definition != "segment" or row.get("where") != "world" or row.has("charge_wh") \
+					or row.get("base_mobility") != ObjectDefinition.Mobility.MOVABLE or row.get("mobility") != -1 \
+					or not row.get("cartridge") is String or not integer(row.get("pivot"),0,3) or id != "%s-L%d" % [row.cartridge,int(row.pivot)]:
+				return "Invalid actuator link definition: " + id
 		else:
 			var serial := stock_serial(id)
 			var recipe: Dictionary = recipes().get(row.definition, {})
@@ -148,7 +165,7 @@ static func validate(data: Dictionary) -> String:
 			return "Unresolved equipment binding."
 		if records[data.bindings[key]].kind not in ["pouch", "socket"]:
 			return "Hotkey points to an incompatible entity."
-	return ""
+	return WorldRobotics.validate_links(records) if articulated else ""
 
 static func is_container(records: Dictionary, id: String) -> bool:
 	return id == SATCHEL or (records.get(id) is Dictionary and records[id].get("kind") in ["socket", "pouch", "container"])

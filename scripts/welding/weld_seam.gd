@@ -20,9 +20,9 @@ static func _owners(body: PhysicsBody3D, at: Vector3, radius: float) -> Array[Co
 	var result: Array[CollisionShape3D] = []
 	if not is_instance_valid(body) or not body is InteractableObject or not body.is_inside_tree() \
 			or body.is_queued_for_deletion() or body.has_meta(&"no_fasteners") or body is ObservationProbe \
-			or not body.has_meta(ScrapSupply.PROVENANCE):
+			or (not body.has_meta(ScrapSupply.PROVENANCE) and not body.has_meta(&"oem_cartridge")):
 		return result
-	var pads: bool = body is VehicleModule and body.module_kind in [&"frame",&"adapter",&"battery_socket",&"cluster_socket"]
+	var pads: bool = body.has_meta(&"oem_cartridge") or body is VehicleModule and body.module_kind in [&"frame",&"adapter",&"battery_socket",&"cluster_socket"]
 	var single := body is VehicleModule or String(body.get_meta(&"stock_recipe","")).begins_with("round_tube_")
 	for id in body.get_shape_owners():
 		var node := body.shape_owner_get_owner(id) as CollisionShape3D
