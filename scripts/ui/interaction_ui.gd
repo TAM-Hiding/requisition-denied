@@ -292,6 +292,11 @@ func _physics_process(delta: float) -> void:
 	equipment_readout.visible = not probe_remote.active()
 	location_readout.visible = not probe_remote.active()
 	update_location_readout()
+	# Menus can consume the button releases while normal tool ticks are paused.
+	if get_parent().welder != null and get_parent().welder.held and (
+			probe_remote.active() or otis.vehicle_seated or inventory.active
+			or container_search.visible or layout_editor.active or menu_open):
+		get_parent().fusion.clear()
 	if probe_remote.active():
 		probe_remote.tick(delta)
 		if probe_remote.active():
@@ -1154,8 +1159,6 @@ func close_menu() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and application_focused:
 		application_focused = false
-		if is_inside_tree() and get_parent().get("welder") != null:
-			get_parent().fusion.clear()
 		probe_remote.finish()
 		if is_instance_valid(otis) and vehicle_operation() != null:
 			vehicle_operation().suspend_input()
@@ -1209,6 +1212,8 @@ func show_bolt_failure(bolt: InstalledFastener) -> void:
 
 
 func suspend_tool_input() -> void:
+	if is_inside_tree() and get_parent().get("welder") != null:
+		get_parent().fusion.clear()
 	if is_instance_valid(otis):
 		otis.physical_grip.release()
 	if is_instance_valid(otis) and is_instance_valid(otis.equipment):

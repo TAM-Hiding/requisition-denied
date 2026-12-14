@@ -47,7 +47,7 @@ func route(event: InputEvent, mechanical_input := false) -> bool:
 		if mechanical_input and third_person and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
 			free_looking = false
 			return true
-		if not third_person or mechanical_input or actor.placement.is_active() or actor.tool_aiming:
+		if not third_person or mechanical_input or actor.placement.is_active() or actor.precision_aiming:
 			free_looking = false
 			return false
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:

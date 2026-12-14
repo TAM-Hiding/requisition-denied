@@ -12,6 +12,11 @@ var acceleration: float:
 @export var tool_aim_fov: float = 57.0
 @export var tool_aim_sensitivity: float = 0.75
 var tool_aiming := false
+# The tethered handpiece shares the sight transition without pinning workpieces
+# or changing the pose of equipment in the belt.
+var fusion_aiming := false
+var precision_aiming: bool:
+	get: return tool_aiming or fusion_aiming
 @export var interaction_distance: float = 3.0
 @export var gravity: float = 9.8
 @export var interact_hold_threshold: float = 0.35
@@ -61,7 +66,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			placement.rotate_from_mouse(event.relative)
 			get_viewport().set_input_as_handled()
 			return
-		var sensitivity := mouse_sensitivity * (tool_aim_sensitivity if tool_aiming else 1.0)
+		var sensitivity := mouse_sensitivity * (tool_aim_sensitivity if precision_aiming else 1.0)
 		locomotion.try_turn(-event.relative.x * sensitivity)
 		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * sensitivity, -1.5, 1.5)
 
@@ -79,10 +84,12 @@ func set_tool_aiming(active: bool) -> void:
 		placement.resume_workpiece()
 
 func _physics_process(delta: float) -> void:
+	if fusion_aiming and (vehicle_seated or view_camera.orbiting or not controls_enabled or placement.input_suspended):
+		fusion_aiming = false
 	if vehicle_seated: return
 	if tool_aiming and (equipped_tool() == null or not controls_enabled or placement.input_suspended):
 		set_tool_aiming(false)
-	camera.fov = move_toward(camera.fov, tool_aim_fov if tool_aiming else camera_fov, delta * 100.0)
+	camera.fov = move_toward(camera.fov, tool_aim_fov if precision_aiming else camera_fov, delta * 100.0)
 	# Aurora yields underfoot. The lightweight probe must not carry the
 	# player along with her as she steers out from under the capsule.
 	var floor_layers := platform_floor_layers

@@ -17,7 +17,6 @@ var _sparks: CPUParticles3D
 var _hiss: AudioStreamPlayer3D
 var _active := false
 var _clock := 0.0
-var _afterglow := 0.0
 static var _weld_finish: StandardMaterial3D
 static var _loop: AudioStreamWAV
 
@@ -299,7 +298,7 @@ func update_tool(delta: float, socket: Vector3, nozzle: Transform3D, target: Vec
 		_tool.global_transform = nozzle
 	var tail := nozzle * TAIL if equipped else dock
 	_whip(socket,socket_basis,tail if tail.is_finite() else socket)
-	var guide := equipped and target.is_finite() and nozzle.origin.distance_to(target) < .65
+	var guide := equipped and target.is_finite() and nozzle.origin.distance_to(target) <= FusionTool.STANDOFF
 	_guide.visible = guide and nozzle.origin.distance_to(target) > .001
 	_pool.visible = guide
 	if guide:
@@ -309,11 +308,7 @@ func update_tool(delta: float, socket: Vector3, nozzle: Transform3D, target: Vec
 		_sparks.direction = n
 		if _guide.visible:
 			_guide.global_transform = _span(nozzle.origin,target)
-	# Smooth sub-millimetre gaps between samples without extending deposition.
-	_afterglow = .055 if firing else maxf(0.0,_afterglow-delta)
-	if not guide:
-		_afterglow = 0.0
-	firing = _afterglow > 0.0
+	firing = firing and guide
 	_spot.visible = not firing
 	_pool.get_node("FusionPoint").visible = firing
 	_light.visible = firing
@@ -329,3 +324,11 @@ func update_tool(delta: float, socket: Vector3, nozzle: Transform3D, target: Vec
 	else:
 		_hiss.stop()
 		FacilitySound.play(_pool,&"latch",.38)
+
+func stop_arc() -> void:
+	_guide.hide()
+	_pool.hide()
+	_light.hide()
+	_sparks.emitting = false
+	_hiss.stop()
+	_active = false

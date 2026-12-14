@@ -36,6 +36,23 @@ func run() -> void:
 	actor.global_position = cart.global_position + Vector3(0,0,1.2)
 	actor.camera.look_at(cart.to_global(Vector3(0,.6,0)))
 	check(tool.route(action("interact"),hud) and cart.held, "Retrieve handpiece from the parked cart")
+	tool.release()
+	var grip := InputEventKey.new()
+	grip.physical_keycode = KEY_G
+	grip.pressed = true
+	check(tool.route(grip,hud) and cart.handling and not cart.parked, "Take the handle, brake off")
+	tool.route(action("interact"),hud)
+	check(not cart.held and not cart.handling and not cart.parked, "Release handle independently")
+	check(tool.route(action("interact"),hud) and cart.held and not cart.parked,"Take tool immediately, no automatic brake")
+	tool.route(action("tool_secondary_aim"),hud)
+	actor._physics_process(.1)
+	check(actor.fusion_aiming and is_equal_approx(actor.camera.fov,actor.camera_fov-10.0),"RMB uses precision FOV transition")
+	actor._physics_process(.1)
+	check(is_equal_approx(actor.camera.fov,actor.tool_aim_fov),"Reach Uni-Bolt precision FOV")
+	tool.route(action("tool_secondary_aim",false),hud)
+	actor._physics_process(.2)
+	check(not actor.precision_aiming and is_equal_approx(actor.camera.fov,actor.camera_fov),"RMB release restores ordinary view")
+	tool.route(action("tool_secondary_aim"),hud)
 	center = actor.camera.global_position + Vector3(.9,-.85,0)
 	var left := article("flat_plate_500mm",Vector3(-.25,-.009,0))
 	var right := article("flat_plate_500mm",Vector3(.25,-.009,0))
@@ -59,6 +76,9 @@ func run() -> void:
 		for i in range(1,11):
 			actor.camera.look_at(center+Vector3(.004,0,i*.005))
 			tool.tick(hud,actor.target_hit(),dt)
+		check(absf(tool.last.cursor - tool.last.requested) < .051 and not tool.terminated, "Rapid movement retains a bounded target")
+		for i in 55:
+			tool.tick(hud,actor.target_hit(),dt)
 		var length := 0.0
 		for bead in group.welds:
 			length += bead.start.distance_to(bead.end)
@@ -71,11 +91,16 @@ func run() -> void:
 		tool.route(action("tool_primary"),hud)
 		tool.tick(hud,actor.target_hit(),dt)
 		check(system.next_weld == serial+1, "Restart deposits a separate tack")
+	check(actor.fusion_aiming and not cart.parked, "Weld and re-tack zoomed without brake")
+	ui.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not tool.trigger and not actor.precision_aiming and not tool.fx._active,"Focus loss resets arc and zoom")
+	ui.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	tool.route(action("tool_secondary_aim"),hud)
 	check(FusionTool.in_range(Vector3.ZERO, Transform3D(Basis.IDENTITY,Vector3(0,0,5.849))), "Just inside 6.10 m")
 	check(not FusionTool.in_range(Vector3.ZERO, Transform3D(Basis.IDENTITY,Vector3(0,0,5.851))), "Just outside 6.10 m")
 	actor.global_position += Vector3.RIGHT*8
 	tool.tick(hud,actor.target_hit(),dt)
-	check(not cart.held and not tool.trigger and not tool.firing and "Whip limit" in hud.feedback,"Whip limit docks and disarms")
+	check(not actor.fusion_aiming and not cart.held and not tool.trigger and not tool.firing and "Whip limit" in hud.feedback,"Whip limit docks and disarms")
 	# Follow the Hall trial. Approach the outside lip with a real view ray
 	# on a commissioned vehicle, then withdraw its original mounting bolt.
 	var jig := VehicleReference.build(world.scrap_supply)
