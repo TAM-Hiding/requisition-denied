@@ -49,6 +49,9 @@ func run() -> void:
 	verify(left, right, Vector3.ZERO, Vector3.UP, "Plate butt joint")
 	var snap := Seam.find(world, center + Vector3.UP, center + Vector3.RIGHT * 0.016)
 	check(snap.ok and absf(snap.point.x - center.x) < 0.001, "Tolerate a 16 mm aiming error without welding the broad face")
+	var wider := Seam.find(world, center + Vector3.UP, center + Vector3.RIGHT * .044)
+	check(wider.ok and wider.point.distance_to(center) < .0001, "Acquire at 44 mm while depositing on the edge")
+	check(not Seam.find(world,center + Vector3.UP,center + Vector3.RIGHT * .046).ok, "Miss outside 45 mm")
 	check(not Seam.find(world, center + Vector3.UP, center + Vector3.RIGHT * 0.12).ok, "Single plate rejected")
 	var obstruction := article("flat_plate_280mm", Vector3.UP * 0.05)
 	await physics_frame
@@ -100,6 +103,39 @@ func run() -> void:
 	check(not Seam.valid_pair(wheel, foot, center + Vector3.DOWN * 0.364), "No wheel rotor lock")
 	deck.set_meta(&"no_fasteners", true)
 	check(not Seam.valid_pair(wheel, deck, center + Vector3.RIGHT * 0.115), "Preserve explicit fastening prohibition")
+	center.z += 2.0
+	var short_plate := article("flat_plate_280mm",Vector3.DOWN * .009)
+	var overhang := article("angle_iron_320mm",Vector3.UP * .0655)
+	await physics_frame
+	var lip := Seam.find(world,center+Vector3(0,.4,.3),center+Vector3.BACK*.06)
+	check(lip.ok and absf(lip.start.distance_to(lip.end)-.28) < .00005, "Clip the 320 mm angle to its 280 mm backing plate")
+	if lip.ok:
+		check(Seam.valid_span(lip,lip.start) and Seam.valid_span(lip,lip.end), "Clipped endpoints remain on the contact")
+		check(not Seam.valid_span(lip, lip.end+lip.tangent*.002), "Do not travel past the support onto the overhang")
+		check(short_plate in [lip.a,lip.b] and overhang in [lip.a,lip.b], "Clipped joint keeps the elected members")
+	center.z += 2.0
+	var header := article("square_tube_400mm",Vector3(0,-.045,-.045))
+	var stem := article("square_tube_400mm",Vector3(0,-.045,.2),Basis(Vector3.UP,-PI/2))
+	await physics_frame
+	var eye := center + Vector3(.35,.4,.35)
+	var butt := Seam.find(world,eye,center)
+	var side := Seam.find(world,eye,center+Vector3(.045,-.045,0))
+	check(butt.ok and absf(butt.tangent.x) > .999 and absf(butt.start.distance_to(butt.end)-.09) < .00005,
+		"Tube butt line spans the entire top wall")
+	check(side.ok and absf(side.tangent.y) > .999 and absf(side.start.distance_to(side.end)-.09) < .00005,
+		"Continuous tube side spans web and both flange tips")
+	if butt.ok and side.ok:
+		for step in 11:
+			var point := center + Vector3(.045,-.009*step,0)
+			check(Seam.valid_span(side,point), "Retain the exact vertical span through section %d" % step)
+			if step > 0:
+				check(not Seam.valid_span(butt,point), "Independent intersecting edge %d" % step)
+		var turn := Transform3D(Basis(Vector3.UP, .7),Vector3(1,.6,0))
+		header.global_transform = turn * header.global_transform
+		stem.global_transform = turn * stem.global_transform
+		check(Seam.valid_span(side,turn * (center+Vector3(.045,-.04,0))), "Retain span in material space after a rigid move")
+		stem.global_position += Vector3.UP * .05
+		check(not Seam.valid_span(side,turn * (center+Vector3(.045,-.04,0))), "Relative motion invalidates the old material span")
 	world.queue_free()
 	await physics_frame
 	print("RD-029 seam detection: %d checks, %d failures" % [checks, failures])

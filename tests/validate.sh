@@ -150,3 +150,5 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/seam.
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/network.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/network.gd -- --restore
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/handpiece.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/guided.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd029/travel.gd

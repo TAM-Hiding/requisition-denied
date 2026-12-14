@@ -71,9 +71,10 @@ func _box(at: Vector3, size: Vector3) -> void:
 	_collider(at,shape)
 
 func _ready() -> void:
-	mass = 120
+	mass = 156
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0,.385,0)
+	# The self-contained supply sits low on the base tray.
+	center_of_mass = Vector3(0,.285,0)
 	linear_damp = .08
 	angular_damp = 1.6
 	physics_material_override = PhysicsMaterial.new()
@@ -108,10 +109,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	for j in state.get_contact_count():
 		var i := state.get_contact_local_shape(j)
 		var normal := state.get_contact_local_normal(j)
-		if i >= 4 or (support & (1 << i)) or normal.dot(global_basis.y) < .65:
+		var at := state.get_contact_local_position(j)
+		if i >= 4 or normal.dot(global_basis.y) < .65:
+			_housing_contact(state,j,at,normal)
+			continue
+		if support & (1 << i):
 			continue
 		support |= 1 << i
-		var at := state.get_contact_local_position(j)
 		# Use the rolling plane only. Reacting to transient pitch/roll
 		# corrections by the normal solver creates false brake impulses.
 		var yaw := normal * state.angular_velocity.dot(normal)
@@ -149,4 +153,21 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var arm := global_basis * HANDLE
 		var velocity := state.linear_velocity + state.angular_velocity.cross(arm - global_basis*center_of_mass)
 		var push := (error*1700.0 - velocity*380.0).slide(Vector3.UP)
-		state.apply_force(push.limit_length(310.0),arm)
+		# Transfer the grip load at the uprights' frame mounts. This preserves
+		# the steering lever and leaves the body free to pitch and roll.
+		state.apply_force(push.limit_length(310.0),global_basis * Vector3(0,.668,HANDLE.z))
+
+## The common zero-friction material lets treads roll. Shell and sidewall
+## contacts must still dissipate slip, including spin relative to the floor.
+func _housing_contact(state: PhysicsDirectBodyState3D, j: int, at: Vector3, normal: Vector3) -> void:
+	var arm := at - global_position
+	var velocity := state.linear_velocity + state.angular_velocity.cross(arm - global_basis * center_of_mass)
+	var slip := (velocity - state.get_contact_collider_velocity_at_position(j)).slide(normal)
+	# Share supported weight among reported patches. The low-speed slope
+	# avoids reversing the slide as the body settles.
+	var weight := mass * maxf(0.0,-state.total_gravity.dot(normal)) / state.get_contact_count()
+	var friction := -slip.limit_length(.45) * (weight * .52/.45)
+	state.apply_force(friction,arm)
+	var other := state.get_contact_collider_object(j) as RigidBody3D
+	if other and not other.freeze:
+		other.apply_force(-friction,at-other.global_position)

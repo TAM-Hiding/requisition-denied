@@ -101,7 +101,7 @@ static func cabinet(parent: Node3D, socket: Vector3, handle: Vector3) -> Node3D:
 		s.fit(parent,"FusionUnit","lf_cab")
 	for side: float in [-1,1]:
 		_label(parent,Vector3(side*.244,.66,0),"LF / 01     FUSION",.058,side*PI/2)
-		_label(parent,Vector3(side*.244,.596,0),"SERVICE UNIT    •    120 kg    /    6.1 m",.024,side*PI/2)
+		_label(parent,Vector3(side*.244,.596,0),"SERVICE UNIT    •    156 kg    /    6.1 m",.024,side*PI/2)
 	_label(parent,Vector3(-.031,.709,.387),"LF / 01   •   READY",.019)
 	var lever := Node3D.new()
 	parent.add_child(lever)
