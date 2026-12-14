@@ -32,7 +32,7 @@ func run() -> void:
 	var first := supply.next_id
 	panel._tabs[2].pressed.emit()
 	check(panel.oem_mode and panel.preview.visible and not panel.mode_row.visible, "OEM mode replaces bulk ordering")
-	check(panel.stock.item_count == supply.oem_catalog.size() + 11, "All individual components and eleven prototypes")
+	check(panel.stock.item_count == supply.oem_catalog.size() + 12, "All individual components and twelve prototypes")
 	for i in panel.stock.item_count:
 		panel.select_stock(i)
 		check(panel.preview.bounds.has_volume() and panel.preview.model.get_child_count() > 0, panel.stock.get_item_text(i))
@@ -45,7 +45,7 @@ func run() -> void:
 			var capabilities := ["Stationary manipulation","Wheels + optics","Passive chassis",
 				"Ground stepping + optics","Ground stepping + optics","Ground stepping + optics",
 				"Ground stepping + arms","Ground stepping + optics","Ground stepping + optics",
-				"Ground stepping + optics","Wheels + arm"]
+				"Ground stepping + optics","Wheels + arm","Ground stepping + arms"]
 			check(panel.product.text.contains(capabilities[i - supply.oem_catalog.size()])
 				and panel.product.text.contains("W rated load"), "Prototype limits disclosed")
 	check(supply.next_id == first and not panel.preview.find_children("*","PhysicsBody3D",true,false).size(),

@@ -3,9 +3,11 @@ extends Node
 ## The viewport is a transient instrument. Hardware remains on the original
 ## bodies and camera selection neither turns nor takes over a machine.
 const OpticSkin := preload("res://scripts/robotics/optic_skin.gd")
-const AXIS := ^"Azimuth/EntrancePupil"
-const FAN := ^"Azimuth/EntrancePupil/Sight"
+const AXIS := ^"Azimuth/Elevation/EntrancePupil"
+const FAN := ^"Azimuth/Elevation/EntrancePupil/Sight"
 const FIELD := {"oem_stub":65.0, "oem_stalk":73.0, "oem_head_1":86.0, "oem_head_2":65.0, "oem_head_3":38.0}
+const PITCH := PI/3.0
+const PITCH_RATE := PI*1.5
 const PAN := [70.0,85.0,55.0]
 const UV_RANGE := 3.0
 const Pilot := preload("res://scripts/robotics/oem_pilot.gd")
@@ -16,6 +18,7 @@ var camera: Camera3D
 var selected: VehicleModule
 var control: VehicleModule
 var status := ""
+var _pitch_target := 0.0
 var _connected := false
 var _revealed: Array[Label3D] = []
 
@@ -34,7 +37,7 @@ static func entries() -> Array[Dictionary]:
 		entry.power_w = row[4]
 		entry.center_of_mass = Vector3.UP*float(row[7])
 		entry.interface = "%.0f mm square · %.0f mm centres" % [width*1000,(width-.032)*1000]
-		entry.rating = "%s · %d° vertical · %s" % [row[8],FIELD[row[0]],"±%d° pan" % PAN[entry.stage-1] if head else "fixed"]
+		entry.rating = "%s · %d° vertical · %s" % [row[8],FIELD[row[0]],"±%d° pan · ±60° tilt" % PAN[entry.stage-1] if head else "fixed"]
 		entry.description = "Optical axis follows the flange arrow. Seat the base flush and fasten the exposed pads."
 		result.append(entry)
 	return result
@@ -160,6 +163,7 @@ func _select(part: VehicleModule,machine: Dictionary) -> void:
 		status = "View unavailable · Ctrl+Tab Primary"
 		return
 	selected = part
+	_pitch_target = selected.get_node("Azimuth/Elevation").rotation.x
 	cone(part,false)
 	var slot: Variant = registry(machine).find_key(part)
 	var label := part.oem_label if not part.oem_label.is_empty() else String(part.definition.display_name)
@@ -186,7 +190,11 @@ func _hide_uv() -> void:
 		if is_instance_valid(label): label.hide()
 	_revealed.clear()
 
-func _physics_process(_delta: float) -> void:
+func tilt(pixels: float) -> void:
+	if is_instance_valid(selected) and selected.module_kind == &"head":
+		_pitch_target = clampf(_pitch_target-pixels*actor.mouse_sensitivity,-PITCH,PITCH)
+
+func _physics_process(delta: float) -> void:
 	if not active(): return
 	if not is_instance_valid(selected) or not selected.functional() or not is_instance_valid(control):
 		finish()
@@ -195,6 +203,9 @@ func _physics_process(_delta: float) -> void:
 	if machine.cluster != control or not machine.controlled or not machine.oem_powered or (pilot.control and machine.owner != "Remote pilot"):
 		finish()
 		return
+	if pilot.control and selected.module_kind == &"head":
+		var carrier := selected.get_node("Azimuth/Elevation") as Node3D
+		carrier.rotation.x = move_toward(carrier.rotation.x,_pitch_target,PITCH_RATE*delta)
 	_follow()
 
 func finish() -> void:

@@ -22,27 +22,32 @@ var offsets := {}
 var exclusions: Array[RID] = []
 
 func configure(body: InteractableObject, partners: Array = []) -> bool:
-	collider = body.get_node_or_null("CollisionShape3D") as CollisionShape3D
-	if collider == null or collider.disabled or collider.shape == null:
-		return false
+	# Generated moving links have engine-assigned child names. The solver's
+	# enabled shape owners determine what actually occupies space.
+	collider = null
 	shapes.clear()
 	radius = 0.0
 	offsets.clear()
 	exclusions.clear()
 	for source: RigidBody3D in [body]+partners:
+		var before := shapes.size()
 		exclusions.append(source.get_rid())
 		for owner in source.get_shape_owners():
-			if source.is_shape_owner_disabled(owner):
+			if source.is_shape_owner_disabled(owner) or source.shape_owner_get_shape_count(owner) == 0:
 				continue
+			if source.shape_owner_get_shape_count(owner) != 1:
+				return false
 			var part := source.shape_owner_get_owner(owner) as CollisionShape3D
 			if part == null or not (part.shape is BoxShape3D or part.shape is SphereShape3D
 					or part.shape is CapsuleShape3D or part.shape is CylinderShape3D
 					or part.shape is ConvexPolygonShape3D):
 				return false
+			if collider == null: collider = part
 			shapes.append(part)
 			offsets[part] = part.transform if source == body else body.global_transform.affine_inverse()*part.global_transform
 			var bounds: AABB = offsets[part] * part.shape.get_debug_mesh().get_aabb()
 			radius = maxf(radius, bounds.position.abs().max(bounds.end.abs()).length())
+		if shapes.size() == before: return false
 	item = body
 	space = body.get_world_3d().direct_space_state
 	return not shapes.is_empty()
@@ -143,6 +148,7 @@ func pickup_pose(pose: Transform3D, debug_failure := false, preferred := Vector3
 	if clear(pose):
 		return pose
 	var motion := PhysicsTestMotionParameters3D.new()
+	motion.exclude_bodies = exclusions
 	motion.from = pose
 	motion.margin = 0.003
 	motion.max_collisions = 8
@@ -254,6 +260,18 @@ func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform
 	for step in MAX_SLIDE_STEPS:
 		if remaining.length_squared() <= MOTION_EPSILON * MOTION_EPSILON:
 			break
+		# body_test_motion covers only the touched solver. Sweep all held
+		# partners too, including on tangential steps past thin barriers.
+		if exclusions.size() > 1:
+			var limit := 1.0
+			for part in shapes:
+				if part.get_parent() == item: continue
+				var sweep := query(pose,mask,0.0,part)
+				sweep.motion = remaining
+				limit = minf(limit,space.cast_motion(sweep)[0])
+			if limit < 1.0:
+				remaining *= maxf(0.0,limit - 0.0002 / remaining.length())
+				if remaining.is_zero_approx(): break
 		parameters.from = pose
 		parameters.motion = remaining
 		var result := PhysicsTestMotionResult3D.new()

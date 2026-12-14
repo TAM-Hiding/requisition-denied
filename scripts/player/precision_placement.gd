@@ -71,6 +71,11 @@ var _partners := {}
 func _load_kg(item: RigidBody3D) -> float:
 	var kg := item.mass
 	if item == _grab:
+		# A supported drag leaves the other solvers live. Re-evaluate their
+		# combined load if carried gear or actuator capacity changes.
+		if _supported:
+			var network := actor.get_parent().get("machines") as MachineNetwork
+			if network: return network.assembly(item).mass_kg
 		for other in _partners:
 			if is_instance_valid(other): kg += other.mass
 	return kg

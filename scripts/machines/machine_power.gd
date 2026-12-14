@@ -35,6 +35,8 @@ static func sample(data: Dictionary, delta: float) -> void:
 				optics += part.power_w
 			elif part.pose_goal != part.oem_pose or part.settling_s > 0.0 or (remote and (kind == &"leg" or (pilot.arm == part and pilot.working()))):
 				motors += part.power_w
+			elif kind == &"leg" and not remote:
+				motors += part.power_w * data.cluster.balance_duty
 	data.oem_demand = optics + motors
 	var budget: float = data.available_w - STANDBY_W
 	if budget < optics: return

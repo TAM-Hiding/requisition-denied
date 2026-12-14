@@ -26,6 +26,19 @@ func _release_treads() -> void:
 			foot.physics_material_override = _materials[foot]
 	_materials.clear()
 
+func has_stance() -> bool:
+	return not _active.is_empty()
+
+func matches(legs: Array) -> bool:
+	return _active == legs
+
+## Transfer only recent support geometry. Never transfer stride, jump or
+## steering commands to the independent standing controller.
+func inherit_contacts(source: OemGait) -> void:
+	_since_contact = source._since_contact.duplicate()
+	_active.assign(source._active)
+	_order.assign(source._order)
+
 func reset() -> void:
 	_release_treads()
 	for leg in _active:
@@ -54,19 +67,20 @@ func _floor(foot: RigidBody3D, own: Dictionary) -> Dictionary:
 			"velocity":state.get_contact_collider_velocity_at_position(i),"normal":normal}
 	return {}
 
-func _pose(leg: VehicleModule, angle: float, sweep: float) -> void:
+func _pose(leg: VehicleModule, angle: float, sweep: float, hock := 0.) -> void:
 	var rig: Dictionary = leg.get_meta(&"oem_rig")
 	var chain: Dictionary = rig.chain
 	var targets: Array = []
 	for i in chain.neutral.size():
 		var desired := float(chain.neutral[i])+float(chain.travel[i])*angle
 		if i == 0: desired += sweep
-		if i == chain.neutral.size()-1: desired -= sweep
+		if i == 2: desired += hock
+		if i == chain.neutral.size()-1: desired -= sweep+hock
 		var span := absf(chain.travel[i])
 		targets.append(clampf(desired,chain.neutral[i]-span,chain.neutral[i]+span))
 	rig.targets = targets
 
-func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,crouch: bool,jump: bool,scale: float,delta: float) -> void:
+func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,crouch: bool,jump: bool,scale: float,delta: float,idle := false) -> void:
 	var root := machine.root as RigidBody3D
 	var legs: Array[VehicleModule] = []
 	var supports: Array[Dictionary] = []
@@ -156,6 +170,21 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	var step := maxf(move.length(),absf(yaw))
 	var grounded := supported*2>=legs.size()
 	var ready := grounded and balanced and radius>.06
+	if idle:
+		if not ready or upright.y < .84: return
+		# Hold current load at reduced electrical duty. Increase reserve for
+		# deceleration, tilt and corrective joint travel, bounded by nameplate.
+		var correction := root.angular_velocity.length()*.22 + root.linear_velocity.length()*.32
+		for leg in legs:
+			var rig: Dictionary = leg.get_meta(&"oem_rig")
+			correction = maxf(correction,rig.error_deg/40.)
+		machine.cluster.balance_duty = clampf(.08+.24*m/rating+correction,0.,1.)
+		MachinePower.sample(machine,delta)
+		scale = machine.oem_scale
+		if scale < .05:
+			machine.cluster.balance_duty = 0.
+			MachinePower.sample(machine,delta)
+			return
 	var supply := clampf(scale,0,1)
 	var reserve := minf(1.,capacity_kg/m)*supply
 	var efficiency := minf(clampf(watts*supply/(m*3.),0.,1.),.50*rating/m)
@@ -166,17 +195,27 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	for i in legs.size():
 		var leg := _order[i]
 		var phase := _phase+PI*(i%2)
+		# Spend longer folding the knee than extending it. Each limb
+		# retains its own phase shift and measured mechanical stops.
+		if leg.stage > 1: phase -= .33*cos(phase)
 		var turn := (leg.global_position-center).cross(Vector3.UP).normalized()*yaw
 		var stroke := clampf((desired+turn).dot(leg.global_basis.z),-1.,1.)
 		var lift := sin(phase)*_stride
 		# On a nearly horizontal LR-1 upper link, hip rotation produces
 		# clearance. On upright limbs the knee must fold instead.
-		var excursion: float = [2.,9.,6.][leg.stage-1]
-		var flex: float = [.10,.94,.39][leg.stage-1]
+		var excursion: float = [2.,19.,12.][leg.stage-1]
+		var flex: float = [.10,1.60,.55][leg.stage-1]
 		var sweep := -cos(phase)*stroke*_stride*excursion
 		if leg.stage==1: sweep += 10.*lift
-		_pose(leg,_height+flex*lift,sweep)
+		# Lead the LD-3 hock into swing, counter-rotating its ankle so
+		# the toe can clear the floor before the knee finishes folding.
+		var hock := 6.*maxf(0.,sin(phase+.75))*_stride if leg.stage==3 else 0.
+		_pose(leg,_height+flex*lift,sweep,hock)
 	if _stride>.01:
+		# More purchase during biped strides. Single-axis bearings
+		# still need lateral slip to turn and sidestep.
+		var friction := .035 + .125*absf(move.y) if legs.size()==2 else .035
+		if _treads.friction != friction: _treads.friction = friction
 		for foot in feet:
 			if not _materials.has(foot):
 				_materials[foot] = foot.physics_material_override

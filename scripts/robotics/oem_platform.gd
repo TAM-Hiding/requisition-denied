@@ -68,7 +68,7 @@ static func preview(config: int) -> Array[Dictionary]:
 	for entry: Dictionary in ScrapCatalog.entries()+VehicleCatalog.entries()+OemCatalog.entries():
 		recipes[entry.recipe] = entry
 	var plan: Array[Dictionary] = []
-	if config in [10,11,12,13]:
+	if config in [10,11,12,13,15]:
 		return _walker(config,recipes)
 	if config == 2:
 		var hip := Vector3.UP * 1.506003
@@ -159,7 +159,7 @@ static func _walker(config: int, recipes: Dictionary) -> Array[Dictionary]:
 		if heavy: mount = Vector3(.180*side,0,.170)
 		plan.append({"entry":recipes[leg+suffix],"pose":Transform3D(Basis(Vector3.RIGHT,PI),hip+mount),
 			"bolt":Vector3(side*.0858,.030,.0858) if heavy else Vector3(side*.0624,.026,.0624)})
-		if config == 10:
+		if config in [10,15]:
 			var shoulder := Basis(Vector3.UP*side,Vector3.RIGHT*side,Vector3.FORWARD)
 			plan.append({"entry":recipes["oem_arm_2_"+suffix],"pose":Transform3D(shoulder,hip+Vector3(.25*side,.4712,0)),
 				"bolt":Vector3(.0624,.026,-.0624)})
@@ -174,8 +174,12 @@ static func _walker(config: int, recipes: Dictionary) -> Array[Dictionary]:
 		plan.append({"entry":recipes.veh_battery_3 if heavy else recipes.veh_battery_2,"pose":pack_pose,
 			"bolt":Vector3(.2295 if heavy else .17875,.019,0)})
 	var x := .155 if config == 13 else (.238 if scrap else 0.0)
-	plan.append({"entry":recipes.veh_cluster,"pose":Transform3D(Basis.IDENTITY,hip+Vector3(x,top+.008,.055)),
+	plan.append({"entry":recipes.veh_cluster,"pose":Transform3D(Basis.IDENTITY,hip+Vector3(x,top+.008,.085 if config == 15 else .055)),
 		"bolt":Vector3(-.108 if config == 13 else .108,.019,0)})
+	if config == 15:
+		plan.append({"entry":recipes.oem_head_1,"pose":Transform3D(Basis.IDENTITY,hip+Vector3(0,top,-.135)),
+			"bolt":Vector3(.061,.022,.061)})
+		return plan
 	plan.append({"entry":recipes.oem_stub if config == 10 else recipes.oem_stalk,
 		"pose":Transform3D(Basis.IDENTITY,hip+Vector3(x,top,-.127)),
 		"bolt":Vector3(.044,.022,.044)})
@@ -192,14 +196,14 @@ static func assemble(supply: ScrapSupply, config: int) -> Dictionary:
 	if config == 0: footprint = Vector3(2.36,.50,1.30)
 	if config == 1: footprint = Vector3(.81,.88,.90)
 	if config == 2: footprint = Vector3(1,2.44,1.30)
-	if config == 10: footprint = Vector3(1.15,2.10,1.31)
+	if config in [10,15]: footprint = Vector3(1.15,2.10,1.31)
 	if config == 11: footprint = Vector3(1,2.86,1.34)
 	if config == 12: footprint = Vector3(.9,1.47,.95)
 	if config == 13: footprint = Vector3(1.30,.79,.64)
 	if config == 14: footprint = Vector3(.9,.90,1.38)
 	var corner := Vector3(-footprint.x/2,0,-footprint.z/2)
 	if config in [0,14]: corner.z = -.912
-	if config == 10: corner.z = -.75 # Forward grips extend beyond the torso.
+	if config in [10,15]: corner.z = -.75 # Forward grips extend beyond the torso.
 	var site := search.find_site(AABB(corner,footprint),.009,[0.0])
 	if site.is_empty(): return supply.rejected("CLEAR THE HALL DELIVERY PAD")
 	var world := supply.get_parent()

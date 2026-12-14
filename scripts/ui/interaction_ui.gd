@@ -300,6 +300,8 @@ func _physics_process(delta: float) -> void:
 		if optics.pilot.control:
 			help.text = "WASD Move · Mouse or Q/R Turn · Shift Boost · Alt Crouch · Space Jump · Ctrl+1–0 Views · Ctrl+Tab Primary · Esc Return"
 			tool_readout.text = optics.pilot.readout()
+			if optics.selected and optics.selected.module_kind == &"head":
+				prompt.text += " · Mouse ↕ %+.0f°" % optics.selected.get_node("Azimuth/Elevation").rotation_degrees.x
 			if optics.pilot.arm:
 				help.text += "\nTab Arm · J/L Shoulder · I/K Elbow · U/O Wrist · E Use · G Grip / release"
 			crosshair.hide()

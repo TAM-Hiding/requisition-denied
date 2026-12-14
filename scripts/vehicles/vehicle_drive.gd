@@ -310,6 +310,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_clock += delta
 	_sync()
+	_facility.robotics.begin_balance(_islands)
 	for data: Dictionary in _islands.values():
 		if is_instance_valid(data.root) and not data.root.is_queued_for_deletion():
 			_step(data,delta)
@@ -376,6 +377,7 @@ func _status(data: Dictionary) -> void:
 
 func _step(data: Dictionary, delta: float) -> void:
 	_supply(data,delta)
+	_facility.robotics.balance(data,delta)
 	var cluster := data.cluster as VehicleModule
 	var root := data.root as RigidBody3D
 	_drive_fault(data)
