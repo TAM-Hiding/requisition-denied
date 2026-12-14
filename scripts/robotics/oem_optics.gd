@@ -1,0 +1,232 @@
+class_name OemOptics
+extends Node
+## The viewport is a transient instrument. Hardware remains on the original
+## bodies and camera selection neither turns nor takes over a machine.
+const OpticSkin := preload("res://scripts/robotics/optic_skin.gd")
+const AXIS := ^"Azimuth/EntrancePupil"
+const FAN := ^"Azimuth/EntrancePupil/Sight"
+const FIELD := {"oem_stub":65.0, "oem_stalk":73.0, "oem_head_1":86.0, "oem_head_2":65.0, "oem_head_3":38.0}
+const PAN := [70.0,85.0,55.0]
+const UV_RANGE := 3.0
+var world: Node
+var actor: OtisController
+var camera: Camera3D
+var selected: VehicleModule
+var control: VehicleModule
+var status := ""
+var _connected := false
+var _revealed: Array[Label3D] = []
+
+static func entries() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for row in [
+		["oem_stub","OC-1 · Stub camera",1,.72,3.0,.120,.134,.060,"Visible"],
+		["oem_stalk","OC-3 · Stalk camera",1,1.23,4.0,.120,.418,.240,"Visible · 300 mm stalk"],
+		["oem_head_1","OH-I · Survey head",1,3.5,6.0,.190,.190,.108,"Wide"],
+		["oem_head_2","OH-II · Service head",2,9.0,11.0,.290,.260,.150,"Visible + UV receiver and illuminator"],
+		["oem_head_3","OH-III · Mill head",3,21.0,18.0,.380,.345,.205,"Telephoto"]]:
+		var head: bool = row[0].begins_with("oem_head")
+		var width: float = OpticSkin.PLATES[row[2]-1] if head else .120
+		var entry := VehicleCatalog.item(row[0],"head" if head else "camera",row[1],row[3],Vector3(row[5],row[6],width))
+		entry.stage = row[2]
+		entry.power_w = row[4]
+		entry.center_of_mass = Vector3.UP*float(row[7])
+		entry.interface = "%.0f mm square · %.0f mm centres" % [width*1000,(width-.032)*1000]
+		entry.rating = "%s · %d° vertical · %s" % [row[8],FIELD[row[0]],"±%d° pan" % PAN[entry.stage-1] if head else "fixed"]
+		entry.description = "Optical axis follows the flange arrow. Seat the base flush and fasten the exposed pads."
+		result.append(entry)
+	return result
+
+static func build(body: VehicleModule,entry: Dictionary) -> void:
+	OpticSkin.build(body,entry)
+	var origin := body.get_node(AXIS) as Node3D
+	origin.set_meta(&"vfov", FIELD[entry.recipe])
+	var sight := MeshInstance3D.new()
+	sight.name = "Sight"
+	sight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sight.hide()
+	origin.add_child(sight)
+
+static func pose(body: VehicleModule,value: float) -> void:
+	if body.module_kind == &"head":
+		body.get_node("Azimuth").rotation.y = deg_to_rad(PAN[body.stage-1]*clampf(value,-1.0,1.0))
+
+## Godot KEEP_HEIGHT. The four sides show the rectangular sensor bounds
+## rather than an approximate circular field. Centre ray is local -Z.
+static func cone(part: VehicleModule,show: bool) -> void:
+	if not is_instance_valid(part) or not part.has_node(FAN):
+		return
+	var mesh := part.get_node(FAN) as MeshInstance3D
+	mesh.visible = show
+	if not show or not part.is_inside_tree():
+		return
+	var size := part.get_viewport().get_visible_rect().size
+	if mesh.get_meta(&"viewport_size",Vector2.ZERO) == size:
+		return
+	mesh.set_meta(&"viewport_size",size)
+	var h := tan(deg_to_rad(float(mesh.get_parent().get_meta(&"vfov")))*.5)*.45
+	var w := h*size.x/maxf(1.0,size.y)
+	var corners := [Vector3(w,h,-.45),Vector3(-w,h,-.45),Vector3(-w,-h,-.45),Vector3(w,-h,-.45)]
+	var surface := ImmediateMesh.new()
+	for edge in [false,true]:
+		var ink := StandardMaterial3D.new()
+		ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ink.cull_mode = BaseMaterial3D.CULL_DISABLED
+		ink.albedo_color = Color(.21,.92,1,.86 if edge else .09)
+		surface.surface_begin(Mesh.PRIMITIVE_LINES if edge else Mesh.PRIMITIVE_TRIANGLES,ink)
+		for i in 4:
+			surface.surface_add_vertex(Vector3.ZERO)
+			surface.surface_add_vertex(corners[i])
+			if edge:
+				surface.surface_add_vertex(corners[i])
+			surface.surface_add_vertex(corners[(i+1)%4])
+		if edge:
+			surface.surface_add_vertex(Vector3.ZERO)
+			surface.surface_add_vertex(Vector3.FORWARD*.45)
+		surface.surface_end()
+	mesh.mesh = surface
+
+static func _ordered(machine: Dictionary) -> Array[VehicleModule]:
+	var parts: Array[VehicleModule] = []
+	for part in machine.members:
+		if part is VehicleModule and part.module_kind in [&"camera",&"head"] and part.has_node(AXIS):
+			parts.append(part)
+	parts.sort_custom(func(a,b): return WorldEntities.id_for(a).naturalnocasecmp_to(WorldEntities.id_for(b)) < 0)
+	return parts
+
+## Explicit assignments take precedence. Keep offline slots reserved.
+## A merge collision is settled by serial without rewriting either module.
+static func registry(machine: Dictionary) -> Dictionary:
+	var views := {}
+	var waiting: Array[VehicleModule] = []
+	for part in _ordered(machine):
+		if part.oem_slot > 0 and not views.has(part.oem_slot):
+			views[part.oem_slot] = part
+		else:
+			waiting.append(part)
+	for i in range(1,11):
+		if waiting.is_empty(): break
+		if not views.has(i): views[i] = waiting.pop_front()
+	return views
+
+static func primary(machine: Dictionary) -> VehicleModule:
+	var head: VehicleModule
+	var first: VehicleModule
+	for part in _ordered(machine):
+		if not part.functional(): continue
+		if part.oem_primary: return part
+		if first == null: first = part
+		if head == null and part.module_kind == &"head": head = part
+	return head if head != null else first
+
+func configure(facility: Node) -> void:
+	world = facility
+	actor = world.get_node("Otis")
+	camera = Camera3D.new()
+	camera.name = "OnboardView"
+	camera.near = .005
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.cull_mask = actor.view_camera.cull_mask
+	add_child(camera)
+
+func active() -> bool:
+	return _connected
+
+func start(part: VehicleModule) -> String:
+	if not is_instance_valid(part) or not part.has_node(AXIS) or not part.functional():
+		return "Optical package offline"
+	var machine: Dictionary = world.machines.describe(part)
+	if not machine.controlled or not machine.oem_powered:
+		return "Camera requires control and available power"
+	var ui := world.get_node("InteractionUI")
+	if _connected or actor.vehicle_seated or actor.placement.is_active() or actor.physical_grip.active or actor.view_camera.orbiting or ui.probe_remote.active() or ui.crane_control.active() or ui.strap_mode.active:
+		return "Finish the current operation"
+	actor.locomotion.cancel_input()
+	ui.cancel_hold()
+	ui.suspend_tool_input()
+	actor.controls_enabled = false
+	actor.view_camera.rig.show()
+	control = machine.cluster
+	_connected = true
+	_select(part,machine)
+	camera.make_current()
+	return ""
+
+func _select(part: VehicleModule,machine: Dictionary) -> void:
+	if not is_instance_valid(part) or not part.functional():
+		status = "View unavailable · Ctrl+Tab Primary"
+		return
+	selected = part
+	cone(part,false)
+	var slot: Variant = registry(machine).find_key(part)
+	var label := part.oem_label if not part.oem_label.is_empty() else String(part.definition.display_name)
+	status = "%s   ·   %s   ·   %s" % ["Ctrl+%d" % (int(slot)%10) if slot != null else "AUX",label,WorldEntities.id_for(part)]
+	_follow()
+
+func _follow() -> void:
+	var pupil := selected.get_node(AXIS) as Node3D
+	camera.global_transform = pupil.global_transform.orthonormalized()
+	camera.fov = pupil.get_meta(&"vfov")
+	_hide_uv()
+	if selected.get_meta(&"stock_recipe","") == "oem_head_2":
+		for label in get_tree().get_nodes_in_group(&"uv_service_ink"):
+			if not world.is_ancestor_of(label) or selected.is_ancestor_of(label):
+				continue
+			var offset: Vector3 = label.global_position-camera.global_position
+			if offset.length() <= UV_RANGE and -camera.global_basis.z.dot(offset.normalized()) > .87:
+				# The label is on the material and uses normal scene depth.
+				label.show()
+				_revealed.append(label)
+
+func _hide_uv() -> void:
+	for label in _revealed:
+		if is_instance_valid(label): label.hide()
+	_revealed.clear()
+
+func _physics_process(_delta: float) -> void:
+	if not active(): return
+	if not is_instance_valid(selected) or not selected.functional() or not is_instance_valid(control):
+		finish()
+		return
+	var machine: Dictionary = world.machines.describe(selected)
+	if machine.cluster != control or not machine.controlled or not machine.oem_powered:
+		finish()
+		return
+	_follow()
+
+func finish() -> void:
+	if not active(): return
+	_connected = false
+	selected = null
+	control = null
+	_hide_uv()
+	actor.controls_enabled = true
+	actor.locomotion.cancel_input()
+	actor.view_camera.restore_view()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and active(): finish()
+
+func route(event: InputEvent) -> bool:
+	if not active(): return false
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact"):
+		finish()
+		return true
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		var digit := key >= KEY_0 and key <= KEY_9
+		if event.ctrl_pressed and not event.shift_pressed and not event.alt_pressed and not event.meta_pressed and (digit or key == KEY_TAB):
+			if not is_instance_valid(control):
+				finish()
+				return true
+			var machine: Dictionary = world.machines.describe(control)
+			if machine.cluster != control or not machine.controlled or not machine.oem_powered:
+				finish()
+				return true
+			_select(primary(machine) if key == KEY_TAB else registry(machine).get(10 if key == KEY_0 else key-KEY_0),machine)
+		elif digit and not event.shift_pressed and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+			# Restore Otis before interpreting belt input in his own context.
+			finish()
+			return false
+	return true

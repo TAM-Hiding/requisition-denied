@@ -5,6 +5,7 @@ var a: PhysicsBody3D
 var b: PhysicsBody3D
 var id: int
 var created_revision: int
+var latched := false
 var bolts: Array[InstalledFastener] = []
 var welds: Array[WeldSegment] = []
 
@@ -12,7 +13,7 @@ func other(body: PhysicsBody3D) -> PhysicsBody3D:
 	return b if body == a else a
 
 func empty() -> bool:
-	return bolts.is_empty() and welds.is_empty()
+	return not latched and bolts.is_empty() and welds.is_empty()
 
 func weld_summary() -> String:
 	var length := 0.0
@@ -25,7 +26,7 @@ func weld_summary() -> String:
 ## Direct load and moment use equivalent contact weights. A 25.4 mm
 ## bead has the same direct share as a single bolt regardless of sampling.
 func estimate(point: Vector3, force: Vector3) -> void:
-	if empty():
+	if empty() or latched:
 		return
 	var contacts: Array = []
 	contacts.append_array(bolts)

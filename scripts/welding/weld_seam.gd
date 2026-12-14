@@ -20,6 +20,8 @@ static func _boxes(body: PhysicsBody3D, at: Vector3, radius: float) -> Array[Col
 		# Compound copies on the solver root belong to other articles.
 		if node == null or node.has_meta(&"fastener_body"):
 			continue
+		if body is VehicleModule and body.module_kind in [&"frame",&"adapter",&"battery_socket",&"cluster_socket"] and not node.has_meta(&"oem_pad"):
+			continue
 		var box := node.shape as BoxShape3D
 		if box and not node.disabled:
 			var p: Vector3 = node.to_local(at)
@@ -28,7 +30,7 @@ static func _boxes(body: PhysicsBody3D, at: Vector3, radius: float) -> Array[Col
 				result.append(node)
 		# VehicleModule builds the fixed mounting plate first. Never accept
 		# wheel rotors, fork arms, battery cans, eye rings or the seat itself.
-		if body is VehicleModule:
+		if body is VehicleModule and not node.has_meta(&"oem_pad"):
 			break
 	return result
 

@@ -39,7 +39,7 @@ func _datum(members: Array[PhysicsBody3D]) -> String:
 			continue
 		var rank := 0 if WorldEntitySchema.stock_serial(id) > 0 else 1
 		if part is MachineComponent:
-			rank = 2
+			rank = 0 if part.module_kind in [&"frame",&"deck"] else 2
 		if rank < priority or (rank == priority and id.naturalnocasecmp_to(best) < 0):
 			priority = rank
 			best = id

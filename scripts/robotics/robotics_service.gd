@@ -1,0 +1,227 @@
+class_name RoboticsService
+extends Node
+## A latch is a removable physical graph edge. Neither dock owns its contents.
+const SEAT := Vector3(0,.024,0)
+const ACTIONS := [&"insert_module",&"release_latch",&"cycle_pose",&"view_onboard",&"assign_camera"]
+var world: Node
+var graph: FasteningSystem
+var moving: Array[VehicleModule] = []
+var projected: VehicleModule
+var editing: ConfirmationDialog
+
+func configure(facility: Node) -> void:
+	world = facility
+	graph = world.fastening
+	process_physics_priority = 2
+
+func latch(part: PhysicsBody3D) -> FastenerConnection:
+	for link in graph.incident(part):
+		if link.latched:
+			return link
+	return null
+
+static func accepts(socket: VehicleModule, part: VehicleModule) -> bool:
+	if socket.module_kind == &"cluster_socket":
+		return part.module_kind == &"cluster"
+	return socket.module_kind == &"battery_socket" and part.module_kind == &"battery" and socket.stage == part.stage
+
+func insert(socket: VehicleModule, part: VehicleModule) -> String:
+	if not graph.compatible(socket) or not graph.compatible(part) or not accepts(socket,part):
+		return "Use the matching removable pack or VC-1"
+	if latch(socket) != null or part.fastened:
+		return "Release the existing attachment first"
+	var pose := socket.global_transform.translated_local(SEAT)
+	var offset := socket.to_local(part.global_position)
+	if offset.length() > .46 or offset.y < -.005:
+		return "Bring the module to the open face of the socket"
+	var root := graph.physics_root(socket)
+	if part.has_meta(CraneRigging.ATTACHED_META) or root.has_meta(CraneRigging.ATTACHED_META):
+		return "Lower and unrig the frame before servicing"
+	if root is RigidBody3D and root.linear_velocity.length() > .25:
+		return "Stop before servicing"
+	# Check the transfer path and final envelope. Only the carrier itself
+	# may touch the pack at its mounting face, not other compound members.
+	var ignore: Array[RID] = [part.get_rid()]
+	var hit := graph.cast(part.global_position,pose.origin,ignore,false,1)
+	if not hit.is_empty() and FasteningSystem.logical_body(hit.collider,hit.shape) != socket:
+		return "Clear the insertion path"
+	for shape in graph.active_shapes(part):
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = shape.shape
+		query.transform = pose * shape.transform
+		query.exclude = ignore
+		query.collision_mask = 1
+		for contact in part.get_world_3d().direct_space_state.intersect_shape(query):
+			if FasteningSystem.logical_body(contact.collider,contact.shape) != socket:
+				return "Clear the socket bay"
+	part.global_transform = pose
+	part.linear_velocity = Vector3.ZERO
+	part.angular_velocity = Vector3.ZERO
+	graph.sync_body_transform(part)
+	var link := FastenerConnection.new()
+	link.a = socket
+	link.b = part
+	link.id = graph._next_group
+	graph._next_group += 1
+	link.created_revision = graph.topology_revision+1
+	lock_link(link)
+	graph.connections.append(link)
+	graph.connection_revision += 1
+	graph.rebuild()
+	return ""
+
+static func lock_link(link: FastenerConnection) -> void:
+	link.latched = true
+	link.b.set_meta(&"no_fasteners",true)
+	OemFrames.latch(link.a,true)
+
+func withdraw(part: VehicleModule) -> String:
+	var link := latch(part)
+	if link == null or not graph.assembly_available(part):
+		return "No accessible latch"
+	var root := graph.physics_root(part)
+	if root.has_meta(CraneRigging.ATTACHED_META) or (root is RigidBody3D and root.linear_velocity.length()>.25):
+		return "Stop and unrig the machine first"
+	link.b.remove_meta(&"no_fasteners")
+	OemFrames.latch(link.a,false)
+	graph.connections.erase(link)
+	graph.connection_revision += 1
+	graph.rebuild()
+	link.b.sleeping = false
+	return ""
+
+func nearest(socket: VehicleModule) -> VehicleModule:
+	var candidate: VehicleModule
+	var best := .46
+	for module: VehicleModule in get_tree().get_nodes_in_group(&"vehicle_modules"):
+		if not world.is_ancestor_of(module) or not accepts(socket,module) or module.fastened or not graph.compatible(module):
+			continue
+		var local := socket.to_local(module.global_position)
+		if local.y >= -.005 and local.length() <= best:
+			best = local.length()
+			candidate = module
+	return candidate
+
+func open_tray(part: VehicleModule) -> VehicleModule:
+	var tray: VehicleModule
+	var best := .46
+	for socket: VehicleModule in get_tree().get_nodes_in_group(&"vehicle_modules"):
+		if not world.is_ancestor_of(socket) or not accepts(socket,part) or latch(socket) or not graph.compatible(socket):
+			continue
+		var offset := socket.to_local(part.global_position)
+		if offset.y >= -.005 and offset.length() <= best:
+			tray = socket
+			best = offset.length()
+	return tray
+
+func actions(part: VehicleModule) -> Array[StringName]:
+	var result: Array[StringName] = []
+	if latch(part):
+		result.append(&"release_latch")
+	elif part.module_kind in OemCatalog.SOCKETS or (not part.fastened and part.module_kind in [&"cluster",&"battery"] and open_tray(part)):
+		result.append(&"insert_module")
+	if part.module_kind in OemCatalog.ARTICULATED:
+		result.append(&"cycle_pose")
+	if part.module_kind in OemCatalog.OPTICAL:
+		result.append_array([&"view_onboard",&"assign_camera"])
+	return result
+
+func act(part: VehicleModule, action: StringName) -> String:
+	match action:
+		&"release_latch":
+			var issue := withdraw(part)
+			return "Released · Lift module clear with G" if issue.is_empty() else issue
+		&"insert_module":
+			var socket := part if part.module_kind in OemCatalog.SOCKETS else open_tray(part)
+			if not socket: return "No open matching socket"
+			var module := nearest(socket) if part == socket else part
+			if not module:
+				return "Place loose matching hardware on the socket, within 46 cm"
+			var issue := insert(socket,module)
+			return "Latched · "+WorldEntities.id_for(module) if issue.is_empty() else issue
+		&"view_onboard":
+			project(null)
+			return world.optics.start(part)
+		&"cycle_pose":
+			return request_pose(part,1 if part.oem_pose == 0 else (-1 if part.oem_pose > 0 else 0))
+	return ""
+
+func request_pose(part: VehicleModule, goal: float) -> String:
+	if not part.functional() or not part.module_kind in OemCatalog.ARTICULATED or not is_finite(goal):
+		return "Actuator offline"
+	part.pose_goal = clampf(goal,-1,1)
+	var machine: Dictionary = world.machines.describe(part)
+	if not machine.controlled or not machine.oem_powered:
+		part.pose_goal = part.oem_pose
+		return "Pose requires one controller and sufficient pack output"
+	if not moving.has(part):
+		moving.append(part)
+	return ""
+
+func _physics_process(delta: float) -> void:
+	for part in moving.duplicate():
+		if not graph.usable_body(part):
+			moving.erase(part)
+			continue
+		var machine: Dictionary = world.machines.describe(part)
+		if not machine.controlled or not machine.oem_powered or not part.functional():
+			part.pose_goal = part.oem_pose
+		OemCatalog.pose(part,move_toward(part.oem_pose,part.pose_goal,delta*.8))
+		if part.oem_pose == part.pose_goal:
+			moving.erase(part)
+
+func describe(machine: Dictionary) -> void:
+	if not machine.controlled: return
+	for kind in [&"arm",&"leg",&"camera",&"head"]:
+		for part: VehicleModule in machine.roles.get(kind,[]):
+			if not part.functional(): continue
+			var feature := "Onboard optics" if kind in OemCatalog.OPTICAL else String(kind).capitalize()+" pose"
+			if machine.oem_powered and not machine.capabilities.has(feature):
+				machine.capabilities.append(feature)
+			if not machine.wheels.size():
+				machine.status = "OEM TEST · NO DRIVE" if machine.oem_powered else "INSUFFICIENT OEM POWER"
+
+func project(part: Node) -> void:
+	if is_instance_valid(projected) and projected != part:
+		OemOptics.cone(projected,false)
+	projected = part as VehicleModule
+	if projected and projected.module_kind in OemCatalog.OPTICAL:
+		OemOptics.cone(projected,true)
+
+func assign(part: VehicleModule, caption: String, slot: int, primary: bool) -> void:
+	for other in graph.connected_members(part):
+		if other is VehicleModule and other.module_kind in OemCatalog.OPTICAL:
+			if primary: other.oem_primary = false
+			if slot != 0 and other.oem_slot == slot: other.oem_slot = 0
+	part.oem_label = caption.strip_edges().left(32)
+	part.oem_slot = clampi(slot,0,10)
+	part.oem_primary = primary
+
+func edit_camera(part: VehicleModule, ui: CanvasLayer) -> void:
+	editing = ConfirmationDialog.new()
+	editing.title = "Onboard camera · "+WorldEntities.id_for(part)
+	var box := VBoxContainer.new()
+	editing.add_child(box)
+	var caption := LineEdit.new()
+	caption.placeholder_text = "Camera label"
+	caption.max_length = 32
+	caption.text = part.oem_label
+	box.add_child(caption)
+	var slot := OptionButton.new()
+	slot.add_item("Automatic slot")
+	for i in range(1,11): slot.add_item("Ctrl + %d" % (i%10))
+	slot.select(part.oem_slot)
+	box.add_child(slot)
+	var primary := CheckBox.new()
+	primary.text = "Primary view"
+	primary.button_pressed = part.oem_primary
+	box.add_child(primary)
+	ui.add_child(editing)
+	editing.confirmed.connect(func():
+		if graph.usable_body(part): assign(part,caption.text,slot.selected,primary.button_pressed))
+	editing.visibility_changed.connect(func():
+		if not editing.visible:
+			editing.queue_free()
+			ui.close_menu())
+	editing.popup_centered(Vector2i(380,210))
+	caption.grab_focus()

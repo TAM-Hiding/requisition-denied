@@ -19,6 +19,19 @@ var quantity := 1
 var delivery_mode := "single"
 var selected := 0
 var vehicle_mode := false
+var oem_mode := false
+var preview := preload("res://scripts/scrap/oem_preview.gd").new()
+var specs := ScrollContainer.new()
+var product := Label.new()
+var exit_hint := Label.new()
+const PROTOTYPES := {
+	0: "Scrap plate · three arms",
+	1: "Wheeled camera frame",
+	2: "Heavy digitigrade chassis",
+	4: "Radial crab · four legs",
+	6: "Radial crab · six legs",
+	8: "Radial crab · eight legs",
+}
 var _tabs: Array[Button] = []
 var _presets := {}
 var _modes := {}
@@ -48,8 +61,9 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	column.add_child(tabs)
-	for title: String in ["STRUCTURAL STOCK", "VEHICLE PARTS"]:
-		var tab := choice(tabs, title, show_vehicle_catalog.bind(title == "VEHICLE PARTS"))
+	for title: String in ["STRUCTURAL STOCK", "VEHICLE PARTS", "OEM ROBOTICS"]:
+		var callback := show_oem_catalog if title == "OEM ROBOTICS" else show_vehicle_catalog.bind(title == "VEHICLE PARTS")
+		var tab := choice(tabs, title, callback)
 		tab.custom_minimum_size.y = 46
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
 		_tabs.append(tab)
@@ -71,6 +85,14 @@ func _ready() -> void:
 	layout.add_child(right)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right.add_child(detail)
+	right.add_child(preview)
+	specs.size_flags_vertical = SIZE_EXPAND_FILL
+	specs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(specs)
+	product.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	product.size_flags_horizontal = SIZE_EXPAND_FILL
+	product.add_theme_font_size_override("font_size",15)
+	specs.add_child(product)
 	right.add_child(quantity_row)
 	quantity_row.add_child(quantity_label)
 	for n: int in [1, 2, 4, 8, 12]:
@@ -108,8 +130,7 @@ func _ready() -> void:
 	reference_button.pressed.connect(build_reference)
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right.add_child(feedback)
-	var exit_hint := Label.new()
-	exit_hint.text = "ESC EXIT"
+	exit_hint.add_theme_font_size_override("font_size",16)
 	column.add_child(exit_hint)
 	stock.item_selected.connect(select_stock)
 	stock.item_activated.connect(func(index: int) -> void:
@@ -169,26 +190,88 @@ func list_deployed_probes() -> void:
 	feedback.text = ""
 
 func show_vehicle_catalog(enabled: bool) -> void:
+	_show_catalog(1 if enabled else 0)
+
+func show_oem_catalog() -> void:
+	_show_catalog(2)
+
+func _show_catalog(tab: int) -> void:
 	stock.show()
 	probe_links.hide()
 	deployed_probes.text = "LINK DEPLOYED OP/01"
 	dispense_button.show()
-	total.show()
-	vehicle_mode = enabled
+	vehicle_mode = tab == 1
+	oem_mode = tab == 2
 	for i in _tabs.size():
-		_tabs[i].set_pressed_no_signal((i == 1) == enabled)
-	reference_button.visible = enabled
+		_tabs[i].set_pressed_no_signal(i == tab)
+	reference_button.visible = vehicle_mode
+	for item in [probe_button,deployed_probes,total,detail]:
+		item.visible = not oem_mode
+	preview.visible = oem_mode
+	specs.visible = oem_mode
+	feedback.add_theme_font_size_override("font_size",14 if oem_mode else 18)
+	exit_hint.text = "DRAG TO ROTATE   ·   VC-1 & BP PACKS IN VEHICLE PARTS   ·   ESC EXIT" if oem_mode else "ESC EXIT"
 	quantity = 1
 	stock.clear()
-	for entry in (supply.vehicle_catalog if vehicle_mode else supply.catalog):
-		stock.add_item("%s  %s" % [entry.icon, entry.title])
-	stock.select(0)
+	if oem_mode:
+		quantity_row.hide()
+		mode_row.hide()
+		for entry in supply.oem_catalog:
+			stock.add_item(entry.title)
+		for config in PROTOTYPES:
+			stock.add_item("JIG  /  " + PROTOTYPES[config])
+	else:
+		preview.clear()
+		for entry in (supply.vehicle_catalog if vehicle_mode else supply.catalog):
+			stock.add_item("%s  %s" % [entry.icon, entry.title])
 	select_stock(0)
+	stock.ensure_current_is_visible()
 
 func select_stock(index: int) -> void:
 	selected = index
 	stock.select(index)
-	set_quantity(quantity)
+	if oem_mode:
+		_present_oem(index)
+	else:
+		set_quantity(quantity)
+
+func _prototype(index: int) -> int:
+	return PROTOTYPES.keys()[index - supply.oem_catalog.size()]
+
+func _present_oem(index: int) -> void:
+	feedback.text = ""
+	specs.scroll_vertical = 0
+	if index < supply.oem_catalog.size():
+		var entry := supply.oem_catalog[index]
+		preview.present([{"entry":entry,"pose":Transform3D.IDENTITY}])
+		product.text = "%s · %.2f kg · %.0f W\n%s\n%s\n%s\n%s" % [
+			ScrapSupply.dimensions(entry.size), entry.mass, entry.power_w,
+			entry.interface, entry.rating, entry.title, entry.description]
+		dispense_button.text = "DELIVER COMPONENT TO HALL"
+	else:
+		var config := _prototype(index)
+		var rows := OemPlatform.preview(config)
+		preview.present(rows)
+		var kg := 0.0
+		var watts := 0.0
+		var parts := PackedStringArray()
+		for row in rows:
+			kg += row.entry.mass
+			if row.entry.get("kind","") != "battery":
+				watts += row.entry.get("power_w",0.0)
+			parts.append(row.entry.title)
+		var capability := "Articulation only"
+		var guidance := "Independent pose controls. No gait."
+		if config == 0:
+			guidance = "BP-I supports two simultaneous arm motions."
+		elif config == 1:
+			capability = "Wheels + optics"
+			guidance = "Opposed camera views. Drive output limited by battery."
+		elif config == 2:
+			guidance = "Unpowered. Add VC-1 and BP-III for pose controls. No gait."
+		product.text = "%s\nApprox. %s · %.2f kg\n%s · %.0f W rated load\n%s\n%s" % [
+			PROTOTYPES[config], ScrapSupply.dimensions(preview.bounds.size), kg, capability, watts, guidance, " · ".join(parts)]
+		dispense_button.text = "ASSEMBLE PROTOTYPE IN HALL"
 
 func set_quantity(count: int) -> void:
 	var modes := supply.delivery_modes(selected, vehicle_mode)
@@ -229,6 +312,10 @@ func choose_mode(mode: String) -> void:
 	set_quantity(quantity)
 
 func dispense_selected() -> void:
+	if oem_mode:
+		var order := supply.request_oem(selected) if selected < supply.oem_catalog.size() else OemPlatform.assemble(supply,_prototype(selected))
+		feedback.text = "Delivered to Engineering Test Hall." if order.ok else order.error
+		return
 	var result := supply.request_delivery(selected, quantity, delivery_mode, vehicle_mode)
 	if not result.ok:
 		feedback.text = result.error

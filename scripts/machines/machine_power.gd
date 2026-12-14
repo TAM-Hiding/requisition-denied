@@ -19,6 +19,19 @@ static func sample(data: Dictionary, delta: float) -> void:
 		data.available_w += limit(cell, delta)
 	data.controlled = is_instance_valid(data.cluster) and data.cluster.functional() and data.available_w > STANDBY_W
 
+	# Reserve optical standby and active pose motors once per physical domain.
+	data.oem_w = 0.0
+	data.oem_powered = false
+	if data.controlled:
+		var requested := 0.0
+		for kind in [&"camera",&"head",&"arm",&"leg"]:
+			for part: VehicleModule in data.get("roles",{}).get(kind,[]):
+				if part.functional() and (kind in OemCatalog.OPTICAL or part.pose_goal != part.oem_pose):
+					requested += part.power_w
+		data.oem_powered = data.available_w >= STANDBY_W + requested
+		if data.oem_powered:
+			data.oem_w = requested
+
 ## The actuator solver reports requested and actual demand separately.
 ## Debit once after allocation, sharing by each pack's sustainable output.
 static func draw(data: Dictionary, watts: float, delta: float) -> void:

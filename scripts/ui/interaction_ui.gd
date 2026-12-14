@@ -292,6 +292,14 @@ func _physics_process(delta: float) -> void:
 	equipment_readout.visible = not probe_remote.active()
 	location_readout.visible = not probe_remote.active()
 	update_location_readout()
+	if get_parent().get("optics") != null and get_parent().optics.active():
+		prompt.text = get_parent().optics.status
+		help.text = "Ctrl+1–0 Views · Ctrl+Tab Primary · E Return"
+		tool_readout.text = ""
+		crosshair.hide()
+		return
+	if get_parent().get("robotics") != null:
+		get_parent().robotics.project(menu_target if menu_open else (otis.placement._grab if otis.placement.is_grabbing() else null))
 	# Menus can consume the button releases while normal tool ticks are paused.
 	if get_parent().welder != null and get_parent().welder.held and (
 			probe_remote.active() or otis.vehicle_seated or inventory.active
@@ -688,6 +696,11 @@ func apply_hammer_contact(expected: PhysicsBody3D) -> void:
 		show_feedback("Impact")
 
 func _input(event: InputEvent) -> void:
+	if get_parent().get("optics") != null and get_parent().optics.route(event):
+		get_viewport().set_input_as_handled()
+		return
+	if get_parent().get("robotics") != null and is_instance_valid(get_parent().robotics.editing) and get_parent().robotics.editing.visible:
+		return
 	if probe_remote.consume_pilot_release(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -1015,13 +1028,13 @@ func set_terminal_active(active: bool) -> void:
 	hud.visible = not active
 
 func active_station() -> TerminalInteraction:
-	for station: TerminalInteraction in [get_parent().terminal_session, get_parent().ram_session, get_parent().scrap_session]:
+	for station: TerminalInteraction in [get_parent().terminal_session, get_parent().ram_session, get_parent().scrap_session, get_parent().robotics_session]:
 		if is_instance_valid(station) and station.active:
 			return station
 	return null
 
 func station_for(object: InteractableObject) -> TerminalInteraction:
-	for station: TerminalInteraction in [get_parent().terminal_session, get_parent().ram_session, get_parent().scrap_session]:
+	for station: TerminalInteraction in [get_parent().terminal_session, get_parent().ram_session, get_parent().scrap_session, get_parent().robotics_session]:
 		if is_instance_valid(station) and station.is_target(object):
 			return station
 	return null
@@ -1072,6 +1085,7 @@ func available_actions(item: InteractableObject) -> Array[StringName]:
 		result.push_front(&"remote_pilot")
 		result.append(&"probe_nest")
 	if item is VehicleModule:
+		result.append_array(get_parent().robotics.actions(item))
 		result.append_array(vehicle_operation().actions(item))
 	return result
 
@@ -1086,7 +1100,7 @@ func rebuild_actions() -> void:
 		button.text = "Machine Diagnostics" if action == &"vehicle_diagnostics" else String(action).replace("_", " ").capitalize()
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
-		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and action not in VehicleOperation.ACTIONS and not use_terminal and not repair_component
+		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and action not in RoboticsService.ACTIONS and action not in VehicleOperation.ACTIONS and not use_terminal and not repair_component
 		if action in [&"probe_nest",&"remote_pilot"]:
 			button.disabled = false
 			button.text = "Nest" if action == &"probe_nest" else "Remote Pilot"
@@ -1113,6 +1127,16 @@ func perform_action(action: StringName) -> void:
 			if not probe_remote.start(item): show_feedback("Release the current interaction before piloting.")
 		else:
 			show_feedback("OP/01 nesting" if item.nest() else item.status)
+		return
+	if menu_target is VehicleModule and action in RoboticsService.ACTIONS:
+		var module := menu_target as VehicleModule
+		if not service.permitted(otis,otis.camera,module,otis.interaction_distance): return
+		if action == &"assign_camera":
+			get_parent().robotics.edit_camera(module,self)
+			return
+		close_menu()
+		var outcome: String = get_parent().robotics.act(module,action)
+		if not outcome.is_empty(): show_feedback(outcome)
 		return
 	if menu_target is VehicleModule and action in VehicleOperation.ACTIONS:
 		var operation := vehicle_operation()

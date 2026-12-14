@@ -12,6 +12,7 @@ const PROVENANCE := &"rd009_development_scrap"
 const STOCK_SHADER := preload("res://data/materials/stock_steel.gdshader")
 var catalog := ScrapCatalog.entries()
 var vehicle_catalog := VehicleCatalog.entries()
+var oem_catalog := OemCatalog.entries()
 var reference_building := false
 var delivery := Vector3(-4.65, 0.18, 4.88)
 var industrial_delivery_hall: Node3D
@@ -51,6 +52,19 @@ func dispense_vehicle(index: int) -> InteractableObject:
 	var request := request_delivery(index,1,"single",true)
 	return request.parts[0] if request.ok else null
 
+func dispense_oem(index: int) -> InteractableObject:
+	var request := request_oem(index)
+	return request.parts[0] if request.ok else null
+
+func request_oem(index: int) -> Dictionary:
+	if busy():
+		return rejected("REQUEST ALREADY PROCESSING")
+	if index < 0 or index >= oem_catalog.size():
+		return rejected("INVALID OEM PRODUCT")
+	if not fits_world_limit(1):
+		return rejected("FACILITY ARTICLE LIMIT REACHED")
+	return _deliver(oem_catalog[index],1,"single",true)
+
 func rejected(reason: String, probes := 0) -> Dictionary:
 	return {"ok":false,"error":reason,"parts":[],"pallet":null,"probes":probes}
 
@@ -83,6 +97,9 @@ func request_delivery(index: int, quantity := 1, mode := "single", vehicle := fa
 	if not fits_world_limit(quantity+int(mode == "pallet")):
 		return rejected("FACILITY ARTICLE LIMIT REACHED")
 	var entry := vehicle_catalog[index] if vehicle else catalog[index]
+	return _deliver(entry,quantity,mode,vehicle)
+
+func _deliver(entry: Dictionary, quantity: int, mode: String, vehicle: bool) -> Dictionary:
 	var hall: bool = vehicle or mode != "single" or entry.get("industrial",false)
 	var finder := search(hall)
 	if finder == null:
@@ -142,6 +159,8 @@ func plan_pallet(finder: DeliverySearch, entry: Dictionary, quantity: int) -> Ar
 func contact_profile(entry: Dictionary) -> Dictionary:
 	if not entry.has("module_kind"):
 		return {"bounds":AABB(-entry.size*0.5,entry.size),"shapes":entry.shapes}
+	if entry.has("bounds"):
+		return {"bounds":entry.bounds,"shapes":[]}
 	if not _vehicle_profiles.has(entry.recipe):
 		# Sample the module's real chassis, axle and casing once per recipe.
 		var module := VehicleModule.new()

@@ -55,7 +55,7 @@ static func validate(world: Dictionary) -> String:
 	# WorldConnections already verified that every member reaches its declared
 	# solver root through retained fasteners. Broken fasteners are only history.
 	var roots := {}
-	for link: Dictionary in world.connections.bolts + world.connections.get("welding", {}).get("welds", []):
+	for link: Dictionary in world.connections.bolts + world.connections.get("welding", {}).get("welds", []) + world.connections.get("latches",[]):
 		if not link.broken:
 			roots[link.a] = link.root
 			roots[link.b] = link.root

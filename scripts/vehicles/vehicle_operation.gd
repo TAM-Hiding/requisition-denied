@@ -141,6 +141,13 @@ func diagnostics(part: VehicleModule) -> String:
 		"%s · %.1f / %.1f Wh · %.0f W available" % ["Powered" if machine.powered else "Unpowered", machine.charge_wh, machine.capacity_wh, machine.available_w],
 		"Demand %.1f W · Delivered %.1f W" % [machine.demand_w, machine.power_w],
 	])
+	if part.module_kind in OemCatalog.SOCKETS:
+		var link: FastenerConnection = facility.robotics.latch(part)
+		lines.insert(1,"Latched · "+WorldEntities.id_for(link.b) if link else "Socket empty · no service")
+	if part.module_kind in OemCatalog.ARTICULATED:
+		lines.insert(1,"Test pose %.0f%% · %.0f W moving" % [100*part.oem_pose,part.power_w])
+	if part.module_kind in OemCatalog.OPTICAL:
+		lines.insert(1,"%s · %s" % [part.oem_label, "Primary" if part.oem_primary else "Onboard"])
 	if part.module_kind == &"battery":
 		lines.insert(1, "This pack · %.1f / %.1f Wh · rated %.0f W" % [part.charge_wh, part.capacity_wh, part.power_w])
 	if not part.functional():
