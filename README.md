@@ -2,6 +2,8 @@
 
 **Development baseline · Godot 4.8 stable** (`6b1d9928d`), Jolt and GL Compatibility. See the [RD-027C handoff](docs/rd027c/handoff.md) for checkout, launcher, rollback and integration instructions.
 
+[Test moving-link pickup, independent standing and head pitch](docs/rd030b1/README.md) · [Compare walking traces](docs/rd030b1/stride.md)
+
 [Build and pilot an articulated machine](docs/rd030b/README.md) · [Fabricate a ski biped](docs/rd030b/skis.md)
 
 [Inspect and service the modular robotics prototypes](docs/rd030a/README.md) · [Component photographs](docs/rd030a/review.md)

@@ -36,6 +36,7 @@ const PROTOTYPES := {
 	12: "Scrap plate · stride biped",
 	13: "Scrap plate · four outriggers",
 	14: "Wheeled service arm",
+	15: "Service biped · articulated head",
 }
 var _tabs: Array[Button] = []
 var _presets := {}
@@ -277,7 +278,7 @@ func _present_oem(index: int) -> void:
 			2:
 				capability = "Passive chassis"
 				guidance = "Unpowered. Add VC-1, BP-III and optics to pilot."
-			10:
+			10,15:
 				capability = "Ground stepping + arms"
 				guidance = "BP-II shared by legs and both service arms."
 			14:

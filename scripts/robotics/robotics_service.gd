@@ -2,7 +2,11 @@ class_name RoboticsService
 extends Node
 ## A latch is a removable physical graph edge. Neither dock owns its contents.
 const SEAT := Vector3(0,.024,0)
-var gait := preload("res://scripts/robotics/oem_gait.gd").new()
+const Gait := preload("res://scripts/robotics/oem_gait.gd")
+var gait := Gait.new()
+var _stances := {}
+var _support := {}
+var _previous: VehicleModule
 const ACTIONS := [&"pilot_machine",&"rotate_forward",&"insert_module",&"release_latch",&"cycle_pose",&"view_onboard",&"assign_camera"]
 var world: Node
 var graph: FasteningSystem
@@ -173,10 +177,63 @@ func request_pose(part: VehicleModule, goal: float) -> String:
 		moving.append(part)
 	return ""
 
+func balancing(cluster: VehicleModule) -> bool:
+	return is_instance_valid(cluster) and cluster.balance_duty > 0 and _stances.has(cluster)
+
+## Run before any bank is billed. Release old targets first, even when
+## the same links have just moved into another controller's domain.
+func begin_balance(islands: Dictionary) -> void:
+	_support.clear()
+	var pilot = world.optics.pilot
+	if _previous != pilot.control or (not is_instance_valid(pilot.control) and gait.has_stance()):
+		if is_instance_valid(_previous) and gait.has_stance():
+			# Preserve recent stance contacts across a mid-step release.
+			var stance := Gait.new()
+			stance.inherit_contacts(gait)
+			_stances[_previous] = stance
+		gait.reset()
+		_previous = pilot.control
+	for vc in _stances.keys():
+		var stance: Gait = _stances[vc]
+		if is_instance_valid(vc):
+			vc.balance_duty = 0.
+			var data: Dictionary = islands.get(graph.physics_root(vc),{})
+			if vc != pilot.control and data.get("cluster") == vc and stance.matches(data.roles.get(&"leg",[])):
+				continue
+		stance.reset()
+		_stances.erase(vc)
+
+func _available(machine: Dictionary) -> bool:
+	if not machine.controlled or machine.cluster == world.optics.pilot.control: return false
+	var legs: Array = machine.roles.get(&"leg",[])
+	if legs.size() < 2: return false
+	for island in machine.roots:
+		if not island is RigidBody3D or island.freeze or island.has_meta(CraneRigging.ATTACHED_META):
+			return false
+		if island is InteractableObject and island.state != InteractableObject.State.WORLD:
+			return false
+	for leg in legs:
+		if leg in moving or leg.oem_pose != 0 or not leg.functional() or leg.global_basis.y.y > -.84:
+			return false
+	return true
+
+func balance(machine: Dictionary,delta: float) -> void:
+	var vc: VehicleModule = machine.cluster
+	if _available(machine):
+		if not _stances.has(vc): _stances[vc] = Gait.new()
+		var stance: Gait = _stances[vc]
+		stance.tick(world,machine,Vector2.ZERO,0.,false,false,false,1.,delta,true)
+		if vc.balance_duty > 0:
+			for leg in machine.roles[&"leg"]: _support[leg] = machine.oem_scale
+			return
+	if _stances.has(vc):
+		_stances[vc].reset()
+		_stances.erase(vc)
+
 func _physics_process(delta: float) -> void:
 	if not world or not world.world_ready: return
 	var pilot = world.optics.pilot
-	var powered := {}
+	var powered := _support.duplicate()
 	if is_instance_valid(pilot.control):
 		var active: Dictionary = world.machines.describe(pilot.control)
 		pilot.tick(active,active.oem_scale,delta)
@@ -195,8 +252,6 @@ func _physics_process(delta: float) -> void:
 			if not active.wheels.is_empty():
 				var move: Vector2 = pilot.move.rotated(-pilot.control.forward_quarters*PI*.5)
 				world.vehicle_drive.command(pilot.control,move,pilot.yaw)
-	if not is_instance_valid(pilot.control):
-		gait.reset()
 	for part in moving.duplicate():
 		if not graph.usable_body(part):
 			moving.erase(part)

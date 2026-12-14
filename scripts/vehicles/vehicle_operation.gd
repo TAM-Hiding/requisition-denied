@@ -151,12 +151,16 @@ func diagnostics(part: VehicleModule) -> String:
 		if machine.owner == "Remote pilot":
 			lines.append(facility.optics.pilot.readout())
 		elif machine.roles.has(&"leg"):
+			if facility.robotics.balancing(machine.cluster):
+				lines.append("Powered stance · %.0f%% support duty" % [100*machine.cluster.balance_duty])
+			else:
+				lines.append("Passive brakes · check load, power, pose and rigging")
 			var contact := 0
 			var rated := 0.0
 			for leg in machine.roles[&"leg"]:
 				if not leg.functional() or leg.global_basis.y.y > -.65: continue
 				var foot: RigidBody3D = leg.get_meta(&"oem_rig").joints.back()
-				rated += [24.,140.,480.][leg.stage-1]
+				rated += leg.rated_capacity_kg
 				if foot.get_contact_count(): contact += 1
 			lines.append("%d soles touching · %.0f kg rated · %s" % [contact,rated,"Overload or inverted" if rated<machine.mass_kg else "Pilot to test balance"])
 		if part.has_meta(&"oem_rig"):

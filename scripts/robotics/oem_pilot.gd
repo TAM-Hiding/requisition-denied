@@ -85,6 +85,7 @@ func _axis(negative: int,positive: int) -> float:
 
 func route(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
+		optics.tilt(event.relative.y)
 		_steering = clampf(_steering+event.relative.x*.015,-1,1)
 		return
 	if not event is InputEventKey or event.echo: return

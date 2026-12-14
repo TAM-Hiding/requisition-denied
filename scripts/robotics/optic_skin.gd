@@ -23,12 +23,19 @@ static func build(body: VehicleModule,entry: Dictionary) -> void:
 		base.fit(body,"Flange",key+"_base")
 	var mast := CylinderShape3D.new()
 	mast.radius = width * .28 if head else .018
-	mast.height = h-box.y*.5-.012
+	mast.height = (h*.22 if head else h-box.y*.5)-.012
 	body.add_shape(mast,Vector3.UP*(.012+mast.height*.5),Basis.IDENTITY)
+	var pan := Node3D.new()
+	pan.name = "Azimuth"
+	pan.position.y = h
+	body.add_child(pan)
+	if head and not MachineSkin.cached(pan,"Trunnions",key+"_trunnions"):
+		var fork := Formed.new()
+		_yoke(fork,box,h)
+		fork.fit(pan,"Trunnions",key+"_trunnions")
 	var mount := Node3D.new()
-	mount.name = "Azimuth"
-	mount.position.y = h
-	body.add_child(mount)
+	mount.name = "Elevation"
+	pan.add_child(mount)
 	var lens := Node3D.new()
 	lens.name = "EntrancePupil"
 	lens.position = Vector3(x,0,-box.z*.50-radius*.97-.005)
@@ -41,8 +48,10 @@ static func build(body: VehicleModule,entry: Dictionary) -> void:
 	# forces are approximated by changing compound shapes in flight.
 	if head:
 		var sweep := CylinderShape3D.new()
-		sweep.radius = Vector2(box.x*.5,box.z*.5).length()
-		sweep.height = box.y+.013
+		# Bound the inclined shade, eyepiece and side pivots throughout
+		# travel. Leave the flange bolt lands accessible underneath.
+		sweep.radius = [.115,.174,.219][index]
+		sweep.height = 1.5*h
 		body.add_shape(sweep,Vector3.UP*h,Basis.IDENTITY)
 	else:
 		body.collider(Vector3.UP*h,box)
@@ -60,17 +69,17 @@ static func _base(s: Formed, w: float,h: float,head: bool,stalk: bool) -> void:
 			var pad := Vector3(x*(w*.5-.016),.012,z*(w*.5-.016))
 			s.tube(pad,pad+Vector3.UP*.0015,.009,&"machined",20,.005)
 	var r := w*.255
-	var collar := (h*.47 if head else .025)
+	var collar := (h*.185 if head else .025)
 	s.rod(Vector3.UP*.012,Vector3.UP*collar,r,&"cast",.004)
 	s.rod(Vector3.UP*(collar-.007),Vector3.UP*collar,r*1.075,&"machined",.001)
 	if head:
-		s.rod(Vector3.UP*collar,Vector3.UP*(h*.57),r*.83,&"rubber",.002)
-		s.rod(Vector3.UP*(h*.55),Vector3.UP*(h*.70),r*.96,&"graphite",.003)
+		s.rod(Vector3.UP*collar,Vector3.UP*(h*.212),r*.83,&"rubber",.002)
+		s.rod(Vector3.UP*(h*.21),Vector3.UP*(h*.22),r*.96,&"graphite",.003)
 		for i in 12:
 			var spoke := Basis(Vector3.UP,i*TAU/12)
-			s.block(spoke*Vector3(r*.99,collar-.014,0),Vector3(.004,.012,.009),&"service_green",spoke)
+			s.block(spoke*Vector3(r*.99,collar-.008,0),Vector3(.004,.005,.009),&"service_green",spoke)
 		# Fixed witness mark on the bearing housing.
-		s.block(Vector3(0,collar-.016,r),Vector3(.007,.014,.002),&"yellow")
+		s.block(Vector3(0,collar-.008,r),Vector3(.007,.005,.002),&"yellow")
 	else:
 		var top := h-.034
 		s.rod(Vector3.UP*collar,Vector3.UP*top,.012,&"machined",.001)
@@ -84,6 +93,21 @@ static func _base(s: Formed, w: float,h: float,head: bool,stalk: bool) -> void:
 			s.sweep([Vector3(0,.021,.02),Vector3(0,.038,.023),Vector3(0,.056,.018),Vector3(0,.306,.018),Vector3(0,.325,.023),Vector3(0,.341,.023)],.004,&"rubber",10)
 			for y: float in [.085,.26]:
 				s.ring(Vector3.UP*y,Vector3.UP,.018,.003,&"slate",24,8)
+
+## A low pan ring carries the side pivots. The original tall stem would
+## pass through the objective as the housing tipped downward.
+static func _yoke(s: Formed,b: Vector3,h: float) -> void:
+	var shaft := b.x*.5
+	var span := shaft+.014
+	var base := -.76*h
+	s.shell(Vector3.UP*base,Vector3(2*span+.009,.07*h,.32*h),&"graphite",.004,.001)
+	for side: float in [-1.,1.]:
+		var axis := Vector3.RIGHT*side
+		var at := axis*span
+		s.shell(at+Vector3.UP*base*.5,Vector3(.010,-base,.24*h),&"slate",.004,.001)
+		s.rod(axis*(shaft+.009),at+axis*.007,b.y*.21,&"graphite",.001)
+		s.rod(at+axis*.007,at+axis*.009,b.y*.145,&"machined",.001)
+		s.rod(at+axis*.009,at+axis*.012,b.y*.08,&"slate",.001,6)
 
 static func _cassette(s: Formed,b: Vector3,r: float,x: float,tier: int) -> void:
 	var f := b.z*.5
