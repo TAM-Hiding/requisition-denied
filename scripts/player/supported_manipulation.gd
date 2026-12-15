@@ -86,8 +86,14 @@ func update(p: PrecisionPlacement, item: InteractableObject, delta: float) -> vo
 	# torques and limits on connected joints. Drop blocked input each tick.
 	var inverse := item.get_inverse_inertia_tensor()
 	if absf(inverse.determinant()) < 1e-12: return
-	if turn.get_angle() < .0001: return
-	var target := turn.get_axis() * minf(MAX_SPIN, turn.get_angle() / maxf(.001,delta))
+	# A sideways pull on a tall load can roll it over its leading edge.
+	# Spend only the reserved couple to damp that roll during translation.
+	# Let joints and intentional tips coast when the turn gesture ends.
+	var target := Vector3.ZERO
+	if turn.get_angle() >= .0001:
+		target = turn.get_axis() * minf(MAX_SPIN, turn.get_angle() / maxf(.001,delta))
+	elif _bodies.size() > 1 or p.rotating or (goal.origin-item.global_position).slide(Vector3.UP).length() < .01:
+		return
 	var impulse := inverse.inverse() * (target - item.angular_velocity)
 	var budget := couple * _arm
 	item.apply_torque_impulse(impulse.limit_length(budget * delta))
