@@ -180,3 +180,11 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b1/exi
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b1/cold.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b1/cold.gd -- --restore
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b2/ledge.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/release.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/lift.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/mount.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/mount.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/grip.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/rail.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/vault.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/swing.gd

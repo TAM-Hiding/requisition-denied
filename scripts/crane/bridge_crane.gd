@@ -121,6 +121,23 @@ func structural_lift_issue(body: PhysicsBody3D) -> String:
 		label = support.definition.display_name
 	return "Structurally anchored to %s. Remove the connecting fasteners before lifting." % label
 
+# Rate the line for all suspended islands once. The body receiving the
+# impulse keeps its own mass, inertia and local center at the selected point.
+func suspended_mass(info: LiftMassProperties.Result) -> float:
+	var total := info.mass_kg
+	if not is_instance_valid(fastening_system): return total
+	if not info.members.any(func(p): return p.has_meta(&"oem_rig") or p.has_meta(&"oem_cartridge")):
+		return total
+	var counted := {info.root:true}
+	for part in fastening_system.articulated_members(info.root):
+		var island := fastening_system.physics_root(part)
+		if counted.has(island): continue
+		if not island is RigidBody3D or island.freeze or island.has_meta(&"no_crane_lift"):
+			return INF
+		total += island.mass
+		counted[island] = true
+	return total
+
 func rig_candidate(body: RigidBody3D, world_point: Vector3) -> String:
 	if not is_instance_valid(body) or body == hook or not world_point.is_finite():
 		return "Choose a physical load and attachment point."
@@ -137,7 +154,7 @@ func rig_candidate(body: RigidBody3D, world_point: Vector3) -> String:
 		if properties.solver_member_count != properties.members.size():
 			return "Invalid load state: assembly and physical member counts differ."
 		return "Load is fixed, unavailable or has no verified physical mass."
-	if properties.mass_kg > NOMINAL_CAPACITY_KG:
+	if suspended_mass(properties) > NOMINAL_CAPACITY_KG:
 		return "Load exceeds OC-01 rated capacity."
 	return ""
 
@@ -197,9 +214,10 @@ func attach_load(body: RigidBody3D, world_point: Vector3, other: RigidBody3D = n
 		if paid > rigging.connect_distance_m:
 			return "Second-leg length exceeds the 5 m reach."
 		limit += leg_capacity(other)
-	if info.mass_kg * 9.80665 > limit + 0.001:
+	var kilograms := suspended_mass(info)
+	if kilograms * 9.80665 > limit + 0.001:
 		return "Load exceeds the selected lifting eye capacity."
-	issue = rigging.attach(hook, hook_attachment().origin, info.root, world_point, info.mass_kg, info.local_center)
+	issue = rigging.attach(hook, hook_attachment().origin, info.root, world_point, kilograms, info.local_center)
 	if issue.is_empty():
 		rigging.first_limit_n = leg_capacity(body)
 		if other != null:
@@ -414,7 +432,11 @@ func _refresh_rig(delta: float) -> void:
 		_release_changed_load("Rigging released. The selected component is gone.")
 		return
 	var info := mass_properties.resolve(member)
-	if not info.is_liftable() or info.mass_kg > NOMINAL_CAPACITY_KG:
+	var kilograms := suspended_mass(info)
+	if kilograms > NOMINAL_CAPACITY_KG and is_finite(kilograms):
+		_release_changed_load("Rigging released. The assembly exceeds OC-01 rated capacity.")
+		return
+	if not info.is_liftable() or not is_finite(kilograms):
 		var issue := structural_lift_issue(member)
 		_release_changed_load("Rigging released. " + (issue if not issue.is_empty() else "The assembly is now fixed or ineligible."))
 		return
@@ -424,7 +446,7 @@ func _refresh_rig(delta: float) -> void:
 			_release_changed_load("Bridle released. The selected points no longer share their suspended assembly.")
 			return
 	var rating := rigging.first_limit_n + (rigging.second_limit_n if rigging.second_length_m > 0 else 0.0)
-	if info.mass_kg * 9.80665 > rating + 0.001:
+	if kilograms * 9.80665 > rating + 0.001:
 		_release_changed_load("Rigging released. The assembly exceeds the selected lifting capacity.")
 		return
 	# If a rated leg remains fully loaded while stretching well past its paid
@@ -435,10 +457,10 @@ func _refresh_rig(delta: float) -> void:
 		_release_changed_load("Rigging released. Sling tension exceeded the available lifting capacity.")
 		return
 	if info.root != rigging.load_body:
-		if not rigging.rebind_load(info.root, member.to_global(_rig_point), info.mass_kg, info.local_center):
+		if not rigging.rebind_load(info.root, member.to_global(_rig_point), kilograms, info.local_center):
 			_release_changed_load("Rigging released. The selected point moved beyond the strap.")
 		return
-	rigging.update_load_properties(info.mass_kg, info.local_center)
+	rigging.update_load_properties(kilograms, info.local_center)
 
 
 func _leg_overstretched(point: Vector3, length: float, tension: float, limit: float) -> bool:

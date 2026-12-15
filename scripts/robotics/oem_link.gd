@@ -18,7 +18,12 @@ func _notification(what: int) -> void:
 		PhysicsServer3D.free_rid(hinge)
 
 func bind_hinge(parent: PhysicsBody3D,frame: Transform3D) -> void:
-	if not hinge.is_valid(): hinge = PhysicsServer3D.joint_create()
+	if not hinge.is_valid():
+		hinge = PhysicsServer3D.joint_create()
+	else:
+		# Replacing a Jolt hinge retains its old pair exception. Release it
+		# while both endpoints still refer to the previous solver island.
+		PhysicsServer3D.joint_disable_collisions_between_bodies(hinge,false)
 	# Jolt's Godot hinge sign is clockwise around local +Z.
 	var axes := Basis(Vector3.UP.cross(-axis),Vector3.UP,-axis)
 	var child_frame := Transform3D(axes,Vector3.ZERO)

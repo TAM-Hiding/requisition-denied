@@ -66,6 +66,7 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 	var rise: float = H[tier-1]
 	var r: float = [.022,.052,.084][tier-1]
 	body.collider(Vector3.UP*depth*.5, Vector3(width,depth,width))
+	body.get_child(-1).set_meta(&"oem_pad",true)
 	# The flange and actuator base remain one rigid service cartridge.
 	# Each moving link has its own solver body and attachment geometry.
 	body.collider(Vector3.UP*(rise+depth)*.5,Vector3(1.65*r,rise-depth,1.65*r))

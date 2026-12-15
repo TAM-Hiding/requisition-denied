@@ -20,6 +20,7 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 	# circular plate. Real flat stock can be welded to the central square.
 	var inner := RADIUS/sqrt(2.0)
 	body.collider(Vector3.UP*.012,Vector3(inner*2,THICKNESS,inner*2))
+	body.get_child(-1).set_meta(&"oem_pad",true)
 	for quadrant in 4:
 		var profile := PackedVector3Array()
 		for i in 25:

@@ -132,6 +132,9 @@ func status_text() -> String:
 	if hovered != null and is_instance_valid(hovered.root):
 		var confidence: String = LiftMassProperties.Confidence.keys()[hovered.confidence]
 		var measure := "%.1f kg" % hovered.mass_kg if hovered.mass_kg > 0.0 else "MASS UNKNOWN"
+		var total := _crane.suspended_mass(hovered)
+		if is_finite(total) and total > hovered.mass_kg:
+			measure += " rigid section  •  %.1f kg suspended" % total
 		var membership := " · %d components" % hovered.members.size() if hovered.members.size() > 1 else ""
 		text += "\n%s  •  %s%s  •  %s" % [hovered.display_name, measure, membership, confidence]
 		var member := _hit.get("collider") as RigidBody3D

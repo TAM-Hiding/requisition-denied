@@ -392,6 +392,8 @@ func _physics_process(delta: float) -> void:
 	var mount_issue := ""
 	if otis.physical_grip.active:
 		help.text = "WASD Apply effort  •  Shift+WASD Reposition  •  G / Esc Let go"
+		if otis.physical_grip.held_guard():
+			help.text += "  •  Space Climb over"
 	elif crane_active:
 		help.text = "V Disconnect  •  1 Stow  •  X Drop  •  C Camera"
 	elif strap_mode.active:
