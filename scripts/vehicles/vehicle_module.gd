@@ -109,6 +109,7 @@ func plate(skin: MachineSkin, width: float, depth: float, y := 0.0) -> void:
 	var size := Vector3(width,0.016,depth)
 	skin.casting(Vector3.UP*y,size,&"slate",0.007)
 	collider(Vector3.UP*y,size)
+	get_child(-1).set_meta(&"oem_pad",true)
 	for x: float in [-1,1]:
 		for z: float in [-1,1]:
 			var center := Vector3(x*(width*0.5-0.017),y+0.008,z*(depth*0.5-0.017))

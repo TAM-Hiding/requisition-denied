@@ -1,17 +1,19 @@
 extends "res://tests/fixtures/rd030b/checkpoint.gd"
 ## Two processes share this fixture's dedicated slot. Reuse the actual
 ## administrative terminal driver and bolt comparison from RD-030B.
-const IDLE_SAVE := "user://rd030b1-powered-idle.json"
+var checkpoint_path := "user://rd030b1-powered-idle.json"
+
+var checkpoint_title := "RD-030B.1 powered checkpoint"
 
 func run() -> void:
 	if "--restore" in OS.get_cmdline_user_args():
 		await resume_machine()
 		if not failures:
 			for suffix in ["",".bak"]:
-				DirAccess.remove_absolute(ProjectSettings.globalize_path(IDLE_SAVE+suffix))
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(checkpoint_path+suffix))
 	else:
 		var world := preload("res://scenes/facility.tscn").instantiate()
-		world.world_save_path = IDLE_SAVE
+		world.world_save_path = checkpoint_path
 		root.add_child(world)
 		current_scene = world
 		for tick in 120:
@@ -21,7 +23,7 @@ func run() -> void:
 	if current_scene != null: current_scene.queue_free()
 	await process_frame
 	await process_frame
-	print("RD-030B.1 powered checkpoint · %d checks, %d failures" % [checks,failures])
+	print(checkpoint_title+" · %d checks, %d failures" % [checks,failures])
 	quit(int(failures>0))
 
 func walk_and_save(world: Node) -> void:
@@ -46,7 +48,7 @@ func walk_and_save(world: Node) -> void:
 	world.optics.route(event)
 	await verify_idle(world,vc,"After exit")
 	await publish(world)
-	check(WorldPersistence.load_candidate(IDLE_SAVE).ok,"Reopen saved checkpoint")
+	check(WorldPersistence.load_candidate(checkpoint_path).ok,"Reopen saved checkpoint")
 
 func verify_idle(world: Node,vc: VehicleModule,phase: String) -> void:
 	var pilot = world.optics.pilot
@@ -78,11 +80,11 @@ func verify_idle(world: Node,vc: VehicleModule,phase: String) -> void:
 	check(watts>optical_w+1 and absf(watts-metered_w/180.)<.1,phase+" single metered balance debit")
 
 func resume_machine() -> void:
-	var original := WorldPersistence.load_candidate(IDLE_SAVE)
+	var original := WorldPersistence.load_candidate(checkpoint_path)
 	if not check(original.ok,"Cold checkpoint "+original.get("error","")): return
-	var digest := FileAccess.get_sha256(IDLE_SAVE)
+	var digest := FileAccess.get_sha256(checkpoint_path)
 	var menu := preload("res://scenes/main_menu.tscn").instantiate()
-	menu.save_path = IDLE_SAVE
+	menu.save_path = checkpoint_path
 	root.add_child(menu)
 	current_scene = menu
 	for button in menu.find_children("*","Button",true,false):
@@ -110,8 +112,8 @@ func resume_machine() -> void:
 	check(absf(cell.charge_wh-charge)<.01,"Battery charge preserved")
 	await verify_idle(world,vc,"Cold Continue")
 	await publish(world)
-	check(FileAccess.get_sha256(IDLE_SAVE+".bak")==digest,"Backup preserves initial generation")
-	var second := WorldPersistence.load_candidate(IDLE_SAVE)
+	check(FileAccess.get_sha256(checkpoint_path+".bak")==digest,"Backup preserves initial generation")
+	var second := WorldPersistence.load_candidate(checkpoint_path)
 	if check(second.ok,"Read second generation"): compare_bolts(original.data,second.data)
 	if not failures: await remove_control(world,vc)
 

@@ -17,6 +17,7 @@ static func build(body: VehicleModule,entry: Dictionary) -> void:
 	var x := -box.x*.175 if head and index != 2 else 0.0
 	var key: String = entry.recipe
 	body.collider(Vector3.UP*.006,Vector3(width,.012,width))
+	body.get_child(-1).set_meta(&"oem_pad",true)
 	if not MachineSkin.cached(body,"Flange",key+"_base"):
 		var base := Formed.new()
 		_base(base,width,h,head,stalk)

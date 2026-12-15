@@ -270,9 +270,57 @@ func _physics_process(delta: float) -> void:
 			part.settling_s = 0.0
 			moving.erase(part)
 
+	var recovery := {}
 	for part in get_tree().get_nodes_in_group(&"vehicle_modules"):
 		if part.has_meta(&"oem_rig") and world.is_ancestor_of(part):
 			OemLimbs.drive(part,delta,powered.get(part,0.0))
+
+			if part.module_kind == &"leg" and powered.get(part,0.0) <= 0.:
+				var frame := graph.physics_root(part) as RigidBody3D
+				if frame and not frame.freeze and not frame.sleeping:
+					var foot: RigidBody3D = part.get_meta(&"oem_rig").joints.back()
+					_collect_support(frame,foot,recovery)
+	for frame: RigidBody3D in recovery:
+		var contacts: Array = recovery[frame]
+		for contact in contacts:
+			_relieve_contact(frame,contact,delta/contacts.size())
+
+# With the motors braked, a light sole can settle into the slab under
+# several serial hinges. Precondition the frame against that same static
+# contact before solving the hinges. Never supply missing ground contact.
+func _collect_support(frame: RigidBody3D,foot: RigidBody3D,recovery: Dictionary) -> void:
+	var state := PhysicsServer3D.body_get_direct_state(foot.get_rid())
+	if not state: return
+	var deepest := .003
+	var contact := {}
+	for i in state.get_contact_count():
+		if not state.get_contact_collider_object(i) is StaticBody3D: continue
+		var axis := state.get_contact_local_normal(i)
+		if axis.y < .7: continue
+		var point := state.get_contact_local_position(i)
+		var depth := axis.dot(state.get_contact_collider_position(i)-point)
+		if depth > deepest:
+			deepest = depth
+			contact = {"normal":axis,"point":point,"depth":depth}
+	if contact.is_empty(): return
+	if not recovery.has(frame): recovery[frame] = []
+	recovery[frame].append(contact)
+
+func _relieve_contact(frame: RigidBody3D,contact: Dictionary,share: float) -> void:
+	var state := PhysicsServer3D.body_get_direct_state(frame.get_rid())
+	if not state: return
+	var normal: Vector3 = contact.normal
+	var offset: Vector3 = contact.point-frame.global_position
+	var arm := offset-state.center_of_mass
+	var speed := normal.dot(state.linear_velocity + state.angular_velocity.cross(arm))
+	var torque := arm.cross(normal)
+	var inverse := state.inverse_mass + torque.dot(state.inverse_inertia_tensor*torque)
+	# Bound the combined correction below the frame's weight. No balance
+	# torques or extra traction, and no support during lift-off.
+	var budget := maxf(0.,-normal.dot(state.total_gravity))*share*.95
+	var correction := maxf(0.,(contact.depth-.003)*36. - maxf(speed,0.))
+	if correction > 0. and inverse > 0.:
+		frame.apply_impulse(normal*minf(correction/inverse,frame.mass*budget),offset)
 
 func describe(machine: Dictionary) -> void:
 	if not machine.controlled: return

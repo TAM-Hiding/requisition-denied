@@ -78,7 +78,9 @@ func clear_for_seat() -> void:
 	_step_travel = 0.0
 
 func handle_input(event: InputEvent) -> void:
-	if actor.physical_grip.active or not input_active() or not (event is InputEventKey or event is InputEventAction) or event.is_echo():
+	if not input_active() or not (event is InputEventKey or event is InputEventAction) or event.is_echo():
+		return
+	if actor.physical_grip.active and not event.is_action_pressed("locomotion_jump"):
 		return
 	if event.is_action_pressed("locomotion_posture"):
 		press_posture()
@@ -172,6 +174,8 @@ func cancel_input() -> void:
 		cancel_climb("Climb interrupted.")
 
 func request_jump() -> bool:
+	if actor.physical_grip.active:
+		return try_climb()
 	if not input_active() or posture == Posture.PRONE or climbing or interaction_restricted():
 		report("Cannot jump during this movement or manipulation state.")
 		return false
@@ -207,7 +211,9 @@ func tick(delta: float) -> void:
 	if actor.physical_grip.active:
 		sprinting = false
 		actor.physical_grip.update_motion(delta, axis, enabled and Input.is_action_pressed("locomotion_sprint"))
+		var before_slide := actor.velocity
 		actor.move_and_slide()
+		actor.physical_grip.react_contact(before_slide, delta)
 		if actor.is_on_floor():
 			ContactPush.apply_weight(actor, delta)
 		local_motion = actor.global_basis.inverse() * actor.velocity
@@ -318,13 +324,22 @@ func ledge_candidate() -> Dictionary:
 	# Space follows the chassis heading, independently of camera pitch.
 	# Probe down across the reach arc so a deck needs no wall underneath.
 	var origin := actor.global_position
+	var hanging := actor.physical_grip.active
+	var ceiling := tuning.maximum_ledge_rise + .05
+	if hanging:
+		if not actor.physical_grip.held_guard():
+			return {}
+		var grip := actor.physical_grip.anchor()
+		if grip.distance_to(actor.physical_grip.shoulders()) > PhysicalGrip.MAX_REACH + .07:
+			return {}
+		ceiling = grip.y - origin.y + .1
 	for yaw in [0.,-20.,20.,-40.,40.]:
 		var direction := (-actor.global_basis.z).rotated(Vector3.UP,deg_to_rad(yaw))
-		var distance := tuning.upright_radius
+		var distance := .03 if hanging else tuning.upright_radius
 		while distance <= tuning.ledge_reach + .14:
 			var sample := origin + direction*distance
-			distance += .12
-			var surface := ray(sample+Vector3.UP*(tuning.maximum_ledge_rise+.05),
+			distance += .06 # Sample even an 80 mm rail.
+			var surface := ray(sample+Vector3.UP*ceiling,
 				sample+Vector3.UP*(tuning.minimum_ledge_rise-.01))
 			if surface.is_empty() or surface.normal.y < .7 or not stable_support(surface.collider):
 				continue
@@ -339,10 +354,59 @@ func ledge_candidate() -> Dictionary:
 			var reach := (edge-origin).slide(Vector3.UP)
 			if reach.length() > tuning.ledge_reach or inward.dot(direction)<.45:
 				continue
+			var member := FasteningSystem.logical_body(surface.collider, surface.shape)
+			var shape := actor.physical_grip.shape_from(surface)
+			if PhysicalGrip.rail_member(surface.collider, member, shape):
+				if FasteningSystem.logical_body(face.collider, face.shape) != member: continue
+				if hanging and (member != actor.physical_grip.held_guard() or edge.distance_to(actor.physical_grip.anchor()) > .28):
+					continue
+				var vault := _vault(edge, inward)
+				if not vault.is_empty(): return vault
+				continue
+			if hanging: continue
 			for inset in [tuning.upright_radius+.16,.21,.16]:
 				var landing := _landing(edge,inward,inset,surface.collider)
 				if not landing.is_empty(): return landing
 	return {}
+
+# Never stand on the bar. Sweep up, across and down onto a separate
+# planted footprint. The same collider moves along all three segments.
+func _vault(edge: Vector3, inward: Vector3) -> Dictionary:
+	var rise := edge.y - actor.global_position.y
+	if not actor.physical_grip.active and rise > tuning.maximum_ledge_rise:
+		return {}
+	# Below an open bar the rounded head of the capsule can hang inside
+	# the lip. Make room for the full torso before pulling upward.
+	var start := actor.global_transform
+	var back := tuning.upright_radius + .015 - inward.dot(edge - start.origin)
+	if back > 0. and actor.physical_grip.active:
+		start.origin -= inward * back
+		if not sweep_clear(actor.global_transform, start.origin - actor.global_position) \
+				or actor.physical_grip.anchor().distance_to(actor.physical_grip.shoulders() - inward * back) > PhysicalGrip.MAX_REACH:
+			return {}
+	var lifted := start
+	lifted.origin.y = edge.y + .16
+	var across := lifted
+	across.origin = edge + inward * (tuning.upright_radius + .18) + Vector3.UP * .16
+	var floor_hit := ray(across.origin, across.origin - Vector3.UP * (tuning.maximum_ledge_rise + .16))
+	if floor_hit.is_empty() or floor_hit.normal.y < .85 or not stable_support(floor_hit.collider):
+		return {}
+	var side := inward.cross(Vector3.UP) * .16
+	var depth := inward * .13
+	for offset in [side+depth, side-depth, -side+depth, -side-depth]:
+		var foot: Vector3 = floor_hit.position + offset
+		var hit := ray(foot + Vector3.UP * .14, foot - Vector3.UP * .14)
+		if hit.is_empty() or hit.collider != floor_hit.collider or hit.normal.dot(floor_hit.normal) < .99 \
+				or absf(floor_hit.normal.dot(hit.position - floor_hit.position)) > .035:
+			return {}
+	var goal := across
+	# Capsule bottom clearance on a sloped stair ramp.
+	goal.origin = floor_hit.position + Vector3.UP * (.025 + tuning.upright_radius * (1.0 / floor_hit.normal.y - 1.0))
+	if not profile_clear(Posture.STANDING, goal) or not sweep_clear(start, lifted.origin - start.origin) \
+			or not sweep_clear(lifted, across.origin - lifted.origin) or not sweep_clear(across, goal.origin - across.origin):
+		return {}
+	return {"start": start.origin, "lifted": lifted.origin, "across": across.origin, "destination": goal.origin,
+		"support": floor_hit.collider, "edge": edge + inward * .04, "rise": rise}
 
 func _landing(edge: Vector3, inward: Vector3, inset: float, body: PhysicsBody3D) -> Dictionary:
 	var origin := actor.global_position
@@ -381,11 +445,21 @@ func try_climb() -> bool:
 	var candidate := ledge_candidate()
 	if candidate.is_empty():
 		return false
+	if actor.physical_grip.active:
+		actor.physical_grip.release()
 	actor.set_tool_aiming(false)
 	_support = candidate.support
 	_support_pose = _support.global_transform
 	_climb_path.assign([candidate.lifted, candidate.destination])
-	_climb_distance = actor.global_position.distance_to(_climb_path[0]) + _climb_path[0].distance_to(_climb_path[1])
+	if candidate.has("across"):
+		_climb_path.insert(1, candidate.across)
+		if actor.global_position.distance_to(candidate.start) > .001:
+			_climb_path.push_front(candidate.start)
+	_climb_distance = 0.
+	var previous := actor.global_position
+	for point in _climb_path:
+		_climb_distance += previous.distance_to(point)
+		previous = point
 	climb_variant = _next_climb_variant()
 	climb_progress = 0.0
 	climb_edge = candidate.edge

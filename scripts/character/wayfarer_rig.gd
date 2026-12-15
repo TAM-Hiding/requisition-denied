@@ -126,6 +126,12 @@ func _process(delta: float) -> void:
 		and (actor.tool_aiming or actor.equipment.presentation.aim_blend > 0.0)
 	var gripping := actor.physical_grip.active
 	if gripping:
+		# Looking around while hanging must not cross the two rigid arms.
+		# Keep shoulder order fixed to the member until release.
+		_pre_grip_bases[core] = core.basis
+		var right := actor.physical_grip.shoulder_axis()
+		var yaw := actor.global_basis.x.signed_angle_to(right, Vector3.UP)
+		core.global_basis = Basis(Vector3.UP, yaw) * core.global_basis
 		for limb in limbs:
 			for joint: Node3D in [limb.shoulder,limb.forearm,limb.hand]:
 				_pre_grip_bases[joint] = joint.basis
@@ -527,22 +533,42 @@ func pose_grip_arm(limb: Dictionary, palm: Vector3) -> void:
 	if toward.is_zero_approx():
 		return
 	var normal := actor.physical_grip.surface_normal()
-	var fingers := toward.slide(normal)
+	var edge := actor.physical_grip.rail_fingers()
+	var fingers := toward.slide(normal) if edge.is_zero_approx() else edge.normalized()
 	if fingers.length_squared()<.02: fingers = Vector3.UP.slide(normal)
 	if fingers.length_squared()<.02: fingers = (-actor.global_basis.z).slide(normal)
 	var wrist_y := -fingers.normalized()
 	var hand_basis := Basis(wrist_y.cross(normal).normalized(),wrist_y,normal)
 	var wrist := palm - hand_basis * grip.position
+	if not edge.is_zero_approx() and actor.physical_grip.hand_planted(limb.side):
+		# The equipment socket lies inside a handle. A rail instead contacts
+		# the palm pad, with knuckles hooking over the struck face's edge.
+		wrist -= normal * .008
+		if edge.length() <= .061:
+			hook_fingers(hand, edge.length())
 	var axis := origin.direction_to(wrist)
 	var first := upper.global_position.distance_to(lower.global_position)
 	var second := lower.global_position.distance_to(hand.global_position)
 	var distance := clampf(origin.distance_to(wrist), absf(first-second) + 0.001, first + second - 0.001)
 	var along := (first*first + distance*distance - second*second) / (2.0 * distance)
-	var outward := (actor.global_basis.x * float(limb.side) * 0.65 + Vector3.DOWN).slide(axis).normalized()
+	var outward := (actor.physical_grip.shoulder_axis() * float(limb.side) * 0.65 + Vector3.DOWN).slide(axis).normalized()
 	var elbow := origin + axis * along + outward * sqrt(maxf(0, first*first - along*along))
 	aim_link(upper, lower, elbow)
 	aim_link(lower, hand, origin + axis * distance)
 	hand.global_basis = hand_basis
+
+func hook_fingers(hand: Node3D, edge: float) -> void:
+	for name_prefix in ["Index", "Middle", "Ring", "Little"]:
+		var finger := hand.get_node(name_prefix + "Finger") as MeshInstance3D
+		var middle := hand.get_node(name_prefix + "Middle") as MeshInstance3D
+		var pad := hand.get_node(name_prefix + "Tip") as MeshInstance3D
+		var x := finger.position.x
+		var knuckle := Vector3(x, -.091 - clampf(edge,.02,.061) - .01, -.021)
+		var bend := knuckle + Vector3.FORWARD * .027
+		middle.show()
+		EquipmentGrip.between(finger, Vector3(x,-.087,-.01), knuckle)
+		EquipmentGrip.between(middle, knuckle, bend)
+		EquipmentGrip.between(pad, bend, bend + Vector3.FORWARD * .017)
 
 func aim_link(link: Node3D, child: Node3D, destination: Vector3) -> void:
 	var from := link.global_position.direction_to(child.global_position)

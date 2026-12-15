@@ -522,5 +522,8 @@ static func _restore_crane(facility: Node3D, crane: BridgeCrane, data: Dictionar
 		crane._rig_target = weakref(member)
 		crane._rig_point = local_point
 		crane._rig_revision = crane.fastening_system.topology_revision
-		crane._rig_refresh_time = 0.15
+		# Older saves rated only the attachment island. Restore those exact
+		# endpoints first, then recheck the entire mechanism before the first
+		# strap impulse. Overloads release with the usual in-world feedback.
+		crane._rig_refresh_time = 0.0
 	return issue

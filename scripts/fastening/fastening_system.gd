@@ -93,6 +93,19 @@ func mounting_hit(body: PhysicsBody3D, hit: Dictionary) -> bool:
 	var owner := collider.shape_owner_get_owner(collider.shape_find_owner(hit.shape))
 	return owner != null and owner.has_meta(&"oem_pad")
 
+# The tool drills along the face normal. Allow an oblique sight line under
+# overhanging equipment only onto the broad face of a real mounting pad.
+# The original first hit, side walls and all backing tests remain authoritative.
+static func approach_valid(hit: Dictionary,forward: Vector3) -> bool:
+	var cosine: float = hit.normal.dot(-forward)
+	if cosine >= .5: return true
+	if cosine < cos(deg_to_rad(72.0)): return false
+	var body: PhysicsBody3D = hit.collider
+	var shape := body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as CollisionShape3D
+	if not shape or not shape.has_meta(&"oem_pad") or not shape.shape is BoxShape3D: return false
+	var size: Vector3 = shape.shape.size
+	return absf(hit.normal.dot(shape.global_basis[size.min_axis_index()])) > .999
+
 func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody3D = null) -> Dictionary:
 	if not origin.is_finite() or not direction.is_finite() or direction.is_zero_approx() or not is_finite(reach) or reach <= 0.0:
 		return {"issue": "NO TARGET SURFACE"}
@@ -127,7 +140,7 @@ func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody
 	var result := {"issue": "INVALID SURFACE", "a": a, "point": hit.position, "normal": hit.normal}
 	if not is_instance_valid(a) or not compatible(a, actor) or not mounting_hit(a,hit):
 		return result
-	if hit.normal.dot(-forward) < 0.5:
+	if not approach_valid(hit,forward):
 		result.issue = "INVALID APPROACH DIRECTION"
 		return result
 	# The normal sets the drilling direction. Use the exit face and second hit

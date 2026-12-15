@@ -246,12 +246,14 @@ func stair_collision(left: float, right: float, half_tread: float) -> void:
 	body.add_child(collider)
 
 func guardrail(title: String, start: Vector3, end: Vector3) -> void:
-	# Keep the original save-addressable guard. Individual bars are extra
-	# shapes of that same fixed body, including on sloping stair sections.
-	var slope := (end - start).normalized()
-	var projected := GUARD_HEIGHT * sqrt(1 - slope.y * slope.y)
-	var guard := span($Mezzanine, "GuardCollision", start + Vector3.UP * GUARD_HEIGHT / 2,
-		end + Vector3.UP * GUARD_HEIGHT / 2, projected, 0.07, null, true)
+	# Preserve the fixed anchor datum and local basis used by checkpointed
+	# fasteners. Only the steel members occupy space, including on the stairs.
+	var guard := StaticBody3D.new()
+	guard.name = "GuardCollision"
+	guard.position = (start + end) * 0.5 + Vector3.UP * GUARD_HEIGHT * 0.5
+	guard.basis = Basis.looking_at(start - end, Vector3.UP)
+	$Mezzanine.add_child(guard, true)
+	guard.add_to_group(&"open_guardrail")
 	var count := maxi(1, ceili(start.distance_to(end) / 1.85))
 	for index in count + 1:
 		var at := start.lerp(end, float(index) / count)
