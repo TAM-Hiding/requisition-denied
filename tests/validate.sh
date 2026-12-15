@@ -179,3 +179,4 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b1/str
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b1/exit_phase.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b1/cold.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b1/cold.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b2/ledge.gd

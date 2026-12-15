@@ -315,24 +315,47 @@ func sweep_clear(from: Transform3D, motion: Vector3) -> bool:
 func ledge_candidate() -> Dictionary:
 	if posture == Posture.PRONE or actor.placement.is_active():
 		return {}
-	var forward := -actor.global_basis.z
+	# Space follows the chassis heading, independently of camera pitch.
+	# Probe down across the reach arc so a deck needs no wall underneath.
 	var origin := actor.global_position
-	var face := ray(origin + Vector3.UP * 0.3, origin + Vector3.UP * 0.3 + forward * tuning.ledge_reach)
-	if face.is_empty() or absf(face.normal.y) > 0.25 or not stable_support(face.collider):
-		return {}
-	var probe: Vector3 = face.position + forward * (tuning.upright_radius + 0.16)
-	var top := ray(Vector3(probe.x, origin.y + tuning.maximum_ledge_rise + 0.05, probe.z),
-		Vector3(probe.x, origin.y + tuning.minimum_ledge_rise, probe.z))
-	if top.is_empty() or top.normal.y < 0.7 or not stable_support(top.collider):
-		return {}
-	var destination: Vector3 = top.position + Vector3.UP * 0.025
-	var rise: float = top.position.y - origin.y
+	for yaw in [0.,-20.,20.,-40.,40.]:
+		var direction := (-actor.global_basis.z).rotated(Vector3.UP,deg_to_rad(yaw))
+		var distance := tuning.upright_radius
+		while distance <= tuning.ledge_reach + .14:
+			var sample := origin + direction*distance
+			distance += .12
+			var surface := ray(sample+Vector3.UP*(tuning.maximum_ledge_rise+.05),
+				sample+Vector3.UP*(tuning.minimum_ledge_rise-.01))
+			if surface.is_empty() or surface.normal.y < .7 or not stable_support(surface.collider):
+				continue
+			# Find the true near lip just below the measured top, even on
+			# thin plate. A closer obstruction cannot stand in for that lip.
+			var lip: Vector3 = surface.position - Vector3.UP*.005
+			var face := ray(Vector3(origin.x,lip.y,origin.z),lip+direction*.01)
+			if face.is_empty() or face.collider != surface.collider or absf(face.normal.y) > .25:
+				continue
+			var inward: Vector3 = -face.normal.slide(Vector3.UP).normalized()
+			var edge: Vector3 = face.position+Vector3.UP*.005
+			var reach := (edge-origin).slide(Vector3.UP)
+			if reach.length() > tuning.ledge_reach or inward.dot(direction)<.45:
+				continue
+			for inset in [tuning.upright_radius+.16,.21,.16]:
+				var landing := _landing(edge,inward,inset,surface.collider)
+				if not landing.is_empty(): return landing
+	return {}
+
+func _landing(edge: Vector3, inward: Vector3, inset: float, body: PhysicsBody3D) -> Dictionary:
+	var origin := actor.global_position
+	var rise := edge.y-origin.y
 	if rise < tuning.minimum_ledge_rise or rise > tuning.maximum_ledge_rise:
 		return {}
-	for offset in [Vector3.ZERO, actor.global_basis.x * 0.24, -actor.global_basis.x * 0.24,
-			forward * 0.24, -forward * 0.24]:
-		var support := ray(destination + offset + Vector3.UP * 0.06, destination + offset - Vector3.UP * 0.09)
-		if support.is_empty() or support.normal.y < 0.7 or absf(support.position.y - top.position.y) > 0.035:
+	var destination := edge+inward*inset+Vector3.UP*.025
+	var side := inward.cross(Vector3.UP)*.16
+	var depth := inward*.13
+	# Require a planted footprint, including the corners, on a stable solver.
+	for offset in [Vector3.ZERO,side+depth,side-depth,-side+depth,-side-depth]:
+		var support := ray(destination+offset+Vector3.UP*.06,destination+offset-Vector3.UP*.09)
+		if support.is_empty() or support.collider != body or support.normal.y < .7 or absf(support.position.y-edge.y)>.035:
 			return {}
 	var goal := Transform3D(actor.global_basis, destination)
 	var lifted := actor.global_transform
@@ -340,9 +363,8 @@ func ledge_candidate() -> Dictionary:
 	if not profile_clear(Posture.STANDING, goal) or not sweep_clear(actor.global_transform, lifted.origin - origin) \
 			or not sweep_clear(lifted, destination - lifted.origin):
 		return {}
-	var edge := Vector3(face.position.x, top.position.y, face.position.z)
-	return {"lifted": lifted.origin, "destination": destination, "support": top.collider,
-		"edge": edge + forward * 0.08, "rise": rise}
+	return {"lifted": lifted.origin, "destination": destination, "support": body,
+		"edge": edge + inward * 0.08, "rise": rise}
 
 func _next_climb_variant() -> int:
 	var count := ClimbVariant.size()
@@ -392,7 +414,8 @@ func cancel_climb(message := "") -> void:
 func advance_climb(delta: float) -> void:
 	if not is_instance_valid(_support) or not stable_support(_support) \
 			or _support.global_transform.origin.distance_to(_support_pose.origin) > tuning.support_motion_tolerance \
-			or not _support.global_basis.is_equal_approx(_support_pose.basis):
+			or _support.global_basis.orthonormalized().get_rotation_quaternion().angle_to(
+				_support_pose.basis.orthonormalized().get_rotation_quaternion()) > deg_to_rad(1.0):
 		cancel_climb("Support moved; climb released.")
 		return
 	var goal := _climb_path[0]

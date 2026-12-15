@@ -67,7 +67,7 @@ func _floor(foot: RigidBody3D, own: Dictionary) -> Dictionary:
 			"velocity":state.get_contact_collider_velocity_at_position(i),"normal":normal}
 	return {}
 
-func _pose(leg: VehicleModule, angle: float, sweep: float, hock := 0.) -> void:
+func _pose(leg: VehicleModule, angle: float, sweep: float, hock := 0., extension := 0.) -> void:
 	var rig: Dictionary = leg.get_meta(&"oem_rig")
 	var chain: Dictionary = rig.chain
 	var targets: Array = []
@@ -77,7 +77,9 @@ func _pose(leg: VehicleModule, angle: float, sweep: float, hock := 0.) -> void:
 		if i == 2: desired += hock
 		if i == chain.neutral.size()-1: desired -= sweep+hock
 		var span := absf(chain.travel[i])
-		targets.append(clampf(desired,chain.neutral[i]-span,chain.neutral[i]+span))
+		var stops := Vector2(chain.neutral[i]-span,chain.neutral[i]+span)
+		if extension > 0.: stops = stops.lerp(rig.joints[i].range_deg,extension)
+		targets.append(clampf(desired,stops.x,stops.y))
 	rig.targets = targets
 
 func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,crouch: bool,jump: bool,scale: float,delta: float,idle := false) -> void:
@@ -203,14 +205,17 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		var lift := sin(phase)*_stride
 		# On a nearly horizontal LR-1 upper link, hip rotation produces
 		# clearance. On upright limbs the knee must fold instead.
-		var excursion: float = [2.,19.,12.][leg.stage-1]
+		# Long LS-2 steps need a clear fore-aft support lane. Keep
+		# the short gait for pivots, side travel and bent-knee work.
+		var extension := absf(move.y)*(1.-absf(yaw))*(1.-_height) if leg.stage==2 else 0.
+		var excursion: float = [2.,19.+10.*extension,12.][leg.stage-1]
 		var flex: float = [.10,1.60,.55][leg.stage-1]
 		var sweep := -cos(phase)*stroke*_stride*excursion
 		if leg.stage==1: sweep += 10.*lift
 		# Lead the LD-3 hock into swing, counter-rotating its ankle so
 		# the toe can clear the floor before the knee finishes folding.
 		var hock := 6.*maxf(0.,sin(phase+.75))*_stride if leg.stage==3 else 0.
-		_pose(leg,_height+flex*lift,sweep,hock)
+		_pose(leg,_height+flex*lift,sweep,hock,extension)
 	if _stride>.01:
 		# More purchase during biped strides. Single-axis bearings
 		# still need lateral slip to turn and sidestep.

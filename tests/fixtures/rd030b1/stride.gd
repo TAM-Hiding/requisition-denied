@@ -71,6 +71,9 @@ func run() -> void:
 			check(excursions.max()-excursions.min()>.24,"Extended stride %d" % variant)
 			check(lift.max()>.035 and stance>10,"Clear and replant %d" % variant)
 			check(slip*60/maxi(1,stance)<.53,"Limit fore-aft slip %d" % variant)
+			if leg.stage == 2:
+				check(spans[0]>35 and spans[1]>48 and spans[2]>35,"LS-2 hip, knee and ankle range")
+				check(excursions.max()-excursions.min()>.42 and lift.max()>.075,"LS-2 long step and toe clearance")
 			if leg.stage==3:
 				check(spans[2]>18,"Digitigrade hock travel")
 		world.optics.finish()
