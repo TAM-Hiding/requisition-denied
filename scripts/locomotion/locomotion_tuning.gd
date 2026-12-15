@@ -24,7 +24,7 @@ extends Resource
 @export var crouch_eye := Vector3(0, 1.25, 0)
 @export var prone_eye := Vector3(0, 0.35, -0.86)
 @export_group("Traversal")
-@export var ledge_reach := 0.85
+@export var ledge_reach := 0.90
 @export var minimum_ledge_rise := 0.25
 @export var maximum_ledge_rise := 1.35
 @export_range(0.5, 0.85, 0.01) var climb_duration := 0.85

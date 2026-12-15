@@ -128,6 +128,9 @@ static func limits(tier: int,arm: bool,index: int) -> Vector2:
 	var chain := _chain(arm,tier)
 	var angle: float = chain.neutral[index]
 	var travel: float = absf(chain.travel[index])
+	if not arm and tier == 2:
+		# LS-2 walking envelope. Keep the service pose and neutral geometry unchanged.
+		return [Vector2(-10,42),Vector2(-72,0),Vector2(-10,42)][index]
 	return Vector2(angle-travel,angle+travel)
 
 static func anchor(tier: int,arm: bool,index: int) -> Transform3D:
