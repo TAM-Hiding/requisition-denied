@@ -404,10 +404,9 @@ func _physics_process(delta: float) -> void:
 		help.text = "Wheel Range  •  G Place  •  Esc Cancel"
 		if otis.placement.is_grabbing():
 			help.text += "  •  1 Stow  •  X Drop Tool" if tool != null else "  •  Tool belt hotkey"
-		if not otis.placement.is_supported_grab():
-			help.text += "  •  Hold Middle Mouse Rotate"
-			if otis.placement.mechanical_settings.values.alignment.enabled:
-				help.text += "  •  B Square  •  J Mate face  •  Hold Ctrl Free"
+		help.text += "  •  Hold Middle Mouse Rotate"
+		if otis.placement.mechanical_settings.values.alignment.enabled:
+			help.text += "  •  B Square  •  J Mate face  •  Hold Ctrl Free"
 	elif otis.view_camera.orbiting:
 		help.text = "Q/E or wheel tilt Orbit  •  K Return to gameplay camera"
 	elif tool != null:
@@ -466,7 +465,9 @@ func _physics_process(delta: float) -> void:
 	elif otis.physical_grip.active:
 		prompt.text = otis.physical_grip.status
 	elif otis.placement.is_supported_grab():
-		prompt.text = "SUPPORTED GRAB"
+		prompt.text = "SUPPORTED ROTATION" if otis.placement.rotating else "SUPPORTED GRAB"
+		if not otis.placement.alignment.feedback.is_empty():
+			prompt.text += "  ·  " + otis.placement.alignment.feedback
 	elif otis.placement.is_seating():
 		prompt.text = "SEATING  •  Esc Cancel"
 	elif socket != null:
@@ -980,8 +981,6 @@ func handle_placement_controls(event: InputEvent) -> bool:
 	if event.is_action("precision_rotate"):
 		if otis.tool_aiming:
 			return true
-		if otis.placement.is_supported_grab():
-			return false
 		otis.placement.set_rotating(event.is_action_pressed("precision_rotate"))
 		return true
 	if event.is_action_pressed("precision_range_in"):

@@ -246,6 +246,11 @@ func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform
 	if not clear(pose, mask):
 		if physically_clear(pose):
 			return depart_resting_pose(pose, displacement)
+		# A live support can move into the held preview between queries.
+		# Relieve the actual overlap before applying further operator travel.
+		var relief := moving_contact_relief(pose)
+		if relief != pose:
+			return relief
 		return withdraw_overlap(pose, displacement)
 	var parameters := PhysicsTestMotionParameters3D.new()
 	parameters.margin = SWEEP_MARGIN
@@ -262,22 +267,33 @@ func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform
 			break
 		# body_test_motion covers only the touched solver. Sweep all held
 		# partners too, including on tangential steps past thin barriers.
+		var limit := 1.0
+		var partner_normal := Vector3.ZERO
 		if exclusions.size() > 1:
-			var limit := 1.0
 			for part in shapes:
 				if part.get_parent() == item: continue
-				var sweep := query(pose,mask,0.0,part)
+				var sweep := query(pose, mask, 0.0, part)
 				sweep.motion = remaining
-				limit = minf(limit,space.cast_motion(sweep)[0])
-			if limit < 1.0:
-				remaining *= maxf(0.0,limit - 0.0002 / remaining.length())
-				if remaining.is_zero_approx(): break
+				var fractions := space.cast_motion(sweep)
+				if fractions[0] >= limit: continue
+				limit = fractions[0]
+				sweep.motion = Vector3.ZERO
+				sweep.transform = sweep.transform.translated(remaining * fractions[1])
+				partner_normal = space.get_rest_info(sweep).get("normal", Vector3.ZERO)
 		parameters.from = pose
 		parameters.motion = remaining
 		var result := PhysicsTestMotionResult3D.new()
 		var hit := PhysicsServer3D.body_test_motion(rid, parameters, result)
 		var safe := result.get_collision_safe_fraction() if hit else 1.0
 		var fraction := maxf(0.0, safe - 0.001 / remaining.length()) if hit else 1.0
+		# Keep the original displacement for clipping. A link hitting
+		# first must still allow motion along the face it touched.
+		var partner_first := limit < safe
+		if partner_first:
+			fraction = maxf(0.0, limit - 0.0002 / remaining.length())
+			hit = true
+			if remaining.dot(partner_normal) < -MOTION_EPSILON:
+				normals.append(partner_normal)
 		var candidate := pose
 		candidate.origin += remaining * fraction
 		if not clear(candidate, mask):
@@ -292,7 +308,7 @@ func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform
 		pose = candidate
 		if not hit:
 			break
-		for index in result.get_collision_count():
+		for index in (0 if partner_first else result.get_collision_count()):
 			var normal := result.get_collision_normal(index)
 			if remaining.dot(normal) < -MOTION_EPSILON:
 				normals.append(normal)
@@ -305,6 +321,45 @@ func slide(pose: Transform3D, displacement: Vector3, mask: int = 3) -> Transform
 		if displacement.dot(normal) < displacement.dot(_contact_normal):
 			_contact_normal = normal
 	return pose
+
+func _interior(pose: Transform3D, part: CollisionShape3D) -> Vector3:
+	var center := Vector3.ZERO
+	if part.shape is ConvexPolygonShape3D:
+		var hull := part.shape as ConvexPolygonShape3D
+		for vertex in hull.points:
+			center += vertex
+		center /= maxf(1, hull.points.size())
+	return pose * offsets[part] * center
+
+func moving_contact_relief(pose: Transform3D) -> Transform3D:
+	var correction := Vector3.ZERO
+	var moving := false
+	for part in shapes:
+		var params := query(pose, 1, -RELEASE_MARGIN, part)
+		var contacts := space.collide_shape(params, 32)
+		if contacts.is_empty(): continue
+		if contacts.size() >= 64: return pose
+		var hit := space.get_rest_info(params)
+		if not hit.is_empty():
+			var body := instance_from_id(hit.collider_id) as RigidBody3D
+			if body and not body.freeze and not body.sleeping and ContactPush.point_velocity(body, hit.point).length() > 0.001:
+				moving = true
+		var interior := _interior(pose, part)
+		for i in range(0, contacts.size(), 2):
+			var separation := contacts[i+1]-contacts[i]
+			if separation.dot(interior - contacts[i]) <= 0.: continue
+			var depth := separation.length()
+			if depth <= MOTION_EPSILON: continue
+			var normal := separation/depth
+			correction += normal * maxf(0., depth + .0003 - correction.dot(normal))
+	if not moving or correction.is_zero_approx() or correction.length() > PICKUP_LIMIT:
+		return pose
+	var end := pose.translated(correction)
+	# Recheck the final direction against every original contact.
+	# A cast alone ignores shapes already overlapping at its start.
+	if not release_clear(end):
+		return pose
+	return withdraw_overlap(pose, correction)
 
 ## A moving support may enter a held item between ticks. Only withdraw along
 ## the operator's requested direction, away from every existing intersection.
@@ -321,13 +376,7 @@ func withdraw_overlap(pose: Transform3D, displacement: Vector3) -> Transform3D:
 		# A tilted face can produce speculative manifold corners just
 		# outside the floor. Their reversed separation points out of the
 		# moving convex shape. Only penetrating corners constrain escape.
-		var local_interior := Vector3.ZERO
-		if part.shape is ConvexPolygonShape3D:
-			var hull := part.shape as ConvexPolygonShape3D
-			for vertex in hull.points:
-				local_interior += vertex
-			local_interior /= maxf(1, hull.points.size())
-		var interior: Vector3 = pose * offsets[part] * local_interior
+		var interior := _interior(pose, part)
 		for i in range(0, contacts.size(), 2):
 			var separation := contacts[i + 1] - contacts[i]
 			if separation.dot(interior - contacts[i]) <= 0.0:

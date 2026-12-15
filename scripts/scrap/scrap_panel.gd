@@ -10,6 +10,8 @@ signal pilot_requested(probe: ObservationProbe)
 var deployed_probes := Button.new()
 var probe_links := ItemList.new()
 var probe_button := Button.new()
+const HandlingJig := preload("res://scripts/scrap/handling_jig.gd")
+var jig_mode := false
 var reference_button := Button.new()
 var quantity_row := HBoxContainer.new()
 var mode_row := HBoxContainer.new()
@@ -67,8 +69,9 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	column.add_child(tabs)
-	for title: String in ["STRUCTURAL STOCK", "VEHICLE PARTS", "OEM ROBOTICS"]:
+	for title: String in ["STRUCTURAL STOCK", "VEHICLE PARTS", "OEM ROBOTICS", "HALL JIGS"]:
 		var callback := show_oem_catalog if title == "OEM ROBOTICS" else show_vehicle_catalog.bind(title == "VEHICLE PARTS")
+		if title == "HALL JIGS": callback = _show_catalog.bind(3)
 		var tab := choice(tabs, title, callback)
 		tab.custom_minimum_size.y = 46
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -208,18 +211,28 @@ func _show_catalog(tab: int) -> void:
 	dispense_button.show()
 	vehicle_mode = tab == 1
 	oem_mode = tab == 2
+	jig_mode = tab == 3
 	for i in _tabs.size():
 		_tabs[i].set_pressed_no_signal(i == tab)
 	reference_button.visible = vehicle_mode
 	for item in [probe_button,deployed_probes,total,detail]:
 		item.visible = not oem_mode
+	if jig_mode:
+		probe_button.hide()
+		deployed_probes.hide()
+		total.hide()
 	preview.visible = oem_mode
 	specs.visible = oem_mode
 	feedback.add_theme_font_size_override("font_size",14 if oem_mode else 18)
 	exit_hint.text = "DRAG TO ROTATE   ·   VC-1 & BP PACKS IN VEHICLE PARTS   ·   ESC EXIT" if oem_mode else "ESC EXIT"
 	quantity = 1
 	stock.clear()
-	if oem_mode:
+	if jig_mode:
+		preview.clear()
+		quantity_row.hide()
+		mode_row.hide()
+		for title in HandlingJig.LABELS: stock.add_item(title)
+	elif oem_mode:
 		quantity_row.hide()
 		mode_row.hide()
 		for entry in supply.oem_catalog:
@@ -236,7 +249,16 @@ func _show_catalog(tab: int) -> void:
 func select_stock(index: int) -> void:
 	selected = index
 	stock.select(index)
-	if oem_mode:
+	if jig_mode:
+		feedback.text = ""
+		detail.text = [
+			"OC-01 will rig and raise a 21-bolt cart. Leave the hook at its starting station. Remove the underside BP-II from the rear.",
+			"Three bolted plates and two loose LD-3 legs. Try supported rotation and recover the leg resting on the stack.",
+			"Two plates, angle, square tube, gusset and OEM optic. Compare free fit, B axis and J mating.",
+			"Powered service biped with a removable head, controller, pack and limbs. Support the frame before removing a leg."
+		][index]
+		dispense_button.text = "RIG AND LIFT CART" if index == 0 else "DELIVER HALL JIG"
+	elif oem_mode:
 		_present_oem(index)
 	else:
 		set_quantity(quantity)
@@ -327,6 +349,10 @@ func choose_mode(mode: String) -> void:
 	set_quantity(quantity)
 
 func dispense_selected() -> void:
+	if jig_mode:
+		var jig := HandlingJig.new().order(supply,selected)
+		feedback.text = "Delivered to Engineering Test Hall." if jig.ok else jig.error
+		return
 	if oem_mode:
 		var order := supply.request_oem(selected) if selected < supply.oem_catalog.size() else OemPlatform.assemble(supply,_prototype(selected))
 		feedback.text = "Delivered to Engineering Test Hall." if order.ok else order.error

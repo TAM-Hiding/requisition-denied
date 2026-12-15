@@ -387,8 +387,8 @@ func refresh() -> void:
 	var equipment := actor.equipment
 	var container := equipment.container
 	var mass := actor.carrying_loads()
-	load_label.text = "CARRIED  %.2f kg\nLIFT REFERENCE  %.2f kg\n\nINVENTORY  %.2f kg\nEQUIPPED  %.2f kg\nEXTERNAL HOLD  %.2f kg\n\nVOLUME  %.1f / %.1f L\nCONTAINER RATING  %.1f kg" % [
-		mass.total, actor.placement.lift_capacity(), mass.inventory, mass.equipped, mass.external,
+	load_label.text = "CARRIED  %.2f kg\nLIFT RATING  %.2f kg\nCENTER LIFT  %.2f kg\nINVENTORY  %.2f kg\nEQUIPPED  %.2f kg\nEXTERNAL HOLD  %.2f kg\n\nVOLUME  %.1f / %.1f L\nCONTAINER RATING  %.1f kg" % [
+		mass.total, actor.placement.lift_capacity(), actor.placement.available_capacity(), mass.inventory, mass.equipped, mass.external,
 		container.volume_m3() * 1000, container.definition.effective_capacity_m3() * 1000, container.definition.maximum_mass_kg]
 	load_label.text += "\nNOMINAL  %.0f L%s" % [container.definition.capacity_m3 * 1000,
 		" · EXPANDED" if container.volume_m3() > container.definition.capacity_m3 else ""]

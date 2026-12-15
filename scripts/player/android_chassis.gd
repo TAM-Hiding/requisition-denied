@@ -2,18 +2,29 @@ class_name AndroidChassis
 extends RefCounted
 ## Session-owned manufacturing values plus additive contributions from installed hardware.
 enum Attribute { LIFT_KG, WALK_MPS, ACCELERATION_MPS2, MANIPULATION_NEWTONS, MASS_KG, STABILITY }
-const BUILD_REVISION := 2
+const STANDARD_REVISION := 2
+const BUILD_REVISION := 3
+# Otis carries 3.4 kg out of the box. The lightest new actuator still
+# leaves 75.1 kg for a centered grip. Other chassis keep the standard spec.
+const OTIS_LIFT_KG := 79.5
+const OTIS_SPREAD_KG := 1.0
+var build_revision := STANDARD_REVISION
 const NOMINAL := [75.0, 4.0, 18.0, 1450.0, 80.0, 1.0]
 const TOLERANCE := [0.05, 0.05, 0.08, 0.0, 0.05, 0.0]
 var _base := PackedFloat64Array(NOMINAL)
 var _contributions: Dictionary = {}
 
-static func generate(seed_value: int) -> AndroidChassis:
+static func generate(seed_value: int, starting_otis := false) -> AndroidChassis:
 	var chassis := AndroidChassis.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
+	if starting_otis:
+		chassis.build_revision = BUILD_REVISION
 	for index in NOMINAL.size():
-		chassis._base[index] = NOMINAL[index] * (1.0 + rng.randf_range(-TOLERANCE[index], TOLERANCE[index]))
+		if starting_otis and index == Attribute.LIFT_KG:
+			chassis._base[index] = OTIS_LIFT_KG + rng.randf_range(-OTIS_SPREAD_KG, OTIS_SPREAD_KG)
+		else:
+			chassis._base[index] = NOMINAL[index] * (1.0 + rng.randf_range(-TOLERANCE[index], TOLERANCE[index]))
 	return chassis
 
 func base(attribute: Attribute) -> float:
@@ -40,12 +51,12 @@ func set_contribution(component_id: StringName, adjustments: Dictionary) -> bool
 		_contributions[component_id] = adjustments.duplicate()
 	return true
 
-## Decode both released manufacturing specifications without rerolling the chassis.
+## Decode released manufacturing specifications without rerolling the chassis.
 ## Untagged released v1 builds used a 40 kg actuator with +/-10% tolerance.
 static func decode_build(raw: Variant, revision: Variant) -> PackedFloat64Array:
 	if typeof(revision) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(revision)) or float(revision) != floorf(float(revision)):
 		return PackedFloat64Array()
-	if int(revision) not in [1, BUILD_REVISION] or not raw is Array or raw.size() != NOMINAL.size():
+	if int(revision) not in [1, STANDARD_REVISION, BUILD_REVISION] or not raw is Array or raw.size() != NOMINAL.size():
 		return PackedFloat64Array()
 	var converted := PackedFloat64Array()
 	for i in raw.size():
@@ -59,6 +70,9 @@ static func decode_build(raw: Variant, revision: Variant) -> PackedFloat64Array:
 				tolerance = 0.10
 			elif i == Attribute.MANIPULATION_NEWTONS:
 				nominal = 400.0
+		elif int(revision) == BUILD_REVISION and i == Attribute.LIFT_KG:
+			nominal = OTIS_LIFT_KG
+			tolerance = OTIS_SPREAD_KG / OTIS_LIFT_KG
 		if absf(raw[i] - nominal) > nominal * tolerance + 0.00001:
 			return PackedFloat64Array()
 		var value: float = raw[i]
