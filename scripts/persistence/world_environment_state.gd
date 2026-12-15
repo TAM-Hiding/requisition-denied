@@ -40,7 +40,7 @@ static func capture(facility: Node3D, operator_room := "") -> Dictionary:
 		"layout": JSON.parse_string(LayoutStorage.encode(editor.workspace.records())),
 		"doors": hinges, "selection": editor.workspace.active_id, "grid": editor.snap_enabled, "step": editor.snap_step,
 		"otis": {"id": "ICF-01", "room": operator_room if not operator_room.is_empty() else _room(facility, actor), "pose": InventoryItem.transform_array(actor_pose(actor)),
-			"posture": int(actor.locomotion.posture), "pitch": actor.camera.rotation.x, "build_revision": AndroidChassis.BUILD_REVISION, "build": build},
+			"posture": int(actor.locomotion.posture), "pitch": actor.camera.rotation.x, "build_revision": actor.chassis.build_revision, "build": build},
 		"aurora": {"id": "RD018-AURORA", "room": _room(facility, probe), "pose": InventoryItem.transform_array(probe.global_transform),
 			"mode": probe.behavior, "target": probe.target_name, "layout_id": probe.target_layout_id,
 			"goal": InventoryItem.vector_array(probe.desired_position), "attention": InventoryItem.vector_array(probe.attention),
@@ -174,7 +174,11 @@ static func restore(facility: Node3D, data: Dictionary, seated := false) -> Stri
 	actor.velocity = Vector3.ZERO
 	actor.camera.rotation.x = o.pitch
 	actor.camera.position = [actor.locomotion.tuning.standing_eye, actor.locomotion.tuning.crouch_eye, actor.locomotion.tuning.prone_eye][posture]
-	actor.chassis._base = AndroidChassis.decode_build(o.build, o.get("build_revision", 1))
+	# V1 upgrades once to the standard V2 actuator. Only new V3 starts
+	# use the higher lift rating, so Continue never changes an existing roll.
+	var revision := int(o.get("build_revision", 1))
+	actor.chassis._base = AndroidChassis.decode_build(o.build, revision)
+	actor.chassis.build_revision = maxi(revision, AndroidChassis.STANDARD_REVISION)
 	facility.fastening.sync_body_transform(actor)
 	excludes = [probe.get_rid()]
 	var hull := SphereShape3D.new()

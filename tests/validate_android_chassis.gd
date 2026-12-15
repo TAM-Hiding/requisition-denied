@@ -62,6 +62,10 @@ func run() -> void:
 	ui.set_physics_process(false)
 	var identity := crate.get_instance_id()
 	var shape: Shape3D = crate.get_node("CollisionShape3D").shape
+	var standard := same.duplicate()
+	same = chassis_values(AndroidChassis.generate(506,true))
+	check(same.slice(1) == standard.slice(1) and same[0] >= 78.5 and same[0] <= 80.5,
+		"Only starting Otis lift differs from the standard chassis")
 	check(chassis_values(actor.chassis) == same, "Facility creates Otis's requested seeded chassis")
 	check(is_equal_approx(actor.movement_speed, same[AndroidChassis.Attribute.WALK_MPS])
 		and is_equal_approx(actor.acceleration, same[AndroidChassis.Attribute.ACCELERATION_MPS2]),
@@ -121,7 +125,9 @@ func run() -> void:
 	var heavy_origin := crate.position
 	aim(actor, heavy_origin + Vector3.RIGHT * 0.55 + Vector3.UP * 0.55)
 	placement.set_rotating(true)
-	check(not placement.rotating, "Overweight drag cannot claim rotation input")
+	check(placement.rotating and not crate.freeze and not crate.lock_rotation and placement.is_supported_grab(),
+		"Supported rotation claims input while gravity and contact remain active")
+	placement.set_rotating(false)
 	await frames(45)
 	check(crate.position.x > heavy_origin.x + 0.15 and crate.position.y < 0.67,
 		"Overweight grab slides under gravity (start %s, final %s)" % [heavy_origin, crate.position])
@@ -214,7 +220,8 @@ func run() -> void:
 	check(session.enter(), "Enter the terminal after releasing the crate")
 	session.screen_ui.show_section("Inventory")
 	var readout := session.screen_ui.detail.text
-	check(readout.contains("%.2f kg" % same[0]) and readout.contains("%.2f m/s" % same[1])
+	check(readout.contains("%.2f kg" % same[0]) and readout.contains("%.2f kg after gear" % placement.available_capacity())
+		and readout.contains("%.2f m/s" % same[1])
 		and readout.contains("%.2f m/s²" % same[2]) and readout.contains("%.2f kg" % same[4]),
 		"Terminal shows actual chassis numbers and units")
 	session.leave()

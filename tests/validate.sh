@@ -188,3 +188,9 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/gr
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/rail.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/vault.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b34/swing.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/capacity.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/rotation.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/withdraw.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/supported.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/hall.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/articulated.gd

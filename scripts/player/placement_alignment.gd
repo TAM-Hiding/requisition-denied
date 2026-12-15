@@ -29,8 +29,10 @@ var _square_body: PhysicsBody3D
 var _square_normal := Vector3.ZERO
 var _angle := StructuralAngleAlignment.new()
 var _correct := false
+var relief_used := 0.0
 
 func reset() -> void:
+	relief_used = 0.
 	mode = Mode.FREE
 	bypass = false
 	target = null
@@ -45,6 +47,9 @@ func surface(p: PrecisionPlacement, item: InteractableObject) -> Dictionary:
 	var view := p.actor.get_viewport().get_camera_3d()
 	if view == null: view = eye
 	var excluded: Array[RID] = [p.actor.get_rid(),item.get_rid()]
+	if p._clearance != null:
+		for rid in p._clearance.exclusions:
+			if not excluded.has(rid): excluded.append(rid)
 	var query := PhysicsRayQueryParameters3D.create(view.global_position,view.global_position - view.global_basis.z * (p.maximum_distance + view.global_position.distance_to(eye.global_position)),17,excluded)
 	var space := item.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(query)
@@ -63,15 +68,44 @@ func surface(p: PrecisionPlacement, item: InteractableObject) -> Dictionary:
 
 func mount_face(item: InteractableObject, normal: Vector3) -> Dictionary:
 	var primary := item.get_node_or_null("CollisionShape3D") as CollisionShape3D
-	if primary == null or not primary.shape is BoxShape3D: return {}
+	if primary == null: return {}
+	var recipe := String(item.get_meta("stock_recipe",""))
+	if recipe.begins_with("triangular_gusset_") and primary.shape is ConvexPolygonShape3D:
+		# The AABB center sits on the hypotenuse. Use the centroid of the
+		# actual triangular end face so the selected point has backing.
+		var side := -1. if primary.global_basis.y.dot(normal) >= 0 else 1.
+		var sum := Vector3.ZERO
+		var count := 0
+		for vertex in primary.shape.points:
+			if vertex.y * side > 0:
+				sum += vertex
+				count += 1
+		if count != 3: return {}
+		return {"normal":primary.basis.y * side,"point":primary.transform * (sum / count),"heading":primary.basis.x}
+	if recipe.begins_with("angle_iron_") or recipe.begins_with("square_tube_"):
+		# Only broad exterior flange faces. Inside walls cannot support a
+		# plate across the hollow core or the empty quadrant of the angle.
+		var best := {}
+		var score := -INF
+		for part in item.get_children():
+			if not part is CollisionShape3D or part.has_meta(&"fastener_body") or not part.shape is BoxShape3D: continue
+			var size: Vector3 = part.shape.size
+			var thin := size.min_axis_index()
+			var axis: Vector3 = part.basis[thin]
+			var outward := axis * signf(part.position.dot(axis))
+			var alignment := -(item.global_basis * outward).dot(normal)
+			if alignment > score:
+				score = alignment
+				best = {"normal":outward,"point":part.position + outward * size[thin]*.5,"heading":part.basis.x}
+		return best
+	if not primary.shape is BoxShape3D: return {}
 	var box := primary.shape as BoxShape3D
 	var axis := 1
 	var side := -1.0
 	if item is VehicleModule:
 		if item.module_kind in [&"wheel",&"caster"]: side = 1.0
 	else:
-		var recipe := String(item.get_meta("stock_recipe",""))
-		if not ("plate" in recipe or "flat" in recipe): return {}
+		if not ("plate" in recipe or "flat" in recipe or "rectangular_gusset" in recipe): return {}
 		axis = box.size.min_axis_index()
 		side = -1.0 if (item.global_basis * primary.basis[axis]).dot(normal) >= 0.0 else 1.0
 	var outward := primary.basis[axis].normalized() * side
@@ -85,7 +119,7 @@ func select_face(p: PrecisionPlacement, item: InteractableObject) -> String:
 	var hit := surface(p,item)
 	if hit.is_empty(): return "Aim at a visible mounting surface within reach."
 	var face := mount_face(item,hit.normal)
-	if face.is_empty(): return "Select a vehicle module or flat stock for mating-face placement."
+	if face.is_empty(): return "Choose a mounting flange, plate, gusset, angle, square tube or flat bar."
 	var delta: Vector3 = item.to_global(face.point) - hit.position
 	if delta.length() > MAX_FACE_APPROACH or (item.global_position-hit.position).dot(hit.normal) < -0.002:
 		return "Bring the workpiece near the visible side of the target."
@@ -222,6 +256,10 @@ func apply(p: PrecisionPlacement,pose: Transform3D,response: float,delta: float)
 				safe = true
 				break
 			step *= 0.5
+		if not safe and mode == Mode.FACE:
+			var lifted := _relieved_turn(p,pose,rotated,step*2.)
+			if lifted != pose:
+				return lifted
 		if not safe:
 			feedback = "ALIGNMENT BLOCKED"
 			return pose
@@ -235,3 +273,40 @@ func apply(p: PrecisionPlacement,pose: Transform3D,response: float,delta: float)
 			next.origin += final_motion * portion
 			if p._clearance.release_clear(next): pose = next
 	return pose
+
+# A live drag only gets a target. The physics controller applies bounded
+# forces and torques, never the swept preview's pose writes.
+func supported_goal(p: PrecisionPlacement, item: InteractableObject, pose: Transform3D, free_goal: Vector3) -> Transform3D:
+	var goal := pose
+	goal.origin = motion_goal(p,item,pose,free_goal)
+	if _correct:
+		goal.basis = _wanted * Basis.from_scale(pose.basis.get_scale())
+	return goal
+
+func manual_turn(p: PrecisionPlacement, pose: Transform3D, turn: Quaternion) -> Transform3D:
+	var candidate := pose
+	var orientation := Basis(turn) * pose.basis.orthonormalized()
+	candidate.basis = orientation.orthonormalized() * Basis.from_scale(pose.basis.get_scale())
+	var step := turn.get_angle()
+	if p._clearance.rotation_clear(pose,candidate,step,true):
+		return candidate
+	return _relieved_turn(p,pose,candidate,step)
+
+# Retreat only from real contact, with the original orientation first.
+# Both the retreat and the subsequent arc must independently fit.
+func _relieved_turn(p: PrecisionPlacement, pose: Transform3D, candidate: Transform3D, step: float) -> Transform3D:
+	var c := p._clearance
+	var available := .018 - relief_used
+	if not p.is_grabbing() or available < .0001 or not c.release_clear(pose):
+		return pose
+	var hit := c.rest_contact(candidate,1)
+	if hit.is_empty(): hit = c.rest_contact(pose,1)
+	if hit.is_empty(): return pose
+	var shift: Vector3 = hit.normal * minf(available, c.scaled_radius(pose)*step + .0015)
+	var start := pose.translated(shift)
+	if c.sweep_fractions(pose,shift,0.).x < 1. or not c.release_clear(start):
+		return pose
+	var end := candidate.translated(shift)
+	if not c.rotation_clear(start,end,step,true): return pose
+	relief_used += shift.length()
+	return end
