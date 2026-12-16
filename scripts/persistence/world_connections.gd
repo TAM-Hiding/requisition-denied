@@ -111,8 +111,8 @@ static func _body_id(value: Variant, entities: Dictionary) -> bool:
 		return false
 	if entities.records.has(value):
 		return true
-	# Authored layout placeholders and locker leaves explicitly exclude fasteners.
-	return WorldFixedAnchors.known(value)
+	# Steel fabrication tables have validated layout identities.
+	return entities.get("layout_anchors",{}).has(value) or WorldFixedAnchors.known(value)
 
 static func _endpoint_ok(id: Variant, gone: Variant, broken: bool, entities: Dictionary) -> bool:
 	if not gone is bool or not id is String or id.is_empty():
@@ -125,6 +125,11 @@ static func _endpoint_ok(id: Variant, gone: Variant, broken: bool, entities: Dic
 		return _body_id(id, entities)
 	if not broken or entities.records.has(id):
 		return false
+	# A deleted layout table may remain in inert fracture history. It
+	# cannot be resolved as a live root without a validated table record.
+	if id.begins_with("layout:") and id.ends_with("/PlaceholderCollision"):
+		var layout_id: String = id.trim_prefix("layout:").trim_suffix("/PlaceholderCollision")
+		return not layout_id.is_empty() and not layout_id.contains("/") and not layout_id.contains("..") and not layout_id.contains("@") and not layout_id.contains(":")
 	var serial := WorldEntitySchema.stock_serial(id)
 	if serial == 0 and entities.has("articulation_version"):
 		var parent := WorldEntitySchema.link_parent(id)

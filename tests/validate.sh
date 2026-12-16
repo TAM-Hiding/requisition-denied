@@ -194,3 +194,5 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/wit
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/supported.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/hall.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b5/articulated.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b6/settle.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b6/mobility.gd

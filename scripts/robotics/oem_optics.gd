@@ -20,6 +20,11 @@ var control: VehicleModule
 var status := ""
 var _pitch_target := 0.0
 var _connected := false
+var external := false
+var _orbit_pitch := .35
+var _orbit_yaw := 0.0
+var _aim_look := Vector2.ZERO
+var _external_ready := false
 var _revealed: Array[Label3D] = []
 
 static func entries() -> Array[Dictionary]:
@@ -163,6 +168,8 @@ func _select(part: VehicleModule,machine: Dictionary) -> void:
 		status = "View unavailable · Ctrl+Tab Primary"
 		return
 	selected = part
+	external = false
+	_external_ready = false
 	_pitch_target = selected.get_node("Azimuth/Elevation").rotation.x
 	cone(part,false)
 	var slot: Variant = registry(machine).find_key(part)
@@ -185,6 +192,55 @@ func _follow() -> void:
 				label.show()
 				_revealed.append(label)
 
+## A transient chase view, not an additional optical module or operator.
+func _follow_external(machine: Dictionary, delta: float) -> void:
+	_hide_uv()
+	var bounds := AABB()
+	var first := true
+	var exclusions: Array[RID] = []
+	for island in machine.roots:
+		if island is PhysicsBody3D: exclusions.append(island.get_rid())
+	for member in machine.members:
+		if not member is InteractableObject: continue
+		var box: AABB = member.global_transform * ContainerPacking.local_bounds(member)
+		bounds = box if first else bounds.merge(box)
+		first = false
+	if first: return
+	var focus := bounds.get_center()
+	var forward: Vector3 = machine.forward.slide(Vector3.UP).normalized()
+	if forward.length_squared() < .1: forward = Vector3.FORWARD
+	var back := -forward.rotated(Vector3.UP,_orbit_yaw)
+	var radius := maxf(1.6,bounds.size.length()*1.25)
+	var desired := focus + (back*cos(_orbit_pitch)+Vector3.UP*sin(_orbit_pitch))*radius
+	var query := PhysicsRayQueryParameters3D.create(focus,desired,1|2,exclusions)
+	var hit := camera.get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		desired = focus + (hit.position-focus).normalized()*maxf(.12,focus.distance_to(hit.position)-.16)
+	# Smooth outward recovery, retract immediately when a wall intervenes.
+	if _external_ready and hit.is_empty():
+		desired = camera.global_position.lerp(desired,1.-exp(-12.*delta))
+		query.to = desired
+		hit = camera.get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			desired = focus+(hit.position-focus).normalized()*maxf(.12,focus.distance_to(hit.position)-.16)
+	if focus.distance_to(desired) > .05:
+		camera.global_position = desired
+		camera.look_at(focus,Vector3.UP)
+		if pilot.aim_assist:
+			camera.rotate_object_local(Vector3.UP,_aim_look.x)
+			camera.rotate_object_local(Vector3.RIGHT,_aim_look.y)
+		else: _aim_look = Vector2.ZERO
+	camera.fov = 70.
+	_external_ready = true
+
+func orbit_motion(relative: Vector2) -> void:
+	if pilot.aim_assist:
+		_aim_look.x = clampf(_aim_look.x-relative.x*actor.mouse_sensitivity,-1.25,1.25)
+		_aim_look.y = clampf(_aim_look.y-relative.y*actor.mouse_sensitivity,-1.1,1.1)
+		return
+	_orbit_yaw = fposmod(_orbit_yaw-relative.x*actor.mouse_sensitivity,TAU)
+	_orbit_pitch = clampf(_orbit_pitch+relative.y*actor.mouse_sensitivity,-.18,1.2)
+
 func _hide_uv() -> void:
 	for label in _revealed:
 		if is_instance_valid(label): label.hide()
@@ -203,6 +259,9 @@ func _physics_process(delta: float) -> void:
 	if machine.cluster != control or not machine.controlled or not machine.oem_powered or (pilot.control and machine.owner != "Remote pilot"):
 		finish()
 		return
+	if external:
+		_follow_external(machine,delta)
+		return
 	if pilot.control and selected.module_kind == &"head":
 		var carrier := selected.get_node("Azimuth/Elevation") as Node3D
 		carrier.rotation.x = move_toward(carrier.rotation.x,_pitch_target,PITCH_RATE*delta)
@@ -212,6 +271,8 @@ func finish() -> void:
 	if not active(): return
 	pilot.clear()
 	_connected = false
+	external = false
+	_external_ready = false
 	selected = null
 	control = null
 	_hide_uv()
@@ -229,6 +290,17 @@ func route(event: InputEvent) -> bool:
 		return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		if key == KEY_C and pilot.control and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+			external = not external
+			_external_ready = false
+			if external:
+				_orbit_yaw = 0.
+				_aim_look = Vector2.ZERO
+				_orbit_pitch = .35
+				_follow_external(world.machines.describe(control),0.)
+			else:
+				_follow()
+			return true
 		var digit := key >= KEY_0 and key <= KEY_9
 		if event.ctrl_pressed and not event.shift_pressed and not event.alt_pressed and not event.meta_pressed and (digit or key == KEY_TAB):
 			if not is_instance_valid(control):

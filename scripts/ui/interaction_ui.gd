@@ -298,13 +298,14 @@ func _physics_process(delta: float) -> void:
 		location_readout.hide()
 		prompt.text = optics.status
 		if optics.pilot.control:
-			help.text = "WASD Move · Mouse or Q/R Turn · Shift Boost · Alt Crouch · Space Jump · Ctrl+1–0 Views · Ctrl+Tab Primary · Esc Return"
+			help.text = "WASD Move · Q/R Turn · C Chase view · Shift Boost · Alt Crouch · Space Jump · Ctrl+1–0 Views · Ctrl+Tab Primary · Esc Return"
 			tool_readout.text = optics.pilot.readout()
 			if optics.selected and optics.selected.module_kind == &"head":
 				prompt.text += " · Mouse ↕ %+.0f°" % optics.selected.get_node("Azimuth/Elevation").rotation_degrees.x
 			if optics.pilot.arm:
-				help.text += "\nTab Arm · J/L Shoulder · I/K Elbow · U/O Wrist · E Use · G Grip / release"
-			crosshair.hide()
+				help.text += "\nTab Arm · F Aim reach · J/L Shoulder · I/K Elbow · U/O Wrist · E Use · G Grip / release"
+			crosshair.visible = optics.pilot.aim_assist and is_instance_valid(optics.pilot.arm)
+			if optics.external: prompt.text = "CHASE VIEW · %s · C Onboard" % ("Mouse aim" if optics.pilot.aim_assist else "Mouse orbit")
 			return
 		help.text = "Ctrl+1–0 Views · Ctrl+Tab Primary · E Return"
 		tool_readout.text = ""

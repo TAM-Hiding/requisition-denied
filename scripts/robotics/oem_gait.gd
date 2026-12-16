@@ -87,6 +87,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	var legs: Array[VehicleModule] = []
 	var supports: Array[Dictionary] = []
 	var planted := {}
+	var contact_planes := {}
 	var feet: Array[RigidBody3D] = []
 	var center := Vector3.ZERO
 	var upright := Vector3.ZERO
@@ -118,6 +119,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		if not ground.is_empty():
 			supports.append(ground)
 			planted[leg] = true
+			contact_planes[leg] = ground.point.y
 			capacity_kg += load
 		legs.append(leg)
 		feet.append(foot)
@@ -167,6 +169,23 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 			for z: int in [-1,1]:
 				var edge := offset+sole.x*x*extent.x+sole.z*z*extent.y
 				footprint.append(Vector2(edge.x,edge.z))
+		# Fabricated shoes enlarge the stance only on an actual contact
+		# plane. A high-mounted counterweight is not a foot.
+		if planted.has(leg):
+			var foot: RigidBody3D = feet[legs.find(leg)]
+			for member in world.fastening.connected_members(foot):
+				if member == foot or not member is InteractableObject: continue
+				var bounds := ContainerPacking.local_bounds(member)
+				if not bounds.has_volume(): continue
+				var corners: Array[Vector3] = []
+				for corner in 8: corners.append(member.to_global(bounds.get_endpoint(corner)))
+				var bottom: float = corners.map(func(p): return p.y).min()
+				if absf(bottom-float(contact_planes[leg])) > .045: continue
+				for point in corners:
+					if point.y-bottom > .035: continue
+					var edge := point-center
+					footprint.append(Vector2(edge.x,edge.z))
+					radius = maxf(radius,edge.slide(Vector3.UP).length())
 	var error := com-center
 	var balanced := not footprint.is_empty() and Geometry2D.is_point_in_polygon(Vector2(error.x,error.z),Geometry2D.convex_hull(footprint))
 	var step := maxf(move.length(),absf(yaw))
@@ -233,7 +252,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	if not ready:
 		status = "Insufficient ground contact" if not grounded else "Balance load over feet"
 		return
-	_assist(root,supports,m,reach,radius,upright,desired,yaw,efficiency,reserve,watts*supply,boost,crouch)
+	_assist(root,supports,m,reach,radius,upright,desired,yaw,efficiency,reserve,watts*supply,boost,crouch,idle or step < .01)
 	status = "%d/%d feet · %.0f kg support" % [supported,legs.size(),capacity_kg]
 	if fire:
 		var dv := minf(sqrt(.55*watts*supply/m),maxf(0.,capacity_kg/m-1.)*1.4)
@@ -253,7 +272,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 
 func _assist(root: RigidBody3D,supports: Array[Dictionary],m: float,reach: float,radius: float,
 		upright: Vector3,desired: Vector3,yaw: float,efficiency: float,reserve: float,
-		watts: float,boost: bool,crouch: bool) -> void:
+		watts: float,boost: bool,crouch: bool,standing: bool) -> void:
 	var ground_speed := Vector3.ZERO
 	for point in supports: ground_speed += point.velocity
 	ground_speed /= supported
@@ -267,7 +286,10 @@ func _assist(root: RigidBody3D,supports: Array[Dictionary],m: float,reach: float
 	var lever := clampf(reach*.49,.12,.52)
 	var tilt := upright.cross(Vector3.UP)
 	var damping := root.angular_velocity.slide(Vector3.UP)
-	var torque := ((tilt*74.-damping*11.)*m*reach).limit_length(m*9.81*lever*reserve)
+	# Use the original recovery authority during a stumble or mid-step
+	# release. A quiet stance instead uses a softer, more dissipative loop.
+	var quiet := standing and upright.y > .985 and speed.length() < .12 and damping.length() < .4
+	var torque := ((tilt*(42. if quiet else 74.)-damping*(19. if quiet else 11.))*m*reach).limit_length(m*9.81*lever*reserve)
 	torque += Vector3.UP*yaw_moment
 	# No vertical drive except a supported, energy-limited takeoff.
 	for point in supports:

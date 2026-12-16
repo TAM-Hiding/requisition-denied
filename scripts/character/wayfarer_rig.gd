@@ -277,21 +277,25 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	var crawl_stride := 0.0
 	if prone:
 		crawl_stride = clampf(stride / maxf(actor.locomotion.tuning.crawl_multiplier, 0.01), 0.0, 1.0)
-	gait_phase = fposmod(gait_phase + movement * delta * (6.5 if prone else 2.8), TAU)
+	gait_phase = fposmod(gait_phase + movement * delta * (6.5 if prone else 2.65), TAU)
 	var yaw_delta := angle_difference(previous_yaw, actor.rotation.y)
 	previous_yaw = actor.rotation.y
 	var blend := 1.0 - exp((-26.0 if climbing else -12.0) * delta)
 	var turning := clampf(yaw_delta / maxf(delta, 0.001), -2.0, 2.0)
-	# Articulate the same joints/geometry. The original standing-forward
-	# amplitudes and phase rate remain the reference gait.
+	# Articulate the same joints and collision capsule. Counter-rotate the
+	# trunk over the supporting leg and lead the heel into the next step.
 	position = position.lerp(Vector3(0, 0.145, 0.85) if prone else Vector3.ZERO, blend)
 	rotation.x = lerp_angle(rotation.x, -PI / 2 + 0.10 if prone else 0.0, blend)
 	var prone_aim := 0.0
 	if prone and holding:
 		prone_aim = actor.equipment.presentation.aim_blend
 	var aim_transition := sin(PI * prone_aim)
-	var core_height := (0.465 if crouched else 0.94) + 0.013 * absf(sin(gait_phase)) * stride
+	var core_height := (0.465 if crouched else 0.94) + 0.019 * absf(cos(gait_phase)) * stride
 	var core_angles := Vector3(0.12 if crouched else 0.0, 0, turning * 0.026)
+	if standing and actor.is_on_floor() and not actor.physical_grip.active:
+		core_angles.y = .065*sin(gait_phase)*stride*forward
+		core_angles.z += .025*cos(gait_phase)*stride
+		core_angles.x += .035*stride*forward
 	core_height -= compression * 0.125
 	core_angles.x -= 0.20 * compression + 0.07 * leg_lift
 	if actor.physical_grip.active:
@@ -328,8 +332,11 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var hand: Node3D = limb.hand
 		var leg_swing := wave * forward
 		var crawl_pull := wave * crawl_stride * (1.0 if forward >= 0.0 else -1.0)
-		var hip_goal := leg_swing * stride * 0.31
+		var hip_goal := leg_swing * stride * (0.38 if standing else 0.31)
 		var knee_goal := -maxf(0.0, leg_swing) * stride * 0.43
+		if standing:
+			var swing_phase := wave * forward + .22*cos(gait_phase)*float(limb.side)*absf(forward)
+			knee_goal = -maxf(0.,swing_phase)*stride*.62
 		var resting := not (crouched or prone or climbing)
 		if resting:
 			hip_goal += .36*actor.physical_grip.swing_input
@@ -349,7 +356,7 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			hip_goal += ledge_brace * 0.36
 			knee_goal -= ledge_brace * 0.47
 		thigh.rotation.x = lerpf(thigh.rotation.x, hip_goal, blend)
-		var leg_roll: float = -wave * stride * lateral * 0.24 + (0.065 * float(limb.side) if resting else 0.0)
+		var leg_roll: float = -wave * stride * lateral * 0.24 + (0.008 * float(limb.side) if resting else 0.0)
 		thigh.rotation.z = lerpf(thigh.rotation.z, leg_roll + leg_lift * side_jump * 0.11, blend)
 		var hip_spread: float = limb.side * (0.06 + maxf(0.0, -crawl_pull) * 0.10) if prone else turning * 0.06 * limb.side
 		thigh.rotation.y = lerpf(thigh.rotation.y, hip_spread, blend)
@@ -363,11 +370,11 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var tool_hand: bool = limb.side > 0 and holding
 		var reaching: bool = tool_hand or manipulating
 		var reach := 0.3 if manipulating else (0.59 if actor.tool_aiming else 0.38)
-		var arm_goal := reach if reaching else -leg_swing * stride * 0.21
+		var arm_goal := reach if reaching else -leg_swing * stride * (0.29 if standing else 0.21)
 		var arm_roll: float = limb.side * (0.09 if reaching else 0.12)
 		var elbow_goal := (1.10 if actor.tool_aiming else 0.83) if tool_hand else (0.64 if manipulating else 0.10)
 		if resting and not reaching:
-			elbow_goal = 0.31 + free_arm_lift * 0.65
+			elbow_goal = 0.22 + .13*maxf(0.,-leg_swing)*stride + free_arm_lift * 0.65
 			arm_goal += free_arm_lift
 			arm_roll += float(limb.side) * free_arm_lift * (0.42 + 0.21 * absf(side_jump))
 			arm_goal += free_arm_lift * (0.18 * forward_jump + (0.22 if holding else 0.0))

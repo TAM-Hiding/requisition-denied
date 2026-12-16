@@ -354,6 +354,9 @@ func delete_selected() -> void:
 	if workspace.active_id.is_empty():
 		report("Select a placeholder first.")
 		return
+	if workspace.has_attachments(workspace.active_id):
+		report("Remove installed fasteners before deleting this table.")
+		return
 	cancel_preview()
 	workspace.remove(workspace.active_id)
 	refresh_list()

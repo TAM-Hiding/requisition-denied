@@ -49,7 +49,15 @@ func set_editing(enabled: bool) -> void:
 		items[id].set_editing(enabled)
 		items[id].set_highlight(enabled and id == active_id)
 
+func has_attachments(id: String) -> bool:
+	var item: LayoutPlaceholder = items.get(id)
+	if not is_instance_valid(item): return false
+	var body := item.get_node_or_null("PlaceholderCollision") as StaticBody3D
+	var facility: Node = actor.get_parent() if is_instance_valid(actor) else null
+	return body != null and facility != null and facility.get("fastening") != null and not facility.fastening.incident(body).is_empty()
+
 func upsert(candidate: Dictionary) -> String:
+	if has_attachments(candidate.id): return "Remove installed fasteners before moving this table."
 	var issue := validate_placement(candidate, records(), excluded_bodies())
 	if not issue.is_empty():
 		return issue
@@ -69,6 +77,8 @@ func remove(id: String) -> void:
 		active_id = ""
 
 func replace_all(incoming: Array[Dictionary], transient_bodies: Array[RID] = []) -> String:
+	for id in items:
+		if has_attachments(id): return "Remove installed table fasteners before replacing the layout."
 	var accepted: Array[Dictionary] = []
 	var ids := {}
 	var kept_storage := {}

@@ -82,7 +82,13 @@ static func validate(data: Dictionary) -> String:
 	if issue.is_empty():
 		issue = WorldMachinery.validate(data.machinery, data.entities)
 	if issue.is_empty():
-		issue = WorldConnections.validate(data.connections, data.entities)
+		var entities: Dictionary = data.entities.duplicate()
+		# Only actual saved steel fabrication tables can resolve this endpoint.
+		entities["layout_anchors"] = {}
+		for record in LayoutStorage.decode_data(data.environment.layout).records:
+			if record.type in LayoutPlaceholder.FASTENABLE_TABLES:
+				entities.layout_anchors["layout:%s/PlaceholderCollision" % record.id] = true
+		issue = WorldConnections.validate(data.connections, entities)
 	if issue.is_empty():
 		issue = WorldRobotics.validate(data)
 	if issue.is_empty():
