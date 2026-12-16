@@ -255,7 +255,8 @@ func select_stock(index: int) -> void:
 			"OC-01 will rig and raise a 21-bolt cart. Leave the hook at its starting station. Remove the underside BP-II from the rear.",
 			"Three bolted plates and two loose LD-3 legs. Try supported rotation and recover the leg resting on the stack.",
 			"Two plates, angle, square tube, gusset and OEM optic. Compare free fit, B axis and J mating.",
-			"Powered service biped with a removable head, controller, pack and limbs. Support the frame before removing a leg."
+			"Powered service biped with a removable head, controller, pack and limbs. Support the frame before removing a leg.",
+			"An unofficial welded inspection stand. Powered survey head, cantilever shelf and removable battery and controller. Pilot its camera to inspect the Hall."
 		][index]
 		dispense_button.text = "RIG AND LIFT CART" if index == 0 else "DELIVER HALL JIG"
 	elif oem_mode:

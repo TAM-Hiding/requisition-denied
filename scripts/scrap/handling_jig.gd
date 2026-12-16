@@ -1,9 +1,11 @@
 extends "res://scripts/vehicles/vehicle_reference.gd"
 ## Development orders use ordinary articles, probing, crane controls and ownership.
 const LABELS := ["A · Suspended cart", "B · Heavy stock and LD-3 pair",
-	"C · Mating surfaces", "D · Powered service biped"]
+	"C · Mating surfaces", "D · Powered service biped", "E · Unsolicited Supervisor"]
 
 func order(source: ScrapSupply, id: int) -> Dictionary:
+	if id == 4:
+		return preload("res://scripts/scrap/unsolicited_supervisor.gd").new().order(source)
 	if id == 3:
 		return OemPlatform.assemble(source,15)
 	if id < 0 or id > 2: return source.rejected("Unknown jig.")
