@@ -108,7 +108,7 @@ static func register(facility: Node) -> void:
 		return
 	var index := {}
 	for body: StaticBody3D in facility.find_children("*", "StaticBody3D", true, false):
-		if body.has_meta(&"no_fasteners"):
+		if body.has_meta(&"no_fasteners") or body.get_parent() is LayoutPlaceholder:
 			continue
 		var owner := body.get_parent()
 		var group := String(owner.definition.object_id) if owner is InteractableObject else String(facility.get_path_to(owner))

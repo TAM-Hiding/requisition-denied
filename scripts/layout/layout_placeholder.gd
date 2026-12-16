@@ -20,6 +20,8 @@ const PALETTE_KEYS := {
 
 static var _finishes := {}
 
+const FASTENABLE_TABLES := ["fabrication_table_long","fabrication_table_medium","fabrication_table_small"]
+
 var _furniture := ""
 var doors: Array[LockerDoor] = []
 var _type := ""
@@ -146,7 +148,8 @@ func update_collision() -> void:
 	_body.name = "PlaceholderCollision"
 	_body.collision_layer = 1
 	_body.collision_mask = 0
-	_body.set_meta(&"no_fasteners", true)
+	if _type not in FASTENABLE_TABLES:
+		_body.set_meta(&"no_fasteners", true)
 	add_child(_body)
 	if _type in ["lockers", "storage_cabinet"]:
 		for i in 2:
