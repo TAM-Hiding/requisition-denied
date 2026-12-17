@@ -25,6 +25,7 @@ var head: Node3D
 var limbs: Array[Dictionary] = []
 var _pre_grip_bases := {}
 var gait_phase := 0.0
+var _steps := preload("res://scripts/character/wayfarer_steps.gd").new()
 var time_alive := 0.0
 var jump_age := -1.0
 var jump_lead := 1.0
@@ -212,6 +213,7 @@ static func occupied_wrist() -> Basis:
 	return Basis(Vector3.UP, PI / 2.0)
 
 func seated_pose() -> void:
+	_steps.reset()
 	transform = Transform3D.IDENTITY
 	core.position = Vector3(0,0.08,0)
 	core.rotation = Vector3(-0.05,0,0)
@@ -290,9 +292,19 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	if prone and holding:
 		prone_aim = actor.equipment.presentation.aim_blend
 	var aim_transition := sin(PI * prone_aim)
+	var stepping := false
+	if standing and actor.is_on_floor() and not actor.physical_grip.active and landing_age < 0. and jump_age < 0. and absf(rotation.x) < .01:
+		stepping = _steps.advance(actor, delta)
+	else:
+		_steps.reset()
 	var core_height := (0.465 if crouched else 0.94) + 0.019 * absf(cos(gait_phase)) * stride
 	var core_angles := Vector3(0.12 if crouched else 0.0, 0, turning * 0.026)
-	if standing and actor.is_on_floor() and not actor.physical_grip.active:
+	if stepping:
+		core_height = .94 - _steps.weight * (.037 + .027 * absf(_steps.twist))
+		core_angles.y = .085 * _steps.twist
+		core_angles.z -= .032 * _steps.shift
+		core_angles.x = -.05 * stride * forward
+	elif standing and actor.is_on_floor() and not actor.physical_grip.active:
 		core_angles.y = .065*sin(gait_phase)*stride*forward
 		core_angles.z += .025*cos(gait_phase)*stride
 		core_angles.x += .035*stride*forward
@@ -316,7 +328,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		core_angles.z = sin(gait_phase) * crawl_stride * 0.012
 		core_angles.x = aim_transition * 0.018
 		core_forward = -aim_transition * 0.020
-	core.position = core.position.lerp(Vector3(0, core_height, -core_forward), blend)
+	var shift := .021 * _steps.shift if stepping else 0.
+	core.position = core.position.lerp(Vector3(shift, core_height, -core_forward), blend)
 	core.rotation = core.rotation.lerp(core_angles, blend)
 	var gaze := clampf(actor.camera.rotation.x, -0.32, 0.38)
 	var prone_head_pitch := -rotation.x - core.rotation.x + 0.06 if prone else 0.0
@@ -364,9 +377,11 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var foot_goal := -0.75 * (thigh.rotation.x + shin.rotation.x)
 		if prone:
 			foot_goal = -0.25 - rotation.x - core.rotation.x - thigh.rotation.x - shin.rotation.x
-		foot.rotation.x = lerpf(foot.rotation.x, foot_goal, blend)
+		foot.rotation = foot.rotation.lerp(Vector3(foot_goal, 0, 0), blend)
 		if prone or (crouched and rotation.x < -0.10):
 			keep_crawl_sole_clear(shin, foot)
+		if stepping:
+			leg_swing = _steps.reach[0 if limb.side < 0 else 1]
 		var tool_hand: bool = limb.side > 0 and holding
 		var reaching: bool = tool_hand or manipulating
 		var reach := 0.3 if manipulating else (0.59 if actor.tool_aiming else 0.38)
@@ -374,6 +389,9 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		var arm_roll: float = limb.side * (0.09 if reaching else 0.12)
 		var elbow_goal := (1.10 if actor.tool_aiming else 0.83) if tool_hand else (0.64 if manipulating else 0.10)
 		if resting and not reaching:
+			if stepping:
+				arm_goal = -.34 * leg_swing
+				arm_roll += .08 * absf(lateral) * float(limb.side) * _steps.weight
 			elbow_goal = 0.22 + .13*maxf(0.,-leg_swing)*stride + free_arm_lift * 0.65
 			arm_goal += free_arm_lift
 			arm_roll += float(limb.side) * free_arm_lift * (0.42 + 0.21 * absf(side_jump))
@@ -438,6 +456,9 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		hand.quaternion = hand.quaternion.slerp(wrist_goal.get_rotation_quaternion(), arm_blend)
 		var item := actor.equipment.held_item()
 		EquipmentGrip.pose_hand(hand, item.definition.grip if tool_hand and item != null else null)
+
+	if stepping:
+		_steps.place(self, core, limbs)
 
 func prone_tool_basis(aim_blend: float) -> Basis:
 	var carry_basis := actor.global_basis * Basis(Vector3.RIGHT, 0.06)

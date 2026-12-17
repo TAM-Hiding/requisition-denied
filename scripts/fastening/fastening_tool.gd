@@ -112,9 +112,14 @@ func use(camera: Camera3D, actor: PhysicsBody3D) -> String:
 	if not ray.issue.is_empty():
 		FacilitySound.play(self,&"denied")
 		return ray.issue
+	return fire_ray(ray.origin,ray.direction,actor)
+
+## Otis sights through aim_ray. A powered jaw uses the physical muzzle.
+## Both operate this magazine and the same installation transaction.
+func fire_ray(origin: Vector3, direction: Vector3, actor: PhysicsBody3D) -> String:
 	if removing:
 		system.reconcile()
-		var target := system.target_bolt(ray.origin, ray.direction, RANGE, actor)
+		var target := system.target_bolt(origin, direction, RANGE, actor)
 		if target != null and not system.assembly_available(target.a):
 			FacilitySound.play(self,&"denied")
 			return "PLACE ASSEMBLY BEFORE REMOVING FASTENERS"
@@ -133,7 +138,7 @@ func use(camera: Camera3D, actor: PhysicsBody3D) -> String:
 		FacilitySound.play(self,&"uni_empty")
 		return "MAGAZINE EMPTY"
 	var bolt := rounds.back() as InstalledFastener
-	var issue := system.install(bolt, ray.origin, ray.direction, RANGE, actor)
+	var issue := system.install(bolt, origin, direction, RANGE, actor)
 	if not issue.is_empty():
 		FacilitySound.play(self,&"denied")
 		return issue

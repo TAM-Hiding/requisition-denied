@@ -260,7 +260,10 @@ func select_stock(index: int) -> void:
 			"A welded four-wheel rover with two independently articulated service arms, front and rear cameras and BP-II power.",
 			"A walk-through welded inspection arch. Its camera gets power from one foot and control from the other.",
 			"An open-top welded steel cargo basket with two overhead lifting eyes. Load loose scrap and use OC-01.",
-			"A giant welded steel question mark. No practical purpose has been identified."
+			"A giant welded steel question mark. No practical purpose has been identified.",
+			"Two LD-3 legs, bolted footplates, two service arms and an offset pack. Try short starts, reversals and stops.",
+			"Legless twin-arm machine and a freestanding pull-up bar. Grip with G, Tab, G. Shift+K lifts, Shift+I lowers.",
+			"MA-2 bench and two plates. Stand a loaded Uni-Bolt between guides, muzzle over stop. G grips the handle, E fires, G releases."
 		][index]
 		dispense_button.text = "RIG AND LIFT CART" if index == 0 else "DELIVER HALL JIG"
 	elif oem_mode:

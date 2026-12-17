@@ -5,7 +5,9 @@ GODOT_BIN="${GODOT_BIN:-godot}"
 # Import first so global classes are registered on a fresh checkout.
 # Godot can return zero despite script errors: explicitly check its diagnostics too.
 log_file="$(mktemp)"
-trap 'rm -f "$log_file"' EXIT
+test_data="$(mktemp -d)"
+export XDG_DATA_HOME="$test_data"
+trap 'rm -f "$log_file"; rm -rf "$test_data"' EXIT
 run_check() {
   "$GODOT_BIN" "$@" 2>&1 | tee "$log_file"
   if grep -Eq 'SCRIPT ERROR:|ERROR:' "$log_file"; then
@@ -198,3 +200,11 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b6/set
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b6/mobility.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/shop_build/supervisor.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/shop_build/collection.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/camera.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/otis.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/edge.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/grips.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/climb.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/tool.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/trace.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/hall.gd

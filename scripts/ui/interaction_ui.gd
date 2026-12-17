@@ -134,6 +134,7 @@ func _ready() -> void:
 	tool_readout.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	tool_readout.position += Vector2(-590, 24)
 	tool_readout.size.x = 566
+	tool_readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tool_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hud.add_child(tool_readout)
 	prompt = Label.new()
@@ -298,14 +299,18 @@ func _physics_process(delta: float) -> void:
 		location_readout.hide()
 		prompt.text = optics.status
 		if optics.pilot.control:
-			help.text = "WASD Move · Q/R Turn · C Chase view · Shift Boost · Alt Crouch · Space Jump · Ctrl+1–0 Views · Ctrl+Tab Primary · Esc Return"
+			help.text = "WASD Move · Q/R Turn · Shift Boost · Alt Crouch · Space Jump · C View · Ctrl+1–0/Tab Optics · Esc Exit"
 			tool_readout.text = optics.pilot.readout()
 			if optics.selected and optics.selected.module_kind == &"head":
 				prompt.text += " · Mouse ↕ %+.0f°" % optics.selected.get_node("Azimuth/Elevation").rotation_degrees.x
 			if optics.pilot.arm:
-				help.text += "\nTab Arm · F Aim reach · J/L Shoulder · I/K Elbow · U/O Wrist · E Use · G Grip / release"
+				help.text += "\nTab Arm · F Aim · J/L Shoulder · I/K Elbow · U/O Wrist · Shift Link · E Use · G Grip · Shift+G Clear"
 			crosshair.visible = optics.pilot.aim_assist and is_instance_valid(optics.pilot.arm)
-			if optics.external: prompt.text = "CHASE VIEW · %s · C Onboard" % ("Mouse aim" if optics.pilot.aim_assist else "Mouse orbit")
+			if optics.external:
+				prompt.text = ""
+				tool_readout.text = "Chase · %s · Wheel %.0f%% · V %s\n%s" % [
+					"Aim" if optics.pilot.aim_assist else "Orbit",100. / optics.zoom,
+					"View-relative" if optics.camera_relative else "Body-relative",tool_readout.text]
 			return
 		help.text = "Ctrl+1–0 Views · Ctrl+Tab Primary · E Return"
 		tool_readout.text = ""

@@ -187,12 +187,7 @@ static func _walker(config: int, recipes: Dictionary) -> Array[Dictionary]:
 	return plan
 
 static func assemble(supply: ScrapSupply, config: int) -> Dictionary:
-	if supply.busy(): return supply.rejected("REQUEST ALREADY PROCESSING")
 	var plan := preview(config)
-	if plan.is_empty(): return supply.rejected("UNKNOWN OEM KIT")
-	if not supply.fits_world_limit(plan.size()): return supply.rejected("FACILITY ARTICLE LIMIT REACHED")
-	var search := supply.search(true)
-	if search == null or search.congested: return supply.rejected("DELIVERY AREA UNAVAILABLE")
 	var footprint := Vector3(1.41,.82,1.38)
 	if config == 0: footprint = Vector3(2.36,.50,1.30)
 	if config == 1: footprint = Vector3(.81,.88,.90)
@@ -205,7 +200,16 @@ static func assemble(supply: ScrapSupply, config: int) -> Dictionary:
 	var corner := Vector3(-footprint.x/2,0,-footprint.z/2)
 	if config in [0,14]: corner.z = -.912
 	if config in [10,15]: corner.z = -.75 # Forward grips extend beyond the torso.
-	var site := search.find_site(AABB(corner,footprint),.009,[0.0])
+	return assemble_plan(supply,plan,AABB(corner,footprint))
+
+## Stock extensions reserve the complete footprint before dispensing.
+static func assemble_plan(supply: ScrapSupply, plan: Array[Dictionary], bounds: AABB) -> Dictionary:
+	if supply.busy(): return supply.rejected("REQUEST ALREADY PROCESSING")
+	if plan.is_empty(): return supply.rejected("UNKNOWN OEM KIT")
+	if not supply.fits_world_limit(plan.size()): return supply.rejected("FACILITY ARTICLE LIMIT REACHED")
+	var search := supply.search(true)
+	if search == null or search.congested: return supply.rejected("DELIVERY AREA UNAVAILABLE")
+	var site := search.find_site(bounds,.009,[0.0])
 	if site.is_empty(): return supply.rejected("CLEAR THE HALL DELIVERY PAD")
 	var world := supply.get_parent()
 	var system: FasteningSystem = world.fastening
