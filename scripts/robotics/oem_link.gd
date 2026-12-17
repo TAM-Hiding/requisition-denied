@@ -35,7 +35,7 @@ func bind_hinge(parent: PhysicsBody3D,frame: Transform3D) -> void:
 	PhysicsServer3D.hinge_joint_set_flag(hinge,PhysicsServer3D.HINGE_JOINT_FLAG_ENABLE_MOTOR,true)
 	PhysicsServer3D.hinge_joint_set_param(hinge,PhysicsServer3D.HINGE_JOINT_MOTOR_MAX_IMPULSE,0.)
 
-func servo(parent: PhysicsBody3D,target: float,torque: float,delta: float,scale: float) -> float:
+func servo(parent: PhysicsBody3D,target: float,torque: float,delta: float,scale: float,watts := INF) -> float:
 	var ref := parent.global_basis*mount.basis
 	var angle := rad_to_deg(ref.y.signed_angle_to(global_basis.y,ref*axis))
 	if not hinge.is_valid(): return angle
@@ -46,8 +46,12 @@ func servo(parent: PhysicsBody3D,target: float,torque: float,delta: float,scale:
 		brake = INF
 	var speed := 3.0*scale if scale>0 else 1.0
 	var error := deg_to_rad(clampf(target,range_deg.x,range_deg.y)-angle)
+	var command := clampf(error*6.0,-speed,speed)
+	# The impulse below already applies supply scale. Budget the unscaled
+	# share at this tick's real commanded speed. Stall torque stays finite.
+	torque = minf(torque,watts/maxf(absf(command),.001))
 	PhysicsServer3D.hinge_joint_set_param(hinge,PhysicsServer3D.HINGE_JOINT_MOTOR_MAX_IMPULSE,torque*delta*(scale if scale>0 else 1.0))
-	PhysicsServer3D.hinge_joint_set_param(hinge,PhysicsServer3D.HINGE_JOINT_MOTOR_TARGET_VELOCITY,clampf(error*6.0,-speed,speed))
+	PhysicsServer3D.hinge_joint_set_param(hinge,PhysicsServer3D.HINGE_JOINT_MOTOR_TARGET_VELOCITY,command)
 	return angle
 
 ## Leg links use reflected drive inertia. Add the diagonal moments of

@@ -5,6 +5,13 @@ extends RefCounted
 var status := "Idle"
 var supported := 0
 var capacity_kg := 0.0
+var requested_torque := Vector3.ZERO
+var last_torque := Vector3.ZERO
+var last_contacts: Array[Dictionary] = []
+var _drive := Vector2.ZERO
+var _steer := 0.
+var _pace := 0.
+var _filtered_spin := Vector3.ZERO
 var _phase := 0.0
 var _stride := 0.0
 var _height := 0.0
@@ -35,6 +42,7 @@ func matches(legs: Array) -> bool:
 ## Transfer only recent support geometry. Never transfer stride, jump or
 ## steering commands to the independent standing controller.
 func inherit_contacts(source: OemGait) -> void:
+	_filtered_spin = source._filtered_spin
 	_since_contact = source._since_contact.duplicate()
 	_active.assign(source._active)
 	_order.assign(source._order)
@@ -47,6 +55,13 @@ func reset() -> void:
 	_active.clear()
 	_order.clear()
 	_since_contact.clear()
+	_filtered_spin = Vector3.ZERO
+	_drive = Vector2.ZERO
+	_steer = 0.
+	_pace = 0.
+	last_torque = Vector3.ZERO
+	requested_torque = Vector3.ZERO
+	last_contacts.clear()
 	_jump_wait = 0.
 	_phase = 0
 	_stride = 0
@@ -59,13 +74,34 @@ func reset() -> void:
 func _floor(foot: RigidBody3D, own: Dictionary) -> Dictionary:
 	var state := PhysicsServer3D.body_get_direct_state(foot.get_rid())
 	if not state: return {}
+	# A single manifold can switch corners between ticks. Average the
+	# complete patch on the first load-bearing surface for the reaction.
+	var patch: Array[Vector3] = []
+	var surface: PhysicsBody3D
+	var point := Vector3.ZERO
+	var velocity := Vector3.ZERO
+	var axis := Vector3.ZERO
 	for i in state.get_contact_count():
 		var other := state.get_contact_collider_object(i) as PhysicsBody3D
 		var normal := state.get_contact_local_normal(i)
 		if other == null or own.has(other) or normal.y < .75: continue
-		return {"body":other,"point":state.get_contact_local_position(i),
-			"velocity":state.get_contact_collider_velocity_at_position(i),"normal":normal}
-	return {}
+		if surface and surface != other: continue
+		surface = other
+		var at := state.get_contact_local_position(i)
+		patch.append(at)
+		point += at
+		velocity += state.get_contact_collider_velocity_at_position(i)
+		axis += normal
+	if patch.is_empty(): return {}
+	return {"body":surface,"point":point/patch.size(),"patch":patch,
+		"velocity":velocity/patch.size(),"normal":axis.normalized()}
+
+# Extrapolate the real floor plane only where a ray still finds it.
+# This prevents a sole overhanging a ledge from counting its full width.
+func _floor_near(space: PhysicsDirectSpaceState3D, point: Vector3, ignore: Array[RID]) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(point+Vector3.UP*.06, point-Vector3.UP*.06, 1, ignore)
+	var hit := space.intersect_ray(ray)
+	return not hit.is_empty() and hit.normal.y >= .75
 
 func _pose(leg: VehicleModule, angle: float, sweep: float, hock := 0., extension := 0.) -> void:
 	var rig: Dictionary = leg.get_meta(&"oem_rig")
@@ -83,6 +119,9 @@ func _pose(leg: VehicleModule, angle: float, sweep: float, hock := 0., extension
 	rig.targets = targets
 
 func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,crouch: bool,jump: bool,scale: float,delta: float,idle := false) -> void:
+	last_torque = Vector3.ZERO
+	requested_torque = Vector3.ZERO
+	last_contacts.clear()
 	var root := machine.root as RigidBody3D
 	var legs: Array[VehicleModule] = []
 	var supports: Array[Dictionary] = []
@@ -92,6 +131,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	var center := Vector3.ZERO
 	var upright := Vector3.ZERO
 	var own := {}
+	var ignore: Array[RID] = []
 	var com := Vector3.ZERO
 	var watts := 0.0
 	var rating := 0.
@@ -103,6 +143,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		return
 	for island in machine.roots:
 		own[island] = true
+		ignore.append(island.get_rid())
 		if island is RigidBody3D:
 			var state := PhysicsServer3D.body_get_direct_state(island.get_rid())
 			if state: com += island.to_global(state.center_of_mass_local)*island.mass
@@ -118,7 +159,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		var ground := _floor(foot,own)
 		if not ground.is_empty():
 			supports.append(ground)
-			planted[leg] = true
+			planted[leg] = ground
 			contact_planes[leg] = ground.point.y
 			capacity_kg += load
 		legs.append(leg)
@@ -144,6 +185,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 			var q: Vector3 = b.global_position-origin
 			return atan2(p.dot(right),p.dot(forward)) < atan2(q.dot(right),q.dot(forward)))
 	supported = supports.size()
+	last_contacts.assign(supports)
 	if legs.size()<2 or m > rating:
 		status = "Need two downward legs" if legs.size()<2 else "Overload · %.0f kg leg rating" % rating
 		_release_treads()
@@ -159,36 +201,67 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		var rig: Dictionary = leg.get_meta(&"oem_rig")
 		var offset: Vector3 = rig.datum.global_position-center
 		radius = maxf(radius,offset.slide(Vector3.UP).length())
-		# A swinging foot contributes to the stance envelope for part of
-		# a step, but a leg hanging off a ledge cannot support it indefinitely.
+		# Recent ground is a planning horizon for the next plant, never
+		# a force source. A swinging foot cannot extend the hull over air.
+		var space := root.get_world_3d().direct_space_state
 		_since_contact[leg] = 0. if planted.has(leg) else _since_contact.get(leg,INF)+delta
-		if _since_contact[leg] > .35: continue
+		if _since_contact[leg] > clampf(.26 + reach*.18,.35,.55): continue
+		var patch: Array[Vector3] = []
+		if not supported: continue
+		var plane_y: float = contact_planes.get(leg,supports[0].point.y)
+		# Predict where this sole can rock flat or finish its swing.
+		# Contact counts and force budgets still use the live manifold.
 		var extent: Vector2 = [Vector2(.032,.032),Vector2(.068,.1225),Vector2(.139,.205)][leg.stage-1]
 		var sole: Basis = rig.datum.global_basis
-		for x: int in [-1,1]:
-			for z: int in [-1,1]:
-				var edge := offset+sole.x*x*extent.x+sole.z*z*extent.y
-				footprint.append(Vector2(edge.x,edge.z))
-		# Fabricated shoes enlarge the stance only on an actual contact
-		# plane. A high-mounted counterweight is not a foot.
+		# A riser under the shoe can put even the lowest stock corner
+		# above the ground. In that case use only the actual patch and
+		# fabrication, and suppress the stock projection on lift-off.
+		var drop := absf(sole.x.y)*extent.x + absf(sole.z.y)*extent.y
+		# Contacts describe the previous integration interval. Account for
+		# the rise since that contact when checking a departing shoe.
+		var rise := maxf(0.,feet[legs.find(leg)].linear_velocity.y)*delta
+		if planted.has(leg) and center.y+offset.y-drop-rise > plane_y+.035:
+			_since_contact[leg] = INF
+		else:
+			for x: int in [-1,1]:
+				for z: int in [-1,1]:
+					var corner := center + offset + sole.x*x*extent.x + sole.z*z*extent.y
+					corner.y = plane_y
+					if _floor_near(space,corner,ignore):
+						patch.append(corner)
 		if planted.has(leg):
+			patch.append_array(planted[leg].patch)
+			# Test the actual compound shape owners. A high-mounted
+			# counterweight or empty space between rails is not a shoe.
 			var foot: RigidBody3D = feet[legs.find(leg)]
-			for member in world.fastening.connected_members(foot):
-				if member == foot or not member is InteractableObject: continue
-				var bounds := ContainerPacking.local_bounds(member)
-				if not bounds.has_volume(): continue
-				var corners: Array[Vector3] = []
-				for corner in 8: corners.append(member.to_global(bounds.get_endpoint(corner)))
-				var bottom: float = corners.map(func(p): return p.y).min()
-				if absf(bottom-float(contact_planes[leg])) > .045: continue
-				for point in corners:
-					if point.y-bottom > .035: continue
-					var edge := point-center
-					footprint.append(Vector2(edge.x,edge.z))
-					radius = maxf(radius,edge.slide(Vector3.UP).length())
+			if foot is InteractableObject and foot.fastened:
+				for part: CollisionShape3D in world.fastening.active_shapes(foot):
+					if not part.shape is BoxShape3D: continue
+					var half: Vector3 = part.shape.size*.5
+					var bounds := AABB(-half,half*2.)
+					for i in 8:
+						var corner := part.to_global(bounds.get_endpoint(i))
+						if absf(corner.y-float(contact_planes[leg])) <= .035 and _floor_near(space,corner,ignore):
+							patch.append(corner)
+		for point in patch:
+			var edge := point-center
+			footprint.append(Vector2(edge.x,edge.z))
+			radius = maxf(radius,edge.slide(Vector3.UP).length())
 	var error := com-center
 	var balanced := not footprint.is_empty() and Geometry2D.is_point_in_polygon(Vector2(error.x,error.z),Geometry2D.convex_hull(footprint))
-	var step := maxf(move.length(),absf(yaw))
+	# Ground ahead of at least half of the feet must be within reach.
+	# Stop advancing at a missing floor; never command a landing in air.
+	var heading := (forward*move.y+right*move.x).limit_length(1.)
+	var blocked := false
+	if not heading.is_zero_approx() and supported:
+		var possible := 0
+		for leg in legs:
+			var rig: Dictionary = leg.get_meta(&"oem_rig")
+			var point: Vector3 = rig.datum.global_position + heading*clampf(reach*.32,.13,.45)
+			point.y = supports[0].point.y
+			if _floor_near(root.get_world_3d().direct_space_state,point,ignore): possible += 1
+		blocked = possible*2 < legs.size()
+	var step := maxf(move.length() if not blocked else 0.,absf(yaw))
 	var grounded := supported*2>=legs.size()
 	var ready := grounded and balanced and radius>.06
 	if idle:
@@ -201,6 +274,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 			correction = maxf(correction,rig.error_deg/40.)
 		machine.cluster.balance_duty = clampf(.08+.24*m/rating+correction,0.,1.)
 		MachinePower.sample(machine,delta)
+		watts *= machine.cluster.balance_duty
 		scale = machine.oem_scale
 		if scale < .05:
 			machine.cluster.balance_duty = 0.
@@ -211,8 +285,20 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	var efficiency := minf(clampf(watts*supply/(m*3.),0.,1.),.50*rating/m)
 	_stride = move_toward(_stride,step if ready else 0.,delta*4)
 	_height = move_toward(_height,.80 if crouch and ready else 0.,delta*1.4)
-	_phase = fmod(_phase+delta*TAU*(1.25 if boost else .87)*efficiency,TAU)
+	_drive = _drive.move_toward(move if ready and not blocked else Vector2.ZERO,delta*6.)
+	_steer = move_toward(_steer,yaw if ready else 0.,delta*7.)
+	move = _drive
+	yaw = _steer
 	var desired := (forward*move.y+right*move.x).limit_length(1.)
+	# Use measured progress to slow cycling against an obstruction.
+	# Long limbs have a longer loaded swing. Freeze phase at rest.
+	var progress: float = (root.linear_velocity-supports[0].velocity).dot(desired) if supported else 0.
+	var advancing := clampf(progress/maxf(.05,efficiency*.62),0.,1.)
+	_pace = move_toward(_pace, maxf(advancing,absf(yaw)), delta*5.)
+	var cadence := (1.25 if boost else .87)*efficiency*lerpf(.78,1.,_pace)
+	if reach > 1.: cadence *= .98
+	if _stride > .01:
+		_phase = fmod(_phase+delta*TAU*cadence,TAU)
 	for i in legs.size():
 		var leg := _order[i]
 		var phase := _phase+PI*(i%2)
@@ -227,7 +313,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		# Long LS-2 steps need a clear fore-aft support lane. Keep
 		# the short gait for pivots, side travel and bent-knee work.
 		var extension := absf(move.y)*(1.-absf(yaw))*(1.-_height) if leg.stage==2 else 0.
-		var excursion: float = [2.,19.+10.*extension,12.][leg.stage-1]
+		var excursion: float = [2.,19.+6.*extension,12.][leg.stage-1]
 		var flex: float = [.10,1.60,.55][leg.stage-1]
 		var sweep := -cos(phase)*stroke*_stride*excursion
 		if leg.stage==1: sweep += 10.*lift
@@ -238,7 +324,8 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	if _stride>.01:
 		# More purchase during biped strides. Single-axis bearings
 		# still need lateral slip to turn and sidestep.
-		var friction := .035 + .125*absf(move.y) if legs.size()==2 else .035
+		var purchase := lerpf(.30,.18,smoothstep(1.,1.35,reach))
+		var friction := .035 + purchase*absf(move.y) if legs.size()==2 else .035
 		if _treads.friction != friction: _treads.friction = friction
 		for foot in feet:
 			if not _materials.has(foot):
@@ -252,8 +339,8 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	if not ready:
 		status = "Insufficient ground contact" if not grounded else "Balance load over feet"
 		return
-	_assist(root,supports,m,reach,radius,upright,desired,yaw,efficiency,reserve,watts*supply,boost,crouch,idle or step < .01)
-	status = "%d/%d feet · %.0f kg support" % [supported,legs.size(),capacity_kg]
+	_assist(root,supports,m,reach,radius,upright,desired,yaw,efficiency,reserve,watts*supply,boost,crouch,idle or step < .01,error,delta)
+	status = "No safe landing" if blocked else "%d/%d feet · %.0f kg support" % [supported,legs.size(),capacity_kg]
 	if fire:
 		var dv := minf(sqrt(.55*watts*supply/m),maxf(0.,capacity_kg/m-1.)*1.4)
 		if dv<.55 or supported!=legs.size():
@@ -272,25 +359,42 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 
 func _assist(root: RigidBody3D,supports: Array[Dictionary],m: float,reach: float,radius: float,
 		upright: Vector3,desired: Vector3,yaw: float,efficiency: float,reserve: float,
-		watts: float,boost: bool,crouch: bool,standing: bool) -> void:
+		watts: float,boost: bool,crouch: bool,standing: bool,error: Vector3,delta: float) -> void:
 	var ground_speed := Vector3.ZERO
 	for point in supports: ground_speed += point.velocity
 	ground_speed /= supported
-	var target := desired*(.98 if boost else .69)*efficiency*(.6 if crouch else 1.)
+	var target := desired*(.98 if boost else .61)*efficiency*(.6 if crouch else 1.)
 	var speed := (root.linear_velocity-ground_speed).slide(Vector3.UP)
 	var thrust := ((target-speed)*6. + target*1.5)*m
 	var traction := minf(m*6.5*reserve, watts/maxf(.4,speed.length()))
 	thrust = thrust.limit_length(traction)
 	var spin := -yaw*efficiency*(1.4 if boost else 1.)
-	var yaw_moment := clampf((spin-root.angular_velocity.y)*m*radius*maxf(radius,.32)*7.,-traction*radius,traction*radius)
+	var requested_yaw := (spin-root.angular_velocity.y)*m*radius*maxf(radius,.32)*7.
+	var yaw_moment := clampf(requested_yaw,-traction*radius,traction*radius)
 	var lever := clampf(reach*.49,.12,.52)
 	var tilt := upright.cross(Vector3.UP)
-	var damping := root.angular_velocity.slide(Vector3.UP)
-	# Use the original recovery authority during a stumble or mid-step
-	# release. A quiet stance instead uses a softer, more dissipative loop.
-	var quiet := standing and upright.y > .985 and speed.length() < .12 and damping.length() < .4
-	var torque := ((tilt*(42. if quiet else 74.)-damping*(19. if quiet else 11.))*m*reach).limit_length(m*9.81*lever*reserve)
+	# Contact and hinge reactions can alternate sign every solver tick.
+	# Filter the derivative only at rest, retaining fast stumble recovery.
+	var spin_rate := root.angular_velocity.slide(Vector3.UP)
+	_filtered_spin = _filtered_spin.lerp(spin_rate,1.-exp(-24.*delta)) if standing else spin_rate
+	var damping := _filtered_spin
+	# Continuous blending prevents repeated gain switching near rest.
+	# Load eccentricity slightly biases the neutral attitude back toward
+	# the support centroid. No integral term to wind up at saturation.
+	var quiet := 0.
+	if standing:
+		quiet = 1.-smoothstep(.08,.45,maxf(tilt.length()*2.,maxf(speed.length(),damping.length())))
+	var bias := Vector3.UP.cross(-error.slide(Vector3.UP)).limit_length(.06)*quiet
+	var acceleration := (tilt+bias*.20)*lerpf(74.,38.,quiet)-damping*lerpf(11.,17.,quiet)
+	requested_torque = acceleration*m*reach
+	var torque := requested_torque.limit_length(m*9.81*lever*reserve)
+	requested_torque += Vector3.UP*requested_yaw
 	torque += Vector3.UP*yaw_moment
+	# Shared positive mechanical work limit on stance assistance.
+	var demand := maxf(0.,thrust.dot(speed))+maxf(0.,torque.dot(root.angular_velocity))
+	if demand > watts:
+		thrust *= watts/demand
+		torque *= watts/demand
 	# No vertical drive except a supported, energy-limited takeoff.
 	for point in supports:
 		var normal: Vector3 = point.normal
@@ -301,4 +405,5 @@ func _assist(root: RigidBody3D,supports: Array[Dictionary],m: float,reach: float
 		if other and not other.freeze:
 			other.apply_force(-force,point.point-other.global_position)
 			other.apply_torque(-torque/supported)
+	last_torque = torque
 	root.apply_torque(torque)

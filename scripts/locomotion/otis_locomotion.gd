@@ -6,6 +6,7 @@ signal jumped
 signal landed(impact_speed: float)
 enum Posture { STANDING, CROUCHING, PRONE }
 enum ClimbVariant { SCRAMBLE, MAINTENANCE_HOIST, AWKWARD_RECOVERY }
+var intent := preload("res://scripts/locomotion/motion_intent.gd").new()
 @export var tuning: LocomotionTuning = preload("res://data/locomotion/wayfarer_movement.tres")
 var posture := Posture.STANDING
 var cart: WelderCart
@@ -20,9 +21,10 @@ var last_feedback := ""
 var local_motion := Vector3.ZERO
 var current_speed := 0.0
 var load_modifiers := {"ratio": 0.0, "jump": 1.0, "sprint": 1.0, "walk": 1.0, "acceleration": 1.0}
-# The rendered upright legs alternate every PI / 2.8 metres of travel.
-var _step_travel := 0.0
-var _step_side := 1.0
+# Shared by the upright visual stride and footfall sounds. One cycle
+# covers two steps. The gameplay controller never reads visual joint poses.
+var step_phase := 0.0
+var stride_length := 0.0
 var _alt_pressed_at := -1
 var _alt_consumed := false
 var _jump_pending := false
@@ -75,7 +77,8 @@ func clear_for_seat() -> void:
 	_support = null
 	current_speed = 0.0
 	local_motion = Vector3.ZERO
-	_step_travel = 0.0
+	step_phase = 0.0
+	stride_length = 0.0
 
 func handle_input(event: InputEvent) -> void:
 	if not input_active() or not (event is InputEventKey or event is InputEventAction) or event.is_echo():
@@ -166,6 +169,7 @@ func try_turn(angle: float) -> void:
 		remaining -= step
 
 func cancel_input() -> void:
+	intent.stop()
 	_alt_pressed_at = -1
 	_alt_consumed = false
 	_jump_pending = false
@@ -200,17 +204,19 @@ func tick(delta: float) -> void:
 		cancel_input()
 	else:
 		advance_posture()
-	if _jump_pending:
+	var axis := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if enabled else Vector2.ZERO
+	intent.sample(Vector2(axis.x,-axis.y),0.,enabled and Input.is_action_pressed("locomotion_sprint"),
+		posture == Posture.CROUCHING,_jump_pending)
+	if intent.jump:
 		_jump_pending = false
 		request_jump()
 	if climbing:
 		advance_climb(delta)
 		update_camera(delta)
 		return
-	var axis := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if enabled else Vector2.ZERO
 	if actor.physical_grip.active:
 		sprinting = false
-		actor.physical_grip.update_motion(delta, axis, enabled and Input.is_action_pressed("locomotion_sprint"))
+		actor.physical_grip.update_motion(delta, axis, intent.boost)
 		var before_slide := actor.velocity
 		actor.move_and_slide()
 		actor.physical_grip.react_contact(before_slide, delta)
@@ -221,14 +227,14 @@ func tick(delta: float) -> void:
 		return
 	var towing := is_instance_valid(cart) and cart.handling
 	var can_sprint := not towing and posture == Posture.STANDING and not actor.placement.is_active() and not actor.tool_aiming
-	sprinting = enabled and can_sprint and Input.is_action_pressed("locomotion_sprint") and axis.y < -0.1
+	sprinting = can_sprint and intent.boost and intent.move.y > 0.1
 	var base := minf(actor.movement_speed,1.35) if towing else actor.movement_speed
 	current_speed = base * (tuning.sprint_multiplier * load_modifiers.sprint if sprinting else load_modifiers.walk)
 	if posture == Posture.CROUCHING:
 		current_speed *= tuning.crouch_multiplier
 	elif posture == Posture.PRONE:
 		current_speed *= tuning.crawl_multiplier
-	var direction := actor.global_basis * Vector3(axis.x, 0, axis.y)
+	var direction := actor.global_basis * intent.local_direction()
 	var change: float = actor.acceleration * load_modifiers.acceleration * delta
 	var weightless := is_zero_approx(actor.gravity)
 	var drifting := not actor.is_on_floor() and (actor.physical_grip.airborne_release or weightless)
@@ -272,16 +278,22 @@ func tick(delta: float) -> void:
 	update_camera(delta)
 
 func update_foot_audio(delta: float, moving: bool, platform_velocity: Vector3) -> void:
-	if not moving or not actor.is_on_floor() or posture == Posture.PRONE:
-		_step_travel = 0.0
+	var travel := (actor.get_position_delta() - platform_velocity * delta).slide(Vector3.UP)
+	var speed := actor.velocity.slide(Vector3.UP).length()
+	if not actor.is_on_floor() or posture == Posture.PRONE or speed < .05:
+		stride_length = 0.
+		step_phase = 0.
 		return
-	var travel := actor.get_position_delta() - platform_velocity * delta
-	_step_travel += Vector2(travel.x, travel.z).length()
-	if _step_travel < PI / 2.8:
-		return
-	_step_travel = fmod(_step_travel, PI / 2.8)
-	_step_side = -_step_side
-	var foot := actor.global_position + actor.global_basis.x * _step_side * 0.10
+	if travel.is_zero_approx(): return
+	var lateral := absf(actor.global_basis.x.dot(travel.normalized()))
+	stride_length = (lerpf(.82, 1.88, smoothstep(0.,4.,speed)) + .34 * smoothstep(4.,6.4,speed)) * (1. - .25 * lateral)
+	if posture == Posture.CROUCHING:
+		stride_length = TAU / 2.8
+	var previous := step_phase
+	step_phase = fposmod(previous + travel.length() / stride_length, 1.)
+	if not moving or (previous < .5) == (step_phase < .5): return
+	var step_side := -1. if step_phase < .5 else 1.
+	var foot := actor.global_position + actor.global_basis.x * step_side * 0.10
 	var probe := PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 0.14, foot + Vector3.DOWN * 0.25, 1 | 4, [actor.get_rid()])
 	var support := actor.get_world_3d().direct_space_state.intersect_ray(probe)
 	if support.is_empty():
@@ -291,7 +303,7 @@ func update_foot_audio(delta: float, moving: bool, platform_velocity: Vector3) -
 	var cue: StringName = {&"concrete": &"step_concrete", &"grate": &"step_grate", &"stock": &"step_stock"}.get(material, &"step_steel")
 	var level := 0.43 if posture == Posture.CROUCHING else (0.92 if sprinting else 0.69)
 	FacilitySound.play(actor, cue, level, support.position)
-	if _step_side > 0 and load_modifiers.ratio >= 0.45:
+	if step_side > 0 and load_modifiers.ratio >= 0.45:
 		FacilitySound.play(actor, &"servo", clampf(load_modifiers.ratio * 0.44, 0.2, 0.53))
 
 func update_camera(delta: float) -> void:

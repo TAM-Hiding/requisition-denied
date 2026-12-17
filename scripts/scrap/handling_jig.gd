@@ -2,9 +2,16 @@ extends "res://scripts/vehicles/vehicle_reference.gd"
 ## Development orders use ordinary articles, probing, crane controls and ownership.
 const LABELS := ["A · Suspended cart", "B · Heavy stock and LD-3 pair",
 	"C · Mating surfaces", "D · Powered service biped", "E · Unsolicited Supervisor",
-	"F · Mantis", "G · Department of Clearance", "H · Lunchbox", "I · Existential Crisis"]
+	"F · Mantis", "G · Department of Clearance", "H · Lunchbox", "I · Existential Crisis",
+	"J · Loaded LD-3", "K · Pull-up frame", "L · Service bench"]
 
 func order(source: ScrapSupply, id: int) -> Dictionary:
+	if id == 9:
+		return preload("res://scripts/robotics/loaded_biped.gd").assemble(source)
+	if id == 10:
+		return preload("res://scripts/scrap/climbing_jig.gd").new().order(source)
+	if id == 11:
+		return preload("res://scripts/scrap/service_jig.gd").new().order(source)
 	if id >= 5 and id <= 8:
 		return preload("res://scripts/scrap/shop_collection.gd").new().order_design(source,id-5)
 	if id == 4:

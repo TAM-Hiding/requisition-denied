@@ -179,13 +179,17 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 	if rig.arm: rated = 260. if body.stage==2 else 1500.
 	rig.error_deg = 0.
 	rig.contacts = 0
+	# A tool servo reserves part of this tick's cartridge allocation.
+	var available := maxf(0.,body.power_w-float(rig.get("tool_w",0.)))
+	if rig.arm: rig.tool_w = 0.
 	for i in rig.joints.size():
 		var link: Link = rig.joints[i]
 		var target: float = rig.chain.neutral[i] + body.oem_pose*rig.chain.travel[i]
 		if rig.targets.size() == rig.joints.size():
 			target = clampf(rig.targets[i],link.range_deg.x,link.range_deg.y)
 			rig.targets[i] = target
-		rig.angles[i] = link.servo(previous,target,rated,delta,scale)
+		var watts: float = available * [.48,.36,.16][i] if rig.arm and scale > 0. else INF
+		rig.angles[i] = link.servo(previous,target,rated,delta,scale,watts)
 		rig.error_deg = maxf(rig.error_deg,absf(target-rig.angles[i]))
 		rig.contacts += link.get_contact_count()
 		previous = link

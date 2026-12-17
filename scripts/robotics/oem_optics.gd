@@ -25,6 +25,14 @@ var _orbit_pitch := .35
 var _orbit_yaw := 0.0
 var _aim_look := Vector2.ZERO
 var _external_ready := false
+var zoom := 1.0
+var camera_relative := false
+var _travel_heading := Vector3.ZERO
+var _travel_keys := Vector2.ZERO
+var _intent := preload("res://scripts/locomotion/motion_intent.gd").new()
+var _focus := Vector3.ZERO
+var _radius := 0.
+var _probe := SphereShape3D.new()
 var _revealed: Array[Label3D] = []
 
 static func entries() -> Array[Dictionary]:
@@ -206,32 +214,51 @@ func _follow_external(machine: Dictionary, delta: float) -> void:
 		bounds = box if first else bounds.merge(box)
 		first = false
 	if first: return
-	var focus := bounds.get_center()
+	# Filter bounding-box changes as arms swing. Use a sphere for
+	# the near plane, then immediately retract even during recovery.
+	var blend := 1. - exp(-10. * delta) if _external_ready else 1.
+	_focus = _focus.lerp(bounds.get_center(),blend)
+	_radius = lerpf(_radius, maxf(.48, bounds.size.length() * 1.06),blend)
 	var forward: Vector3 = machine.forward.slide(Vector3.UP).normalized()
 	if forward.length_squared() < .1: forward = Vector3.FORWARD
 	var back := -forward.rotated(Vector3.UP,_orbit_yaw)
-	var radius := maxf(1.6,bounds.size.length()*1.25)
-	var desired := focus + (back*cos(_orbit_pitch)+Vector3.UP*sin(_orbit_pitch))*radius
-	var query := PhysicsRayQueryParameters3D.create(focus,desired,1|2,exclusions)
-	var hit := camera.get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty():
-		desired = focus + (hit.position-focus).normalized()*maxf(.12,focus.distance_to(hit.position)-.16)
-	# Smooth outward recovery, retract immediately when a wall intervenes.
-	if _external_ready and hit.is_empty():
-		desired = camera.global_position.lerp(desired,1.-exp(-12.*delta))
-		query.to = desired
-		hit = camera.get_world_3d().direct_space_state.intersect_ray(query)
-		if not hit.is_empty():
-			desired = focus+(hit.position-focus).normalized()*maxf(.12,focus.distance_to(hit.position)-.16)
-	if focus.distance_to(desired) > .05:
-		camera.global_position = desired
-		camera.look_at(focus,Vector3.UP)
-		if pilot.aim_assist:
-			camera.rotate_object_local(Vector3.UP,_aim_look.x)
-			camera.rotate_object_local(Vector3.RIGHT,_aim_look.y)
-		else: _aim_look = Vector2.ZERO
+	var distance := maxf(.24,_radius * zoom)
+	var offset := (back*cos(_orbit_pitch)+Vector3.UP*sin(_orbit_pitch))*distance
+	if _external_ready:
+		offset = (camera.global_position-_focus).lerp(offset,1.-exp(-14.*delta))
+	var safe := _clear_boom(_focus,offset,exclusions)
+	camera.global_position = _focus + safe
+	if safe.length_squared() > .000001 and absf(safe.normalized().y) < .9999:
+		camera.look_at(_focus,Vector3.UP)
+	else:
+		camera.global_basis = Basis.looking_at(-back,Vector3.UP)
+	if pilot.aim_assist:
+		camera.rotate_object_local(Vector3.UP,_aim_look.x)
+		camera.rotate_object_local(Vector3.RIGHT,_aim_look.y)
+	else:
+		_aim_look = Vector2.ZERO
 	camera.fov = 70.
 	_external_ready = true
+
+func _clear_boom(origin: Vector3, offset: Vector3, exclusions: Array[RID]) -> Vector3:
+	if offset.is_zero_approx(): return Vector3.ZERO
+	var space := camera.get_world_3d().direct_space_state
+	var probe := PhysicsShapeQueryParameters3D.new()
+	_probe.radius = clampf(_radius * .035,.035,.115)
+	probe.shape = _probe
+	probe.collision_mask = 1|2
+	probe.exclude = exclusions
+	probe.transform = Transform3D(Basis.IDENTITY,origin)
+	probe.motion = offset
+	var fraction := space.cast_motion(probe)[0]
+	# A cast ignores an initial intersection. Keep a center-line guard
+	# for very close surfaces and a narrow frame built around an obstacle.
+	var ray := PhysicsRayQueryParameters3D.create(origin,origin+offset,1|2,exclusions)
+	ray.hit_from_inside = true
+	var hit := space.intersect_ray(ray)
+	if not hit.is_empty():
+		fraction = minf(fraction,origin.distance_to(hit.position)/offset.length())
+	return offset * maxf(0.,fraction - .012/offset.length())
 
 func orbit_motion(relative: Vector2) -> void:
 	if pilot.aim_assist:
@@ -240,6 +267,22 @@ func orbit_motion(relative: Vector2) -> void:
 		return
 	_orbit_yaw = fposmod(_orbit_yaw-relative.x*actor.mouse_sensitivity,TAU)
 	_orbit_pitch = clampf(_orbit_pitch+relative.y*actor.mouse_sensitivity,-.18,1.2)
+
+## Capture the view heading only on a fresh movement command. Orbit,
+## aim and camera switching cannot redirect an existing held direction.
+func motion_intent(machine: Dictionary):
+	var axis := pilot.move
+	if axis != _travel_keys:
+		_travel_keys = axis
+		_travel_heading = Vector3.ZERO
+		if camera_relative and external and not axis.is_zero_approx():
+			_travel_heading = -camera.global_basis.z.slide(Vector3.UP).normalized()
+	if not _travel_heading.is_zero_approx():
+		var fwd: Vector3 = machine.forward.slide(Vector3.UP).normalized()
+		var wish := _travel_heading * axis.y + _travel_heading.cross(Vector3.UP) * axis.x
+		axis = Vector2(wish.dot(fwd.cross(Vector3.UP)),wish.dot(fwd))
+	_intent.sample(axis,pilot.yaw,pilot.boost,pilot.crouch,pilot.jump)
+	return _intent
 
 func _hide_uv() -> void:
 	for label in _revealed:
@@ -270,6 +313,11 @@ func _physics_process(delta: float) -> void:
 func finish() -> void:
 	if not active(): return
 	pilot.clear()
+	_intent.stop()
+	_travel_keys = Vector2.ZERO
+	_travel_heading = Vector3.ZERO
+	zoom = 1.
+	camera_relative = false
 	_connected = false
 	external = false
 	_external_ready = false
@@ -281,15 +329,23 @@ func finish() -> void:
 	actor.view_camera.restore_view()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and active(): finish()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and active(): finish()
 
 func route(event: InputEvent) -> bool:
 	if not active(): return false
+	if external and event is InputEventMouseButton and event.pressed:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			var direction := -1. if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.
+			zoom = clampf(zoom*pow(1.14,direction*maxf(.1,event.factor)),.48,2.4)
+			return true
 	if event.is_action_pressed("ui_cancel") or (not pilot.control and event.is_action_pressed("interact")) or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE):
 		finish()
 		return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		if key == KEY_V and external and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+			camera_relative = not camera_relative
+			return true
 		if key == KEY_C and pilot.control and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 			external = not external
 			_external_ready = false

@@ -1,0 +1,21 @@
+diff --git a/scripts/robotics/oem_gait.gd b/scripts/robotics/oem_gait.gd
+index 57d6fcf..1cb3150 100644
+--- a/scripts/robotics/oem_gait.gd
++++ b/scripts/robotics/oem_gait.gd
+@@ -7,0 +8,3 @@ var capacity_kg := 0.0
++var requested_torque := Vector3.ZERO
++var last_torque := Vector3.ZERO
++var last_contacts: Array[Dictionary] = []
+@@ -85,0 +89,3 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
++	last_torque = Vector3.ZERO
++	requested_torque = Vector3.ZERO
++	last_contacts.clear()
+@@ -146,0 +153 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
++	last_contacts.assign(supports)
+@@ -292 +299,3 @@ func _assist(root: RigidBody3D,supports: Array[Dictionary],m: float,reach: float
+-	var torque := ((tilt*(42. if quiet else 74.)-damping*(19. if quiet else 11.))*m*reach).limit_length(m*9.81*lever*reserve)
++	requested_torque = ((tilt*(42. if quiet else 74.)-damping*(19. if quiet else 11.))*m*reach)
++	var torque := requested_torque.limit_length(m*9.81*lever*reserve)
++	requested_torque += Vector3.UP*(spin-root.angular_velocity.y)*m*radius*maxf(radius,.32)*7.
+@@ -303,0 +313 @@ func _assist(root: RigidBody3D,supports: Array[Dictionary],m: float,reach: float
++	last_torque = torque

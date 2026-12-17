@@ -238,11 +238,13 @@ func _physics_process(delta: float) -> void:
 		var active: Dictionary = world.machines.describe(pilot.control)
 		pilot.tick(active,active.oem_scale,delta)
 		if is_instance_valid(pilot.control):
-			gait.tick(world,active,pilot.move,pilot.yaw,pilot.boost,pilot.crouch,pilot.jump,active.oem_scale,delta)
+			var intent = world.optics.motion_intent(active)
+			gait.tick(world,active,intent.move,intent.turn,intent.boost,intent.crouch,intent.jump,active.oem_scale,delta)
 			pilot.jump = false
 			for leg in active.roles.get(&"leg",[]):
 				if leg.functional(): powered[leg] = active.oem_scale
-			if pilot.working(): powered[pilot.arm] = active.oem_scale
+			for manipulator in active.roles.get(&"arm",[]):
+				if pilot.working(manipulator): powered[manipulator] = active.oem_scale
 			# End bench programs before the operator takes the same actuator.
 			for part in moving.duplicate():
 				if part in active.members and part.has_meta(&"oem_rig"):
@@ -250,8 +252,8 @@ func _physics_process(delta: float) -> void:
 					part.settling_s = 0.0
 					moving.erase(part)
 			if not active.wheels.is_empty():
-				var move: Vector2 = pilot.move.rotated(-pilot.control.forward_quarters*PI*.5)
-				world.vehicle_drive.command(pilot.control,move,pilot.yaw)
+				var move: Vector2 = intent.move.rotated(-pilot.control.forward_quarters*PI*.5)
+				world.vehicle_drive.command(pilot.control,move,intent.turn)
 	for part in moving.duplicate():
 		if not graph.usable_body(part):
 			moving.erase(part)
