@@ -2,18 +2,17 @@ extends RefCounted
 ## Inventory is a projection of this frame's live graph. Only the owners
 ## contain items. The session keeps an optional ordering of hotkeys and a
 ## cancellable reach request, never a duplicate manifest.
-const Module := preload("res://scripts/inventory/machine_module.gd")
 var visible := false
 var mounted_slots: Array[InteractableObject] = []
 var _pilot: WeakRef
 var _order: Array[int] = []
 var _swap := 0
+var _origins := {}
 var _arm: VehicleModule
 var _mount: InteractableObject
 var _item: InteractableObject
 var _drawing := false
 var _remaining := 0.
-var _summary := ""
 
 func _init(host: RefCounted) -> void:
 	_pilot = weakref(host)
@@ -21,9 +20,9 @@ func _init(host: RefCounted) -> void:
 func clear() -> void:
 	visible = false
 	_order.clear()
+	_origins.clear()
 	mounted_slots.clear()
 	_swap = 0
-	_summary = ""
 	_cancel()
 
 func _cancel(message := "") -> void:
@@ -35,10 +34,6 @@ func _cancel(message := "") -> void:
 
 func working(arm: VehicleModule) -> bool:
 	return _remaining>0 and arm==_arm
-
-func toggle() -> void:
-	visible = not visible
-	_swap = 0
 
 func _kind(body: InteractableObject) -> String:
 	return body.get_meta(&"machine_module","")
@@ -69,6 +64,7 @@ func _slots(machine: Dictionary) -> Array[InteractableObject]:
 	return all
 
 func shift(index: int) -> void:
+	index -= 1
 	var pilot = _pilot.get_ref()
 	var rows := _slots(pilot.optics.world.machines.describe(pilot.control))
 	if index<1 or index>rows.size():
@@ -76,7 +72,6 @@ func shift(index: int) -> void:
 		return
 	if not _swap:
 		_swap = _order[index-1]
-		visible = true
 		pilot.notify("Shift + another number to swap")
 	else:
 		var previous := _order.find(_swap)
@@ -85,12 +80,77 @@ func shift(index: int) -> void:
 		_swap = 0
 		pilot.notify("Hotkeys swapped")
 
-func slot(index: int) -> void:
+func stow(mount: InteractableObject = null) -> void:
+	_cancel()
+	var pilot = _pilot.get_ref()
+	var item: FasteningTool = pilot.equipped
+	if not item:
+		pilot.notify("Hands selected")
+		return
+	var machine: Dictionary = pilot.optics.world.machines.describe(pilot.control)
+	if not pilot.authorized(machine) or not pilot.gun._powered(machine,machine.oem_scale,item):
+		pilot.notify("Insufficient power · transfer cancelled")
+		return
+	var rows := _slots(machine)
+	var origin: int = _origins.get(item.get_instance_id(),0)
+	for row in rows:
+		if row.get_instance_id()==origin:
+			rows.erase(row)
+			rows.push_front(row)
+			break
+	for row in rows:
+		if _kind(row)!="equip_dock" or (mount and row!=mount): continue
+		var storage := PhysicalContainer.contents_of(row)
+		if not storage.items().is_empty() or not storage.admission(item).is_empty(): continue
+		if item.fastened or item.freeze or item.equipment_owner or item.has_meta(CraneRigging.ATTACHED_META): break
+		pilot.tool.clear()
+		pilot.gun.stow()
+		storage.commit_insert(item)
+		_origins[item.get_instance_id()] = row.get_instance_id()
+		storage.changed.emit()
+		pilot.notify("Uni-Bolt secured")
+		return
+	pilot.notify("No free compatible socket · Uni-Bolt still equipped")
+
+func _draw_gun(machine: Dictionary,mount: InteractableObject,storage: InventoryContainer,item: FasteningTool) -> void:
+	var pilot = _pilot.get_ref()
+	if pilot.held or pilot.grips[pilot.arm].active():
+		pilot.notify("Arm occupied · Tab for another arm")
+		return
+	if not storage.accessible or not storage.contains(item) or item.storage_owner!=storage:
+		pilot.notify("Socket unavailable")
+		return
+	var prior := storage.records()
+	storage.commit_remove(item)
+	item.reparent(pilot.optics.world)
+	item.state = InteractableObject.State.WORLD
+	item.collision_layer = 1
+	item.collision_mask = InteractableObject.WORLD_COLLISION_MASK
+	item.freeze = false
+	item.lock_rotation = false
+	item.show()
+	var issue: String = pilot.gun.equip(item,pilot.with_motor(machine,pilot.arm),true)
+	if issue:
+		storage.rollback_remove(item,prior)
+		pilot.notify(issue)
+		return
+	_origins[item.get_instance_id()] = mount.get_instance_id()
+	storage.changed.emit()
+	pilot.notify("Uni-Bolt equipped")
+
+func slot(index: int,chosen: InteractableObject = null) -> void:
+	if index==1:
+		stow()
+		return
+	index -= 1
 	var pilot = _pilot.get_ref()
 	if _remaining>0.:
 		_cancel("Reach cancelled")
 		return
 	var machine: Dictionary = pilot.optics.world.machines.describe(pilot.control)
+	if not pilot.authorized(machine):
+		pilot.notify("Pilot link unavailable")
+		return
 	var rows := _slots(machine)
 	if index<1 or index>rows.size():
 		pilot.notify("No slot · fit a dock, bin or rail pouch")
@@ -100,6 +160,16 @@ func slot(index: int) -> void:
 		return
 	var mount := rows[index-1]
 	var storage := PhysicalContainer.contents_of(mount)
+	if chosen and not storage.contains(chosen):
+		pilot.notify("Item moved")
+		return
+	if _kind(mount)=="equip_dock":
+		if storage.items().is_empty(): pilot.notify("Empty socket · 1 to stow")
+		elif storage.items()[0] is FasteningTool: _draw_gun(machine,mount,storage,storage.items()[0])
+		return
+	if pilot.equipped or (chosen and pilot.held):
+		pilot.notify("Arm occupied · Tab for another arm")
+		return
 	var item := pilot.held as InteractableObject
 	if pilot.held:
 		if not item or item.fastened or item.freeze or item.equipment_owner:
@@ -117,7 +187,7 @@ func slot(index: int) -> void:
 		if storage.items().is_empty():
 			pilot.notify("Empty · grip a compatible item to stow")
 			return
-		item = storage.items()[0]
+		item = chosen if chosen else storage.items()[0]
 	_arm = pilot.arm
 	_mount = mount
 	_item = item
@@ -126,8 +196,6 @@ func slot(index: int) -> void:
 	pilot.notify("Reaching · press slot again to cancel")
 
 func _pose() -> Transform3D:
-	if _kind(_mount)=="equip_dock":
-		return _mount.global_transform * Module.DOCK_POSE
 	# Present packed items at the external mouth of a bin or pouch.
 	var bounds := ContainerPacking.local_bounds(_item)
 	var box := _mount.get_node("CollisionShape3D").shape as BoxShape3D
@@ -154,7 +222,6 @@ func _blocked(palm: Marker3D, point: Vector3,held_item: InteractableObject) -> b
 func tick(machine: Dictionary,delta: float) -> void:
 	var rows := _slots(machine)
 	mounted_slots = rows
-	_summary = _display(rows,machine)
 	if _remaining<=0.: return
 	var pilot = _pilot.get_ref()
 	if not is_instance_valid(_mount) or not is_instance_valid(_item) or _mount not in rows:
@@ -174,9 +241,6 @@ func tick(machine: Dictionary,delta: float) -> void:
 	var pose := _pose()
 	var point := _heel(pose)
 	var shoulder := _arm.to_global(OemLimbs.anchor(_arm.stage,true,0).origin)
-	if absf(_arm.global_basis.y.dot(point-shoulder))>(.035 if _arm.stage==3 else .022):
-		_cancel("Mount outside arm plane")
-		return
 	var rig: Dictionary = _arm.get_meta(&"oem_rig")
 	var palm: Marker3D = rig.datum
 	# The wrist must approach the handle from behind. Reject remote
@@ -189,7 +253,7 @@ func tick(machine: Dictionary,delta: float) -> void:
 		return
 	if not grip.reach_mount(point,machine.oem_scale,delta):
 		_remaining -= delta
-		if _remaining<=0.: _cancel("Mount out of reach · check the arm plane")
+		if _remaining<=0.: _cancel("Mount out of reach · check the approach")
 		return
 	if palm.global_basis.y.dot(-pose.basis.z)<.55 or _blocked(palm,point,null if _drawing else _item):
 		_cancel("Mount blocked · approach from handle side")
@@ -255,6 +319,10 @@ func rack(pilot: RefCounted,machine: Dictionary) -> Node:
 	var palm: Marker3D = rig.datum
 	for part in machine.members:
 		if not _attached(part) or _kind(part)!="equip_rack": continue
+		if pilot.equipped:
+			for bolt in part.rounds:
+				if bolt.grade==FasteningTool.GRADES[pilot.equipped.grade_index]: return part
+			continue
 		var point: Vector3 = part.to_global(Vector3.UP*.029)
 		var offset := palm.global_position-point
 		if offset.length()>.27 or offset.dot(part.global_basis.y)<=0: continue
@@ -262,26 +330,3 @@ func rack(pilot: RefCounted,machine: Dictionary) -> Node:
 		if pilot.held: excluded.append(pilot.held.get_rid())
 		if pilot.optics.world.fastening.cast(palm.global_position,point,excluded,true,3).is_empty(): return part
 	return null
-
-func readout() -> String:
-	return _summary
-
-func _display(rows: Array[InteractableObject],machine: Dictionary) -> String:
-	var lines := PackedStringArray()
-	for i in rows.size():
-		var row := rows[i]
-		var storage := PhysicalContainer.contents_of(row)
-		var label := "Empty"
-		if not storage.items().is_empty(): label = storage.items()[0].definition.display_name
-		var slot_label := "%d  %s" % [i+1,label]
-		if visible: slot_label += " · %s · %.1f kg" % [row.definition.display_name,storage.mass_kg()]
-		lines.append(slot_label)
-	if visible:
-		for part in machine.members:
-			if not _attached(part): continue
-			match _kind(part):
-				"equip_rack": lines.append("Magazine rack · %d rounds · B reload" % part.rounds.size())
-				"equip_rail": lines.append("ER-6 · %d attachments" % part.mounts.size())
-		lines.append("Number draw / stow · Shift + two numbers swap")
-	if rows.is_empty(): lines.insert(0,"No slots · fit a dock, bin or rail pouch")
-	return ("\n" if visible else "   ").join(lines)

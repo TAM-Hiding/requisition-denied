@@ -15,6 +15,8 @@ static func validate(data: Dictionary) -> String:
 			return "Missing OEM hardware record for " + id
 		var state: Dictionary = row.oem
 		var split: bool = data.entities.has("articulation_version") and recipe.role in [&"arm",&"leg"]
+		if state.has("swing") and not (split and recipe.role == &"arm"):
+			return "Unexpected arm bearing command on " + id
 		if state.has("targets") != (split and recipe.role == &"arm"):
 			return "Unexpected actuator target state on " + id
 		if not WorldPersistence.number(state.get("version"),1,1) or (not split and not is_equal_approx(row.mass,recipe.mass)):
@@ -43,6 +45,15 @@ static func validate_links(records: Dictionary) -> String:
 		var targets: Variant = row.oem.get("targets") if row.get("oem") is Dictionary else null
 		if arm and (not targets is Array or targets.size() not in [0,masses.size()-1]):
 			return "Invalid arm target count on " + id
+		# B.7.1 and earlier chains have only the three original hinge
+		# commands. Preserve their narrower limits and validation unchanged.
+		var spatial: bool = arm and row.oem.has("swing")
+		if spatial:
+			if not row.oem.swing is Array or row.oem.swing.size()!=3: return "Invalid arm bearings on " + id
+			for j in 3:
+				var stop := OemLimbs.EXTRA_STOPS[j]
+				if not WorldPersistence.number(row.oem.swing[j],-stop,stop):
+					return "Invalid bearing command on " + id
 		var previous: Transform3D = InventoryItem.parse_pose(row.pose)
 		var axis := Vector3.FORWARD*float(recipe.hand) if arm else Vector3.RIGHT
 		for i in masses.size()-1:
@@ -51,14 +62,20 @@ static func validate_links(records: Dictionary) -> String:
 			if link.get("kind") != "oem_link" or not is_equal_approx(link.mass,masses[i+1]):
 				return "Missing link or invalid mass on " + key
 			expected[key] = true
-			var limits := OemLimbs.limits(tier,arm,i)
+			var limits := OemLimbs.span(row.oem,tier,i) if spatial and i!=1 else OemLimbs.limits(tier,arm,i)
 			if arm and not targets.is_empty() and not WorldPersistence.number(targets[i],limits.x,limits.y):
 				return "Invalid joint command on " + key
 			var frame := previous*OemLimbs.anchor(tier,arm,i)
 			var pose: Transform3D = InventoryItem.parse_pose(link.pose)
 			var angle := rad_to_deg(frame.basis.y.signed_angle_to(pose.basis.y,frame.basis*axis))
 			# Allow bounded solver compliance under contact and load.
-			if pose.origin.distance_to(frame.origin) > .03 or (pose.basis*axis).angle_to(frame.basis*axis) > deg_to_rad(10.) or angle < limits.x-10. or angle > limits.y+10.:
+			var invalid := (pose.basis*axis).angle_to(frame.basis*axis)>deg_to_rad(10.) or angle<limits.x-10. or angle>limits.y+10.
+			if spatial and i!=1:
+				# Wrist has all three axes. A motor can be deflected past
+				# its requested travel under load. Check the physical yoke.
+				var euler := (frame.basis.inverse()*pose.basis).get_euler(EULER_ORDER_ZXY)*180./PI
+				invalid = i==0 and (absf(euler.y)>10. or absf(euler.x)>82. or absf(euler.z)>92.)
+			if pose.origin.distance_to(frame.origin) > .03 or invalid:
 				return "Invalid hinge pose on %s (offset %.4f m, angle %.2f degrees)" % [key,pose.origin.distance_to(frame.origin),angle]
 			previous = pose
 	for id: String in records:

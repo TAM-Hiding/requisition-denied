@@ -168,6 +168,7 @@ static func capture(facility: Node) -> Dictionary:
 		row.source = "stock" if stock else "authored"
 		row.definition = String(item.get_meta(&"stock_recipe", "")) if stock else id
 		row.kind = kind(item)
+		if item.has_meta(&"service_mark"): row.service_mark = item.get_meta(&"service_mark")
 		if row.kind == "oem_link":
 			var cartridge: VehicleModule = item.get_meta(&"oem_cartridge")
 			if not is_instance_valid(cartridge) or not cartridge.has_meta(&"oem_rig"):
@@ -214,7 +215,10 @@ static func capture(facility: Node) -> Dictionary:
 		if item is VehicleModule and String(row.definition).begins_with("oem_"):
 			row.oem = {"version":1,"label":item.oem_label,"slot":item.oem_slot,"primary":item.oem_primary,"pose":item.oem_pose}
 			if item.module_kind == &"arm":
-				row.oem.targets = item.get_meta(&"oem_rig").targets.duplicate()
+				var rig: Dictionary = item.get_meta(&"oem_rig")
+				row.oem.targets = rig.targets.duplicate()
+				if rig.has("swing"):
+					row.oem.swing = [rig.swing.x,rig.swing.y,rig.swing.z]
 		if item is VehicleModule and item.module_kind == "cluster":
 			row.forward_quarters = item.forward_quarters
 			if facility.vehicle_drive.parking_requested(item):
@@ -226,6 +230,8 @@ static func capture(facility: Node) -> Dictionary:
 			row.ammo = {"grade":0,"rounds":[],"reserve":rounds(item,item.rounds)}
 		if item is FasteningTool:
 			row.ammo = {"grade":item.grade_index, "rounds":rounds(item, item.rounds), "reserve":rounds(item, item.recovered)}
+			row.removal = {"behavior":item.removal_behavior, "seconds":item.removal_seconds,
+				"removing":item.removing and item.removal_behavior!="Hold", "remaining":item.removal_remaining}
 		data.records[id] = row
 	for id in known:
 		if not data.records.has(id):
@@ -317,6 +323,8 @@ static func restore(facility: Node, data: Dictionary) -> String:
 						break
 			if not objects.has(id) or objects[id].get_meta(&"stock_recipe","") != row.definition:
 				return "Cannot reconstruct stock recipe: " + str(row.definition)
+			if row.definition == "flat_plate_750mm" and row.get("service_mark") in [0,1,2]:
+				preload("res://scripts/scrap/service_carrier.gd").mark_plate(objects[id],int(row.service_mark))
 	# Generated links are owned by the cartridge factory. Resolve them after
 	# all stock exists, independently of JSON order, before rebuilding bolts.
 	for id in data.records:
@@ -385,7 +393,14 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			if body.has_meta(&"oem_rig"):
 				body.oem_pose = body.pose_goal
 				if data.has("articulation_version"):
-					body.get_meta(&"oem_rig").targets = row.oem.get("targets",[]).duplicate()
+					var rig: Dictionary = body.get_meta(&"oem_rig")
+					rig.targets = row.oem.get("targets",[]).duplicate()
+					if row.oem.has("swing"):
+						rig.swing = vector(row.oem.swing)
+						rig.actual_swing = Vector3.ZERO
+						# A loose cartridge may have no graph rebuild during restore.
+						# Its joints still need the saved trunnion and wrist frames.
+						OemLimbs.rebind(body,null)
 				else:
 					# RD-030A encoded one scalar pose and total cartridge mass.
 					OemLimbs.pose(body,body.pose_goal,true)
@@ -402,6 +417,11 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			if row.definition=="equip_rack": restore_ammo(body,row.ammo)
 		elif body is FasteningTool:
 			restore_ammo(body, row.ammo)
+			if row.has("removal"):
+				var mode: Dictionary = row.removal
+				body.configure_removal(mode.behavior,mode.seconds)
+				body.removing = mode.removing and mode.behavior!="Hold"
+				body.removal_remaining = mode.remaining
 		if PhysicalContainer.contents_of(body) == null and not body is WorkshopWearable:
 			body.mass = body.definition.mass_kg if body.has_meta(&"oem_rig") else row.mass
 	var children := {}

@@ -1,5 +1,6 @@
 class_name OtisController
 extends CharacterBody3D
+const Actions := preload("res://scripts/actions/body_actions.gd")
 var chassis := AndroidChassis.new()
 var body_mass_kg: float:
 	get: return chassis.effective(AndroidChassis.Attribute.MASS_KG)
@@ -129,8 +130,8 @@ func target_hit(include_probe := true, reach := -1.0) -> Dictionary:
 	var exclusions: Array[RID] = [get_rid()]
 	if not include_probe:
 		exclusions = physical_tool_exclusions()
-	var hit := preload("res://scripts/actions/body_actions.gd").sight(get_world_3d().direct_space_state,
-		view.global_transform,eye,reach,mask,exclusions,shoulder)
+	var hit := Actions.sight(get_world_3d().direct_space_state,
+		Actions.center_view(view),eye,reach,mask,exclusions,shoulder)
 	if hit.is_empty(): return {}
 	if hit.collider is PhysicsBody3D:
 		hit.solver_body = hit.collider

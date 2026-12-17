@@ -1,5 +1,5 @@
 extends RefCounted
-## Convert view-relative movement to a bounded goal in the arm plane.
+## Convert view-relative movement to a bounded goal in the cartridge frame.
 ## Both position and angle requests go to the real joint motors.
 var goal := Vector3.ZERO
 var moving := false
@@ -19,8 +19,8 @@ func _move(grip, world_delta: Vector3) -> void:
 	var start := arm.to_local(palm.to_global(grip._offset))
 	var shift := arm.global_basis.inverse()*world_delta
 	var factor := PrecisionPlacement.response_factor(grip.held.mass,arm.rated_capacity_kg)
-	var advance := Vector3(shift.x,0.,shift.z)*factor
-	message = "Out of plane · turn chassis" if advance.length() < world_delta.length()*factor*.12 else ""
+	var advance := shift*factor
+	message = ""
 	if advance.is_zero_approx(): return
 	if not moving: goal = start
 	moving = true
@@ -89,7 +89,12 @@ func align(grip, key: Key) -> void:
 	var rotation := (desired*current.inverse()).get_rotation_quaternion()
 	var angle := (rotation.get_axis()*rotation.get_angle()).dot(axis) if rotation.get_angle()>.0001 else 0.
 	if Basis(axis,angle).get_rotation_quaternion().angle_to(rotation)>.035 or absf(offset.dot(axis))>.01:
-		message = "Alignment out of plane"
+		var palm: Marker3D = grip.arm.get_meta(&"oem_rig").datum
+		var basis: Basis = desired*grip._attitude.inverse()
+		var goal_pose := Transform3D(basis,palm.to_global(grip._offset)+offset-basis*grip._offset)
+		reset()
+		var error := OemLimbs.direct(grip.arm,goal_pose)
+		message = "Alignment outside travel" if error>.01 else "Aligning"
 		return
 	turn = clampf(angle,-.65,.65)
 	moving = false

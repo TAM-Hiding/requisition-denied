@@ -6,6 +6,9 @@ var mount: Transform3D
 var axis: Vector3
 var range_deg: Vector2
 var brake := INF
+var commanded_w := 0.
+var solver: PhysicsBody3D
+var socket: Transform3D
 
 func _ready() -> void:
 	super()
@@ -18,6 +21,8 @@ func _notification(what: int) -> void:
 		PhysicsServer3D.free_rid(hinge)
 
 func bind_hinge(parent: PhysicsBody3D,frame: Transform3D) -> void:
+	solver = parent
+	socket = frame
 	if not hinge.is_valid():
 		hinge = PhysicsServer3D.joint_create()
 	else:
@@ -50,11 +55,12 @@ func servo(parent: PhysicsBody3D,target: float,torque: float,delta: float,scale:
 	# A braked leg is a passive, torque-limited stop. Chasing the
 	# remembered angle when the ground deflects a sole feeds work back
 	# into the standing linkage every frame, even with an empty pack.
-	if scale <= 0. and get_meta(&"oem_cartridge").module_kind == &"leg":
+	if scale <= 0. and (get_meta(&"oem_cartridge").module_kind == &"leg" or get_meta(&"oem_cartridge").get_meta(&"oem_rig").has("swing")):
 		command = 0.
 	# The impulse below already applies supply scale. Budget the unscaled
 	# share at this tick's real commanded speed. Stall torque stays finite.
 	torque = minf(torque,watts/maxf(absf(command),.001))
+	commanded_w = absf(command)*torque*scale
 	PhysicsServer3D.hinge_joint_set_param(hinge,PhysicsServer3D.HINGE_JOINT_MOTOR_MAX_IMPULSE,torque*delta*(scale if scale>0 else 1.0))
 	PhysicsServer3D.hinge_joint_set_param(hinge,PhysicsServer3D.HINGE_JOINT_MOTOR_TARGET_VELOCITY,command)
 	return angle
@@ -97,3 +103,40 @@ func attachment_inertia(graph: FasteningSystem) -> Vector3:
 		set_meta(&"shoe_centroid",true)
 	moments -= first*first/mass
 	return Vector3.ONE*moments.dot(Vector3.ONE)-moments
+
+# Reuse the existing link RID and pivot. Jolt's first rotation is twist X,
+# preceded by swing about Y/Z. Suppress Y swing on the shoulder trunnion.
+func bind_spatial() -> void:
+	PhysicsServer3D.joint_disable_collisions_between_bodies(hinge,false)
+	PhysicsServer3D.joint_make_generic_6dof(hinge,solver.get_rid(),socket,get_rid(),Transform3D.IDENTITY)
+	PhysicsServer3D.joint_disable_collisions_between_bodies(hinge,true)
+	var spans := Vector3(72,0,82) if name == &"Pivot0" else Vector3(175,175,175)
+	for i in 3:
+		PhysicsServer3D.generic_6dof_joint_set_flag(hinge,i,PhysicsServer3D.G6DOF_JOINT_FLAG_ENABLE_LINEAR_LIMIT,true)
+		for param in [PhysicsServer3D.G6DOF_JOINT_LINEAR_LOWER_LIMIT,PhysicsServer3D.G6DOF_JOINT_LINEAR_UPPER_LIMIT]:
+			PhysicsServer3D.generic_6dof_joint_set_param(hinge,i,param,0.)
+		PhysicsServer3D.generic_6dof_joint_set_param(hinge,i,PhysicsServer3D.G6DOF_JOINT_ANGULAR_LOWER_LIMIT,-deg_to_rad(spans[i]))
+		PhysicsServer3D.generic_6dof_joint_set_param(hinge,i,PhysicsServer3D.G6DOF_JOINT_ANGULAR_UPPER_LIMIT,deg_to_rad(spans[i]))
+		PhysicsServer3D.generic_6dof_joint_set_flag(hinge,i,PhysicsServer3D.G6DOF_JOINT_FLAG_ENABLE_ANGULAR_LIMIT,true)
+		PhysicsServer3D.generic_6dof_joint_set_flag(hinge,i,PhysicsServer3D.G6DOF_JOINT_FLAG_ENABLE_ANGULAR_MOTOR,true)
+		PhysicsServer3D.generic_6dof_joint_set_param(hinge,i,PhysicsServer3D.G6DOF_JOINT_ANGULAR_MOTOR_FORCE_LIMIT,0.)
+
+func spatial_servo(target: Basis,torque: float,scale: float,watts: float) -> Vector3:
+	var live := ((solver.global_basis*socket.basis).inverse()*global_basis).orthonormalized()
+	# Jolt's angular motor is expressed in the rotating child frame and
+	# positive velocity drives clockwise. A zero command is a passive brake.
+	var q := (target.inverse()*live).get_rotation_quaternion()
+	if q.w < 0.: q = -q
+	var omega := (Vector3(q.x,q.y,q.z)*20.).limit_length(1.5*scale)
+	# Reserve lifting torque across the shoulder gearbox, even when yaw
+	# and pitch run together. Otherwise a loaded wrist can sag onto the
+	# chassis as soon as the controller requests a large upward swing.
+	if name == &"Pivot0": omega /= maxf(1.,omega.abs().dot(Vector3.ONE)/1.05)
+	# Each component shares the same finite gearbox torque and input power.
+	# Bound sum(abs(omega[i])*motor_limit) even at a diagonal stall.
+	var cap := minf(torque/sqrt(3.),watts/maxf(.001,omega.abs().dot(Vector3.ONE)))
+	commanded_w = cap*omega.abs().dot(Vector3.ONE)*scale
+	for i in 3:
+		PhysicsServer3D.generic_6dof_joint_set_param(hinge,i,PhysicsServer3D.G6DOF_JOINT_ANGULAR_MOTOR_FORCE_LIMIT,cap*(scale if scale>0 else 1.))
+		PhysicsServer3D.generic_6dof_joint_set_param(hinge,i,PhysicsServer3D.G6DOF_JOINT_ANGULAR_MOTOR_TARGET_VELOCITY,omega[i])
+	return live.get_euler(EULER_ORDER_ZXY)*180./PI

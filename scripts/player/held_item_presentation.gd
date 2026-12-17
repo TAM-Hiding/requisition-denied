@@ -160,8 +160,7 @@ func pose_origin_camera() -> Vector3:
 	var base := actor.camera.to_local(anchor.global_position)
 	var normal := base + profile.lowered_offset * pose_blend
 	if item is FasteningTool:
-		var aim := Vector3(0, -FasteningTool.REAR_SIGHT_TIP.y, -0.48)
-		return Vector3(0.27, -0.25, -0.56).lerp(aim, aim_blend)
+		return FasteningTool.sight_pose(aim_blend)
 	if item.definition.grip == null or not item.definition.grip.camera_aligned:
 		return normal
 	var grip := WorkshopEquipmentVisual.grip_center(item)
@@ -308,7 +307,7 @@ func update_pose(delta: float) -> void:
 	var speed: float = profile.pose_transition_speed if profile != null else 8.0
 	var target := 1.0 if requested_pose == Pose.LOWERED else 0.0
 	pose_blend = lerpf(pose_blend, target, 1.0 - exp(-speed * maxf(0, delta)))
-	aim_blend = move_toward(aim_blend, 1.0 if aim_requested else 0.0, maxf(0.0, delta) * 8.0)
+	aim_blend = FasteningTool.sight_blend(aim_blend, aim_requested, delta)
 	if absf(pose_blend - target) < 0.0001:
 		pose_blend = target
 	if not is_instance_valid(item) or item.state != InteractableObject.State.HELD:

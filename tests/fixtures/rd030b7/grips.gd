@@ -116,7 +116,7 @@ func carry(f: Node,vc: VehicleModule) -> void:
 	for i in 145: await physics_frame
 	key(view,KEY_J,false)
 	var rig: Dictionary = pilot.arm.get_meta(&"oem_rig")
-	check(is_equal_approx(rig.targets[0],OemLimbs.limits(pilot.arm.stage,true,0).x) and pilot.status.ends_with("limit"),"Jog stops at actual travel limit")
+	check(is_equal_approx(rig.targets[0],OemLimbs.span(rig,pilot.arm.stage,0).x) and pilot.status.ends_with("limit"),"Jog stops at actual travel limit")
 	var stock := specimen(f,palm.global_transform.translated_local(Vector3.UP*.068))
 	key(view,KEY_G)
 	await physics_frame
@@ -145,7 +145,7 @@ func limits(f: Node,view: OemOptics) -> void:
 		view.camera.look_at(part.global_position)
 		key(view,KEY_G)
 		await physics_frame
-		check(not pilot.held and pilot.status.begins_with("Out of plane" if off_plane else "Out of reach"),"Reject unreachable target · "+pilot.status)
+		check(not pilot.held and pilot.status.begins_with("Out of reach"),"Reject unreachable target · "+pilot.status)
 		part.queue_free()
 		await physics_frame
 	# Camera sees the back plate, the jaw faces a different surface first.

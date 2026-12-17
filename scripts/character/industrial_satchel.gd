@@ -39,21 +39,15 @@ func _ready() -> void:
 	var strap := StandardMaterial3D.new()
 	strap.albedo_color = Color("#303c3d")
 	strap.roughness = 0.85
-	var trim := StandardMaterial3D.new()
-	trim.albedo_color = Color("#9e8c57")
-	trim.metallic = 0.5
-	add_box(shell, Vector3(0.62, 0.39, SHELL_DEPTH), Vector3.ZERO, fabric)
-	add_box(shell, Vector3(0.63, 0.10, 0.035), Vector3(0, 0.155, 0.132), fabric)
-	for x in [-0.21, 0.21]:
-		add_box(shell, Vector3(0.04, 0.4, 0.027), Vector3(x, 0, 0.137), strap)
-		add_box(shell, Vector3(0.056, 0.034, 0.02), Vector3(x, 0.05, 0.156), trim)
+	add_box(shell, Vector3(0.57, 0.36, SHELL_DEPTH), Vector3.ZERO, fabric)
+	preload("res://scripts/character/equipment_trim.gd").new().satchel(shell)
 
 	shoulder_strap.name = "ShoulderStrap"
 	add_child(shoulder_strap)
 	for segment in STRAP_NORMALS.size():
 		add_box(shoulder_strap, Vector3(STRAP_WIDTH, 1, STRAP_THICKNESS), Vector3.ZERO, strap)
 	align_shoulder_strap()
-	add_box(shell, Vector3(0.22, 0.07, 0.012), Vector3(0, -0.05, 0.132), strap)
+	preload("res://scripts/character/equipment_trim.gd").new().slider(shoulder_strap.get_child(6))
 	bind_container.call_deferred()
 
 func align_shoulder_strap() -> void:

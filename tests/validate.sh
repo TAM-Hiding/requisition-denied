@@ -217,3 +217,13 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/wr
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/motion.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/shoes.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/carrier.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/custom.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/equip.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/inventory.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/legacy.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/otis.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/service.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/spatial.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/aim.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/reach.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/hands.gd

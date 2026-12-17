@@ -3,6 +3,11 @@ extends CanvasLayer
 signal opening
 signal search_requested(item: InteractableObject)
 var actor: OtisController
+var construct_pilot: OemPilot
+var mounted := preload("res://scripts/inventory/mounted_provider.gd").new()
+var title: Label
+var headers: HBoxContainer
+var footer: Label
 var active := false
 var panel: PanelContainer
 var preview: InventoryPreview
@@ -48,7 +53,7 @@ func _ready() -> void:
 	margin.add_child(content)
 	var header := HBoxContainer.new()
 	content.add_child(header)
-	var title := label("PERSONNEL STORAGE  /  OTIS", 22)
+	title = label("PERSONNEL STORAGE  /  OTIS", 22)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var close := Button.new()
@@ -67,7 +72,10 @@ func _ready() -> void:
 	slot_button = Button.new()
 	slot_button.custom_minimum_size = Vector2(210, 64)
 	slot_button.gui_input.connect(func(event: InputEvent) -> void:
-		entry_input(event, actor.equipment.held_item()))
+		if construct_pilot:
+			mounted.inspect_hand(event)
+		else:
+			entry_input(event, actor.equipment.held_item()))
 	left.add_child(slot_button)
 	slot_button.set_drag_forwarding(held_drag, Callable(), Callable())
 	load_label = label("", 15)
@@ -97,7 +105,7 @@ func _ready() -> void:
 	belt_panel = WorkshopEquipmentPanel.new()
 	belt_panel.screen = self
 	right.add_child(belt_panel)
-	var headers := HBoxContainer.new()
+	headers = HBoxContainer.new()
 	right.add_child(headers)
 	var satchel_header := label("SATCHEL", 17)
 	satchel_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -161,7 +169,9 @@ func _ready() -> void:
 	set_grid_expanded(false)
 	feedback = label("Right-click an entry for available actions.", 15)
 	content.add_child(feedback)
-	content.add_child(label("PERSONAL STORAGE IS A PRIVILEGE. CONTAINER RATINGS ARE ENFORCED.", 12))
+	footer = label("", 12)
+	content.add_child(footer)
+	configure_body(false)
 	popup = PopupMenu.new()
 	popup.id_pressed.connect(perform_action)
 	add_child(popup)
@@ -190,6 +200,39 @@ static func label(text: String, size: int) -> Label:
 	result.add_theme_color_override("font_color", Color("#c9d8d4"))
 	return result
 
+func configure_body(machine: bool) -> void:
+	title.text = "MOUNTED EQUIPMENT" if machine else "PERSONNEL STORAGE  /  OTIS"
+	footer.text = "Drag a slot heading onto another to exchange shortcuts.   1  Hands    2–6  Draw" if machine else "PERSONAL STORAGE IS A PRIVILEGE. CONTAINER RATINGS ARE ENFORCED."
+	for control: Control in [_preview_column, belt_panel, headers, collapse]:
+		control.visible = not machine
+	if machine:
+		bag_panel.hide()
+		slot_button.set_drag_forwarding(mounted.drag_hand, mounted.can_drop, mounted.drop)
+	else:
+		slot_button.set_drag_forwarding(held_drag, Callable(), Callable())
+	grid.columns = 2 if machine else 3
+	set_grid_expanded(machine)
+	selected = null
+	details.text = "Select an item to inspect its storage record."
+	feedback.text = "Drag items between slots or to the active hand." if machine else "Right-click an entry for available actions."
+
+func show_construct(pilot: OemPilot, hud: Control) -> void:
+	if active or not is_instance_valid(pilot.control):
+		return
+	pilot.pause_input()
+	construct_pilot = pilot
+	pilot.loadout.visible = true
+	pilot.loadout._swap = 0
+	_hud = hud
+	opening.emit()
+	previous_mouse_mode = Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	active = true
+	configure_body(true)
+	panel.show()
+	hud.hide()
+	mounted.open(self, pilot)
+
 func show_inventory(hud: Control) -> bool:
 	if active or not actor.controls_enabled or actor.equipment.dumping or _dump_sequence:
 		return false
@@ -214,6 +257,17 @@ func hide_inventory(force := false) -> void:
 		return
 	if not active:
 		return
+	if get_viewport().gui_is_dragging():
+		get_viewport().gui_cancel_drag()
+	if construct_pilot:
+		mounted.close()
+		construct_pilot = null
+		configure_body(false)
+		active = false
+		panel.hide()
+		_hud.show()
+		Input.mouse_mode = previous_mouse_mode
+		return
 	bag.close()
 	bag_panel.hide()
 	_preview_column.show()
@@ -233,6 +287,16 @@ func hide_inventory(force := false) -> void:
 
 func route(event: InputEvent) -> void:
 	if not active:
+		return
+	if construct_pilot:
+		construct_pilot.optics._inputs.capture(event)
+		if event.is_action_pressed("inventory_toggle") or event.is_action_pressed("ui_cancel"):
+			hide_inventory()
+		elif event is InputEventKey and event.pressed and not event.echo:
+			mounted.key(event)
+		elif event is InputEventMouse:
+			return # Let Control handle clicks and drag-and-drop.
+		get_viewport().set_input_as_handled()
 		return
 	if _dump_sequence:
 		get_viewport().set_input_as_handled()
@@ -274,6 +338,9 @@ func route(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
+	if construct_pilot:
+		mounted.sync()
+		return
 	if active:
 		preview.pivot.rotation.y += (float(turn_right) - float(turn_left)) * delta * 1.6
 		if not get_viewport().gui_is_dragging() or not satchel_surface.get_global_rect().has_point(satchel_surface.get_global_mouse_position()):
@@ -333,6 +400,7 @@ func grid_drag(_at: Vector2, item: InteractableObject, button: Button) -> Varian
 	return start_item_drag(item, button)
 
 func can_drop_satchel(_at: Vector2, data: Variant) -> bool:
+	if construct_pilot: return false
 	var item := drag_item(data)
 	if item == null:
 		return false
@@ -342,6 +410,7 @@ func can_drop_satchel(_at: Vector2, data: Variant) -> bool:
 	return issue.is_empty()
 
 func drop_satchel(_at: Vector2, data: Variant) -> void:
+	if construct_pilot: return
 	var item := drag_item(data)
 	if item != null:
 		transfer_finished.call_deferred(actor.equipment.workshop.to_satchel(item))
@@ -362,7 +431,7 @@ func save_checkpoint() -> void:
 
 func select_item(item: InteractableObject) -> void:
 	selected = item
-	bag.selected = item
+	if not construct_pilot: bag.selected = item
 	if bag.active:
 		bag.interior.selected = item if bag.container.contains(item) else null
 		bag.interior.highlight()
@@ -381,6 +450,9 @@ func select_item(item: InteractableObject) -> void:
 				details.text += "\n%s  %s" % [key, str(item.definition.properties[key]).left(100)]
 
 func refresh() -> void:
+	if construct_pilot:
+		mounted.sync()
+		return
 	var reopen := bag.active
 	if reopen:
 		bag.close()
@@ -399,26 +471,10 @@ func refresh() -> void:
 		grid.remove_child(child)
 		child.queue_free()
 	for item in container.items():
-		var button := Button.new()
-		button.custom_minimum_size = Vector2(98, 77)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.tooltip_text = "%s · %.2f kg" % [item.definition.display_name, item.mass]
-		button.add_theme_stylebox_override("normal", style(Color("#243439")))
+		var button := item_tile(item)
 		button.gui_input.connect(entry_input.bind(item))
 		button.set_drag_forwarding(grid_drag.bind(item, button), can_drop_satchel, drop_satchel)
 		grid.add_child(button)
-		var glyph := EquipmentGlyph.new()
-		glyph.item = item
-		glyph.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		glyph.offset_bottom = 42
-		button.add_child(glyph)
-		var name_label := label(item.definition.display_name, 11)
-		name_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		name_label.offset_top = 43
-		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(name_label)
 	preview.refresh(actor)
 	belt_panel.refresh()
 	if reopen:
@@ -426,6 +482,26 @@ func refresh() -> void:
 		var issue := bag.open()
 		if not issue.is_empty():
 			feedback.text = issue
+
+func item_tile(item: InteractableObject) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(98, 77)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.tooltip_text = "%s · %.2f kg" % [item.definition.display_name, item.mass]
+	button.add_theme_stylebox_override("normal", style(Color("#243439")))
+	var glyph := EquipmentGlyph.new()
+	glyph.item = item
+	glyph.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	glyph.offset_bottom = 42
+	button.add_child(glyph)
+	var name_label := label(item.definition.display_name, 11)
+	name_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	name_label.offset_top = 43
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(name_label)
+	return button
 
 func entry_input(event: InputEvent, item: InteractableObject) -> void:
 	if not event is InputEventMouseButton or not event.pressed or not is_instance_valid(item):
