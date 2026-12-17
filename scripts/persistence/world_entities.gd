@@ -229,8 +229,8 @@ static func capture(facility: Node) -> Dictionary:
 		if row.definition == "equip_rack":
 			row.ammo = {"grade":0,"rounds":[],"reserve":rounds(item,item.rounds)}
 		if item is FasteningTool:
-			row.ammo = {"grade":item.grade_index, "rounds":rounds(item, item.rounds), "reserve":rounds(item, item.recovered),
-				"behavior":item.removal_behavior, "seconds":item.removal_seconds,
+			row.ammo = {"grade":item.grade_index, "rounds":rounds(item, item.rounds), "reserve":rounds(item, item.recovered)}
+			row.removal = {"behavior":item.removal_behavior, "seconds":item.removal_seconds,
 				"removing":item.removing and item.removal_behavior!="Hold", "remaining":item.removal_remaining}
 		data.records[id] = row
 	for id in known:
@@ -417,6 +417,11 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			if row.definition=="equip_rack": restore_ammo(body,row.ammo)
 		elif body is FasteningTool:
 			restore_ammo(body, row.ammo)
+			if row.has("removal"):
+				var mode: Dictionary = row.removal
+				body.configure_removal(mode.behavior,mode.seconds)
+				body.removing = mode.removing and mode.behavior!="Hold"
+				body.removal_remaining = mode.remaining
 		if PhysicalContainer.contents_of(body) == null and not body is WorkshopWearable:
 			body.mass = body.definition.mass_kg if body.has_meta(&"oem_rig") else row.mass
 	var children := {}
@@ -513,10 +518,6 @@ static func restore_ammo(tool: InteractableObject, ammo: Dictionary) -> void:
 	if not rack:
 		tool.recovered.clear()
 		tool.grade_index = int(ammo.grade)
-		if ammo.has("behavior"):
-			tool.configure_removal(ammo.behavior,ammo.seconds)
-			tool.removing = ammo.removing and ammo.behavior!="Hold"
-			tool.removal_remaining = ammo.remaining
 	for group in ["rounds","reserve"]:
 		for entry in ammo[group]:
 			var bolt := InstalledFastener.new()
