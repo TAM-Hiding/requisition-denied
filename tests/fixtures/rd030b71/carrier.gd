@@ -20,8 +20,8 @@ func run() -> void:
 	panel.select_stock(12)
 	panel.dispense_button.pressed.emit()
 	print("Hall M · ",panel.feedback.text," · ",parts.size())
-	check(parts.size()==19,"Service carrier delivery")
-	if parts.size()==19: await play()
+	check(parts.size()==28,"Service carrier delivery")
+	if parts.size()==28: await play()
 	world.queue_free()
 	await process_frame
 	if not saved.is_empty(): await restore()
@@ -78,6 +78,20 @@ func pilot_from_menu(machine: Dictionary) -> bool:
 	check(world.optics.pilot.control==machine.cluster,"Pilot")
 	return world.optics.pilot.control==machine.cluster
 
+## Feed actual mouse events with the angular error in the current view.
+func point_at(point: Vector3) -> void:
+	var camera: Camera3D = world.optics.camera
+	for pass_id in 4:
+		var dir := camera.to_local(point).normalized()
+		var correction := Vector2(atan2(dir.x,-dir.z),-asin(dir.y))
+		if correction.length()<.0004: break
+		var motion := InputEventMouseMotion.new()
+		motion.relative = correction / world.optics.actor.mouse_sensitivity
+		if world.optics.pilot.tool.aiming: motion.relative /= .68
+		motion.screen_relative = motion.relative
+		root.push_input(motion,true)
+		for i in 12: await physics_frame
+
 func play() -> void:
 	for i in 120: await physics_frame
 	var dock := parts[11] as PhysicalContainer
@@ -91,11 +105,8 @@ func play() -> void:
 	var previous := actor.equipment.held_item()
 	var belt := actor.equipment.workshop.belt
 	for i in 30: await physics_frame
-	var motion := InputEventMouseMotion.new()
-	motion.relative = Vector2(20,49)
-	motion.screen_relative = motion.relative
-	root.push_input(motion,true)
-	for i in 24: await physics_frame
+	var mark := parts[14].to_global(Vector3(.285,.009,0))
+	await point_at(mark)
 	tap(KEY_E)
 	for i in 6: await physics_frame
 	print("Inspect ",pilot.readout()," aim ",world.optics.aim_hit(8.))
@@ -104,23 +115,37 @@ func play() -> void:
 	for i in 5: await physics_frame
 	var ui: Node = world.get_node("InteractionUI")
 	check(pilot.loadout.visible,"T opens machine storage")
-	check(ui.mounted.sheet.visible and ui.mounted.row.get_child_count()==1,"Visible sheet and hotbar")
+	check(ui.inventory.active and ui.inventory.panel.visible and ui.inventory.construct_pilot==pilot and ui.mounted.row.get_child_count()==2,"Stock inventory and hands plus dock hotbar")
 	check(pilot.loadout.mounted_slots==[dock],"Only dock contributes an item slot")
 	tap(KEY_T)
+	for i in 4: await physics_frame
+	check(dock.storage.items().is_empty() and tool.storage_owner==null,"Empty dock and loose red gun")
+	await point_at(tool.global_position)
+	tap(KEY_E)
+	for i in 25: await physics_frame
+	check(pilot.equipped==tool,"E equips the loose tool · "+pilot.readout())
+	if pilot.equipped!=tool: return
+	await point_at(mark)
+	for i in 65: await physics_frame
 	tap(KEY_1)
+	for i in 12: await physics_frame
+	check(dock.storage.items()==[tool] and not pilot.held,"1 stores the same tool")
+	var loaded: Dictionary = world.machines.describe(parts[0])
+	tap(KEY_2)
 	for i in 60: await physics_frame
-	check(pilot.held==tool and tool.state==InteractableObject.State.WORLD and not tool.freeze and dock.storage.items().is_empty(),"Draw from dock · "+pilot.readout())
-	if pilot.held!=tool: return
+	check(pilot.equipped==tool and tool.state==InteractableObject.State.WORLD and not tool.freeze and dock.storage.items().is_empty(),"Draw from dock · "+pilot.readout())
+	if pilot.equipped!=tool: return
 	var empty: Dictionary = world.machines.describe(parts[0])
-	print("Mass stowed ",machine.mass_kg," drawn ",empty.mass_kg)
-	check(absf(machine.mass_kg-empty.mass_kg-tool.mass)<.001,"Item mass exactly once")
+	print("Mass stowed ",loaded.mass_kg," drawn ",empty.mass_kg)
+	check(absf(loaded.mass_kg-empty.mass_kg-tool.mass)<.001,"Item mass exactly once")
+	await point_at(mark)
 	mouse(MOUSE_BUTTON_RIGHT,true)
-	for i in 10: await physics_frame
+	for i in 90: await physics_frame
 	check(pilot.tool.aiming,"RMB sight")
 	var shot: InstalledFastener = tool.rounds.back()
 	mouse(MOUSE_BUTTON_LEFT,true)
 	mouse(MOUSE_BUTTON_LEFT,false)
-	for i in 8: await physics_frame
+	for i in 24: await physics_frame
 	var joint := graph.between(parts[14],parts[15])
 	print("Install ",pilot.readout()," joint ",joint)
 	check(joint!=null and shot in joint.bolts and tool.rounds.size()==19,"Fire the real round into plate pair")
@@ -141,7 +166,7 @@ func play() -> void:
 	tap(KEY_1)
 	for i in 45: await physics_frame
 	check(not pilot.held and tool.storage_owner==dock.storage and dock.storage.items()==[tool],"Restow · "+pilot.readout())
-	check(absf(world.machines.describe(parts[0]).mass_kg-machine.mass_kg)<.001,"Restore loaded mass")
+	check(absf(world.machines.describe(parts[0]).mass_kg-loaded.mass_kg)<.001,"Restore loaded mass")
 	check(actor.equipment.held_item()==previous and actor.equipment.workshop.belt==belt and world.bolt_tool!=tool,"No Otis equipment transfer")
 	var start: Vector3 = machine.root.global_position
 	press(KEY_S,true)
@@ -214,18 +239,23 @@ func access(fresh: Node,dock: PhysicalContainer,tool: FasteningTool) -> void:
 	for i in 3: await physics_frame
 	check(pilot.loadout.mounted_slots==[extra,dock],"Slot reassignment follows hardware")
 	tap(KEY_1)
-	for i in 130: await physics_frame
-	check(not pilot.held and extra.storage.contains(spare),"Unreachable tool stays secured")
-	print("Back slot ",pilot.readout())
+	for i in 6: await physics_frame
+	check(not pilot.held and extra.storage.contains(spare),"Hands key stays empty")
 	tap(KEY_2)
-	for i in 55: await physics_frame
-	check(pilot.held==tool,"Reassigned primary dock still draws")
+	for i in 35: await physics_frame
+	check(pilot.equipped==spare and dock.storage.contains(tool),"Reassigned rear slot draws outside arm reach")
 	tap(KEY_1)
+	for i in 35: await physics_frame
+	check(extra.storage.contains(spare) and not pilot.held,"Return to rear socket")
+	tap(KEY_3)
+	for i in 55: await physics_frame
+	check(pilot.equipped==tool,"Reassigned primary dock still draws")
+	pilot.loadout.stow(extra)
 	for i in 3: await physics_frame
-	check(pilot.held==tool and extra.storage.items()==[spare] and not pilot.loadout.working(pilot.arm),"Full dock refuses second tool without displacing occupant")
-	tap(KEY_2)
+	check(pilot.equipped==tool and extra.storage.items()==[spare] and not pilot.loadout.working(pilot.arm),"Full dock refuses second tool without displacing occupant")
+	tap(KEY_1)
 	for i in 50: await physics_frame
-	check(dock.storage.contains(tool),"Reassigned hotkey returns tool to original dock")
+	check(dock.storage.contains(tool),"Hands returns tool to original dock")
 	check(graph.remove(bolt),"Detach loaded rear dock")
 	for i in 4: await physics_frame
 	check(pilot.loadout.mounted_slots==[dock] and extra.storage.contains(spare),"Detached inventory stays with physical dock")
@@ -237,15 +267,15 @@ func access(fresh: Node,dock: PhysicalContainer,tool: FasteningTool) -> void:
 	blocker.shape = shape
 	wall.add_child(blocker)
 	fresh.add_child(wall)
-	wall.global_transform = dock.global_transform.translated_local(Vector3.UP*.165)
+	wall.global_transform = pilot.gun.grip_pose()
 	graph.sync_body_transform(wall)
-	tap(KEY_1)
+	tap(KEY_2)
 	for i in 70: await physics_frame
 	check(not pilot.held and dock.storage.contains(tool),"Blocked draw keeps exact identity")
 	print("Blocked ",pilot.readout())
 	wall.queue_free()
 	for i in 5: await physics_frame
-	tap(KEY_1)
+	tap(KEY_2)
 	for i in 60: await physics_frame
 	check(pilot.held==tool,"Restored tool remains drawable "+pilot.readout())
 	if pilot.held!=tool: return
@@ -259,21 +289,49 @@ func access(fresh: Node,dock: PhysicalContainer,tool: FasteningTool) -> void:
 	for i in 8: await physics_frame
 	check(not fresh.optics.active() and not pilot.held and tool.storage_owner==null and tool.state==InteractableObject.State.WORLD,"Power loss returns free tool to world")
 
-	var second := preload("res://scripts/scrap/service_carrier.gd").new().order(supply)
-	check(second.ok,"Second carrier alongside first")
+	# A second full firing lane would not fit beside the first. Build a
+	# shorter cart with its own rotated cartridge and a bare rear deck.
+	var plan := OemPlatform.preview(14)
+	var stock := {}
+	for entry in supply.catalog: stock[entry.recipe] = entry
+	plan[5].pose.origin = Vector3(-.228,VehicleReference.MODULE_Y,.040)
+	plan[6].pose.origin = Vector3(.237,VehicleReference.MODULE_Y,.040)
+	plan[7].pose.basis = Basis(Vector3.UP,deg_to_rad(166.))
+	plan[7].pose.origin.z = -.110
+	var y := VehicleReference.DECK_Y
+	plan.append({"entry":stock.flat_bar_650mm,
+		"pose":Transform3D(Basis(Vector3.BACK,Vector3.RIGHT,Vector3.UP),Vector3(.048,y-.018,.21)),
+		"bolt":Vector3(-.05,0,-.017),"drill":Vector3.BACK})
+	plan.append({"entry":stock.flat_plate_750mm,"pose":Transform3D(Basis.IDENTITY,Vector3(0,y,.43)),
+		"bolt":Vector3(.048,.018,0),"backing":9})
+	var second := OemPlatform.assemble_plan(supply,plan,AABB(Vector3(-.55,0,-1.21),Vector3(1.10,1.1,1.91)),[PI/2,-PI/2])
+	check(second.ok,"Second carrier alongside first "+second.error)
 	if not second.ok: return
+	var bare: Dictionary = fresh.machines.describe(second.parts[0])
+	# Fixture setup moves only the loose loaded socket. Use an ordinary
+	# fastener and the original tool, never inject inventory into cart 2.
+	extra.global_transform = second.parts[10].global_transform.translated_local(Vector3(.22,.019,.015))
+	extra.linear_velocity = Vector3.ZERO
+	extra.angular_velocity = Vector3.ZERO
+	graph.sync_body_transform(extra)
+	issue = graph.install(bolt,extra.to_global(Vector3(0,.019,.105)),-extra.global_basis.y,.1)
+	check(issue.is_empty(),"Remount loaded rear dock "+issue)
 	for i in 45: await physics_frame
 	var other: Dictionary = fresh.machines.describe(second.parts[0])
+	check(absf(other.mass_kg-bare.mass_kg-extra.definition.mass_kg-spare.mass)<.001,"Socket and contents add their mass once")
 	check(fresh.robotics.act(other.cluster,&"pilot_machine").is_empty(),"Independent second control")
 	for i in 6: await physics_frame
-	check(pilot.loadout.mounted_slots==[second.parts[11]],"No shared hotkeys across machines")
-	tap(KEY_1)
+	check(pilot.loadout.mounted_slots==[extra],"No shared hotkeys across machines")
+	tap(KEY_2)
 	for i in 60: await physics_frame
-	check(pilot.held==second.parts[13] and extra.storage.contains(spare) and tool.storage_owner==null,"Only second machine draws its own tool")
+	check(pilot.equipped==spare and extra.storage.items().is_empty() and tool.storage_owner==null,"Only second machine draws its own tool")
+	tap(KEY_1)
+	for i in 15: await physics_frame
+	check(extra.storage.items()==[spare] and not pilot.held,"Second machine stores its own tool")
 	tap(KEY_ESCAPE)
 
 func swap_slots() -> void:
-	for code in [KEY_1,KEY_2]:
+	for code in [KEY_2,KEY_3]:
 		var event := InputEventKey.new()
 		event.physical_keycode = code
 		event.shift_pressed = true

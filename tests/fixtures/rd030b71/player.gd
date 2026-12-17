@@ -43,7 +43,12 @@ func physical(frame: Frame,kit: Dictionary) -> void:
 	for i in 65: await physics_frame
 	check(not pilot.engineering and world.optics.camera_relative,"Player defaults")
 	tap(KEY_T)
-	check(pilot.loadout.visible and not world.get_node("InteractionUI").inventory.active,"T stays on robot")
+	var screen: InventoryScreen = world.get_node("InteractionUI").inventory
+	check(pilot.loadout.visible and screen.active and screen.construct_pilot==pilot and screen.grid.get_child_count()==0,"T opens empty robot inventory")
+	check(not screen.belt_panel.visible and not screen.bag.active and not screen._preview_column.visible,"No Otis equipment or silhouette")
+	tap(KEY_ESCAPE)
+	check(not screen.active and pilot.control==machine.cluster,"Escape closes inventory first")
+	tap(KEY_T)
 	tap(KEY_1)
 	tap(KEY_0)
 	tap(KEY_T)

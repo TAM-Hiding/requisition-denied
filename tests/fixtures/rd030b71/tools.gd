@@ -67,8 +67,26 @@ func bench() -> void:
 	if pilot.held!=tool: return
 	var serial := tool.rounds.back() as InstalledFastener
 	click(MOUSE_BUTTON_RIGHT,true)
+	click(MOUSE_BUTTON_LEFT,true)
+	click(MOUSE_BUTTON_LEFT,false)
+	click(MOUSE_BUTTON_RIGHT,false)
+	press(KEY_V)
+	await physics_frame
+	check(not pilot.tool.aiming and pilot.equipped==null and tool.grade_index==0 and tool.rounds.size()==20,"Loose cargo cannot operate")
+	press(KEY_E)
+	for i in 8: await physics_frame
+	check(pilot.equipped==tool and not pilot.grips[pilot.arm].held,"E replaces cargo grip "+pilot.readout())
+	if pilot.equipped!=tool: return
+	click(MOUSE_BUTTON_RIGHT,true)
 	await physics_frame
 	check(pilot.tool.aiming,"RMB sights")
+	for step in 4:
+		var direction: Vector3 = world.optics.camera.to_local(plates[0].global_position).normalized()
+		var motion := InputEventMouseMotion.new()
+		motion.relative = Vector2(atan2(direction.x,-direction.z),-asin(direction.y))/(world.optics.actor.mouse_sensitivity*world.optics._aim_scale())
+		world.optics.route(motion)
+		for i in 20: await physics_frame
+	check(pilot.tool._hint=="Ready to install","Reach through the active sight")
 	click(MOUSE_BUTTON_LEFT,true)
 	click(MOUSE_BUTTON_LEFT,false)
 	for i in 3: await physics_frame
@@ -79,6 +97,7 @@ func bench() -> void:
 	check(tool.rounds.size()==19,"B cannot conjure rounds on bare bench")
 	press(KEY_R)
 	await physics_frame
+	for i in 20: await physics_frame
 	check(tool.removing and is_zero_approx(pilot.yaw),"R changes mode without turning")
 	click(MOUSE_BUTTON_LEFT,true)
 	click(MOUSE_BUTTON_LEFT,false)
@@ -98,7 +117,7 @@ func bench() -> void:
 	check(tool.grade_index==0 and not pilot.held,"Cancel pending actions on deselect")
 	for i in 2: press(KEY_TAB)
 	check(pilot.held==tool,"Re-select carrying arm")
-	press(KEY_G)
+	press(KEY_X)
 	await physics_frame
-	check(tool.state==InteractableObject.State.WORLD and not tool.freeze and not pilot.held,"G drops original tool")
+	check(tool.state==InteractableObject.State.WORLD and not tool.freeze and not pilot.held,"X drops original tool")
 	press(KEY_ESCAPE)

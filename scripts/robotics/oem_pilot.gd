@@ -13,13 +13,20 @@ var crouch := false
 var jump := false
 const Grip := preload("res://scripts/robotics/manipulator_grip.gd")
 var grips := {}
+const Gun := preload("res://scripts/robotics/equipped_gun.gd")
+const EXTRA := [[KEY_7,KEY_8],[KEY_9,KEY_0],[KEY_MINUS,KEY_EQUAL]]
+var guns := {}
+var gun: Gun:
+	get: return guns.get(arm) if is_instance_valid(arm) else null
+var equipped: FasteningTool:
+	get: return gun.item if gun and is_instance_valid(gun.item) else null
 var _draw_w := 0.0
 var _supply := 1.0
 var _selected: Grip
 var status: String:
 	get: return _selected.status if _selected else "No powered arm"
 var held: PhysicsBody3D:
-	get: return _selected.held if _selected and is_instance_valid(_selected.held) else null
+	get: return equipped if equipped else _selected.held if _selected and is_instance_valid(_selected.held) else null
 var aim_assist: bool:
 	get: return _selected != null and _selected.aim_assist
 var _aim_point: Vector3:
@@ -43,6 +50,7 @@ var _pull := 0.
 var _stroke := 0.
 var _arms: Array[VehicleModule] = []
 var _has_legs := false
+var _has_wheels := false
 var _linked := false
 
 func _init(host: Node) -> void:
@@ -66,33 +74,59 @@ func start(part: VehicleModule) -> String:
 func _refresh(machine: Dictionary) -> void:
 	_arms.clear()
 	_has_legs = machine.roles.has(&"leg")
+	_has_wheels = not machine.wheels.is_empty()
 	for part: VehicleModule in machine.roles.get(&"arm",[]):
 		if part.functional(): _arms.append(part)
 	_arms.sort_custom(func(a,b): return WorldEntities.id_for(a).naturalnocasecmp_to(WorldEntities.id_for(b)) < 0)
 	for part in grips.keys():
 		if not is_instance_valid(part) or part not in _arms:
+			guns[part].release()
+			guns.erase(part)
 			grips[part].disconnect_arm()
 			grips.erase(part)
 	for part in _arms:
+		if not guns.has(part): guns[part] = Gun.new(part)
 		if not grips.has(part): grips[part] = Grip.new(part,optics)
 	if arm not in _arms: _select(0)
 
 func _select(index: int) -> void:
 	# Jog keys do not transfer to another arm. Existing joint targets,
 	# grips and assisted reach jobs remain owned by their cartridges.
-	for pair in PAIRS:
+	tool.clear()
+	loadout._cancel()
+	for pair in PAIRS+EXTRA:
 		for key in pair: _keys.erase(key)
 	arm = null if _arms.is_empty() else _arms[index%_arms.size()]
 	_selected = grips.get(arm)
 	_pending_g = -1
 	_rotating = false
 
+func pause_input() -> void:
+	_keys.clear()
+	move = Vector2.ZERO
+	yaw = 0.
+	boost = false
+	jump = false
+	crouch = false
+	_pending_g = -1
+	_rotating = false
+	_linked = false
+	_climbing = false
+	tool.clear()
+	loadout._cancel()
+	for grip in grips.values():
+		if not is_instance_valid(grip.held): grip.release()
+
 func clear() -> void:
+	var ui = optics.world.get_node_or_null("InteractionUI") if is_instance_valid(optics.world) else null
+	if ui and ui.inventory and ui.inventory.construct_pilot==self: ui.inventory.hide_inventory()
+	for hand in guns.values(): hand.release()
 	if is_instance_valid(control):
 		optics.world.vehicle_drive.clear_command(control)
 		optics.world.vehicle_drive.set_parking_brake(control,true)
 	control = null
 	for grip in grips.values(): grip.disconnect_arm()
+	guns.clear()
 	grips.clear()
 	_linked = false
 	_arms.clear()
@@ -137,6 +171,9 @@ func _grab() -> void:
 	if not _selected:
 		notify("No working arm")
 		return
+	if equipped:
+		notify("1 Stow · X Drop")
+		return
 	_selected.request(KEY_G,_precision)
 
 func _release_all() -> void:
@@ -169,10 +206,54 @@ func _toggle() -> void:
 		grip.aim_assist = false
 	notify("Engineering · manual joints" if engineering else "Player · aim and hold G")
 
+func authorized(machine: Dictionary) -> bool:
+	return is_instance_valid(control) and machine.cluster==control and machine.controlled and machine.oem_powered \
+		and machine.owner=="Remote pilot" and is_instance_valid(optics.selected) \
+		and optics.selected.functional() and optics.selected in machine.members
+
+# Idle arms draw no motor power. Check the next loaded tick before
+# removing a gun from storage or disturbing a physical cargo grip.
+func with_motor(machine: Dictionary,part: VehicleModule) -> Dictionary:
+	var loaded := machine.duplicate()
+	MachinePower.sample(loaded,1. / Engine.physics_ticks_per_second,part)
+	return loaded
+
+func _equip(item: FasteningTool) -> void:
+	var machine: Dictionary = optics.world.machines.describe(control)
+	if not authorized(machine):
+		notify("Pilot link unavailable")
+		return
+	for grip in grips.values():
+		if grip.held==item and grip!=_selected:
+			notify("Select the carrying arm first")
+			return
+	var issue := "No free powered arm · release a grip first"
+	var choices := _arms.duplicate()
+	if arm:
+		choices.erase(arm)
+		choices.push_front(arm)
+	for part in choices:
+		var grip: Grip = grips[part]
+		if guns[part].item or (grip.active() and grip.held!=item): continue
+		if _selected and _selected.held==item and grip!=_selected: continue
+		issue = guns[part].equip(item,with_motor(machine,part))
+		if not issue.is_empty(): continue
+		grip.release("Equipped")
+		_select(_arms.find(part))
+		notify("Uni-Bolt equipped · RMB Sight · 1 Stow · X Drop")
+		return
+	notify(issue)
+
 func _use() -> void:
+	if _selected and _selected.held is FasteningTool:
+		_equip(_selected.held)
+		return
 	var hit: Dictionary = optics.aim_hit(8.)
 	if not hit.is_empty() and hit.collider is PhysicsBody3D:
 		var member := FasteningSystem.logical_body(hit.collider,hit.shape)
+		if member is FasteningTool:
+			_equip(member)
+			return
 		if InteractionService.is_control(member):
 			if _selected and not held: _selected.request(KEY_E)
 			else: notify("Use an empty arm")
@@ -194,7 +275,9 @@ func route(event: InputEvent) -> void:
 	if event.is_echo(): return
 	# Releasing R may arrive after a tool took ownership of mode input.
 	if not event.is_pressed() and event.is_action("tool_mode_toggle"): _keys.erase(KEY_R)
-	if not engineering and tool.route(event,self): return
+	if not engineering and tool.route(event,self):
+		if event.is_action("tool_mode_toggle"): _keys.erase(KEY_R)
+		return
 	if event.is_action("precision_rotate"):
 		_rotating = event.is_pressed()
 		return
@@ -211,11 +294,18 @@ func route(event: InputEvent) -> void:
 			return
 		if key==KEY_T:
 			_pending_g = -1
-			loadout.toggle()
+			var ui = optics.world.get_node("InteractionUI")
+			ui.inventory.show_construct(self,ui.hud)
 			return
-		if key>=KEY_1 and key<=KEY_9:
+		if key==KEY_X and equipped:
+			tool.clear()
+			var issue := gun.drop()
+			notify(issue if issue else "Uni-Bolt released")
+			return
+		if key>=KEY_1 and key<=KEY_6:
 			_pending_g = -1
-			if shift: loadout.shift(key-KEY_0)
+			if key==KEY_1: loadout.stow()
+			elif shift: loadout.shift(key-KEY_0)
 			else: loadout.slot(Actions.digit(event))
 			return
 		_keys[key] = true
@@ -227,6 +317,11 @@ func route(event: InputEvent) -> void:
 			KEY_SPACE:
 				if not engineering and _has_support_grip(): _climbing = true
 				elif _has_legs: jump = true
+				elif _has_wheels:
+					for drive_key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_Q,KEY_R,KEY_LEFT,KEY_RIGHT]:
+						_keys.erase(drive_key)
+					if optics.world.vehicle_drive.set_parking_brake(control,true):
+						notify("Braking · move to release")
 				else: notify("Jump needs legs or a supporting grip")
 			KEY_ALT:
 				if not _has_legs: notify("No crouching joints")
@@ -240,7 +335,7 @@ func route(event: InputEvent) -> void:
 					if key==KEY_G and shift:
 						_release_all()
 						_linked = true
-					elif _selected: _selected.request(key)
+					elif _selected and not equipped: _selected.request(key)
 				elif key==KEY_G:
 					_precision = shift
 					if held: _grab()
@@ -303,28 +398,38 @@ func _jog(part: VehicleModule) -> Vector3:
 		if drive.z == 0.: drive.z = -.65*drive.y
 	return drive
 
+func _extra(part: VehicleModule) -> Vector3:
+	var axes := Vector3.ZERO
+	if engineering and part==arm:
+		for i in EXTRA.size(): axes[i] = _axis(EXTRA[i][0],EXTRA[i][1])
+	return axes
+
 func working(part: VehicleModule = null) -> bool:
 	if part == null: part = arm
-	return is_instance_valid(part) and grips.has(part) and (grips[part].active() or loadout.working(part) or not _jog(part).is_zero_approx())
+	if not is_instance_valid(part) or not grips.has(part): return false
+	var hand: Gun = guns[part]
+	return hand.returning() or is_instance_valid(hand.item) or grips[part].active() or loadout.working(part) \
+		or not _extra(part).is_zero_approx() or not _jog(part).is_zero_approx()
 
 func readout() -> String:
 	var text := status
 	if _selected:
-		text = "Arm %d/%d · %s" % [_arms.find(arm)+1,_arms.size(),_selected.readout()]
+		text = "Arm %d/%d · %s" % [_arms.find(arm)+1,_arms.size(),"Uni-Bolt · 1 Stow · X Drop" if equipped else _selected.readout()]
 		for i in _arms.size():
 			var other: Grip = grips[_arms[i]]
-			if other != _selected and other.active():
+			if other != _selected and guns[_arms[i]].item: text += " · #%d Uni-Bolt" % [i+1]
+			elif other != _selected and other.active():
 				text += " · #%d %s" % [i+1, "%.0f N" % other.load_n if other.held else "reach"]
 	text += " · %.0f W" % _draw_w
 	if _supply < .999: text += " · Limited %.0f%%" % (100. * _supply)
 	if _has_legs: text += "\n"+optics.world.robotics.gait.status
-	var equipped := "" if engineering else tool.readout(self)
-	if not equipped.is_empty(): text += "\n"+equipped
+	var detail := "7/8 Shoulder swing · 9/0 Wrist swing · -/= Roll" if engineering else tool.readout(self)
+	if not detail.is_empty(): text += "\n"+detail
 	if _notice_s>0.: text += "\n"+_notice
 	return text
 
 func tick(machine: Dictionary,scale: float,delta: float) -> void:
-	if not is_instance_valid(control) or machine.cluster != control or machine.owner != "Remote pilot" or not machine.controlled or not machine.oem_powered:
+	if not authorized(machine):
 		optics.finish()
 		return
 	_draw_w = machine.oem_w
@@ -340,5 +445,12 @@ func tick(machine: Dictionary,scale: float,delta: float) -> void:
 	_transfer(machine,delta)
 	for part in _arms:
 		var grip: Grip = grips[part]
-		grip.tick(machine,scale,delta,_jog(part),part==arm)
+		var issue: String = guns[part].tick(machine,scale,delta)
+		if issue:
+			if part==arm: tool.clear()
+			notify(issue)
+		var axes := _extra(part)
+		if not axes.is_zero_approx(): OemLimbs.extra(part,axes,delta*scale)
+		if not guns[part].item or engineering:
+			grip.tick(machine,scale,delta,_jog(part),part==arm)
 	tool.tick(self,machine,delta)

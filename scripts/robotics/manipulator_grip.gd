@@ -153,9 +153,9 @@ func tick(machine: Dictionary,scale: float,delta: float,jog: Vector3,selected: b
 		_action = 0
 		if rig.targets.is_empty():
 			for j in rig.angles.size():
-				var span := OemLimbs.limits(arm.stage,true,j)
+				var span := OemLimbs.span(rig,arm.stage,j)
 				rig.targets.append(clampf(rig.angles[j],span.x,span.y))
-		var limits := OemLimbs.limits(arm.stage,true,i)
+		var limits := OemLimbs.span(rig,arm.stage,i)
 		rig.targets[i] = clampf(rig.targets[i]+drive*scale*delta*55,limits.x,limits.y)
 		if not held:
 			status = "Joint %d · %.0f°" % [i+1,rig.targets[i]]
@@ -182,9 +182,6 @@ func tick(machine: Dictionary,scale: float,delta: float,jog: Vector3,selected: b
 				if _normal() and _aim_body in machine.roots:
 					release("Target joined own frame")
 					return
-				if _normal() and absf(arm.to_local(target).y-OemLimbs.anchor(arm.stage,true,0).origin.y) > (.052 if arm.stage==3 else .035):
-					release("Target left arm plane")
-					return
 				if not _normal(): _reach_pose(rig,target,scale,delta)
 				if not _contact(machine,palm,jaw,_aim_body):
 					if _normal(): _approach_surface(rig,target,scale,delta)
@@ -203,7 +200,7 @@ func tick(machine: Dictionary,scale: float,delta: float,jog: Vector3,selected: b
 			if absf(_carry.turn)>.0001:
 				if rig.targets.is_empty(): rig.targets = rig.angles.duplicate()
 				var step := clampf(_carry.turn,-scale*delta,scale*delta)
-				var limits := OemLimbs.limits(arm.stage,true,2)
+				var limits := OemLimbs.span(rig,arm.stage,2)
 				var next: float = rig.targets[2]+rad_to_deg(step)
 				rig.targets[2] = clampf(next,limits.x,limits.y)
 				_carry.turn -= step
@@ -241,17 +238,6 @@ func _target(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D) -> void:
 			status = "Item unavailable"
 			_action = 0
 			return
-	# A visible broad face may extend through the arm plane. Re-probe
-	# the projected point rather than treating empty space as contact.
-	var plane := arm.to_global(OemLimbs.anchor(arm.stage,true,0).origin)
-	var axis := arm.global_basis.y
-	var distance := axis.dot(hit.position-plane)
-	if absf(distance)>.01 and not hit.collider is FasteningTool:
-		var projected: Vector3 = hit.position-axis*distance
-		var ray := PhysicsRayQueryParameters3D.create(projected+hit.normal*.015,projected-hit.normal*.015,1|2,[jaw.get_rid()])
-		var surface := jaw.get_world_3d().direct_space_state.intersect_ray(ray)
-		if not surface.is_empty() and surface.collider==hit.collider and surface.shape==hit.shape:
-			hit.position = surface.position
 	_plan(hit)
 
 func _begin_reach(machine: Dictionary) -> void:
@@ -267,18 +253,13 @@ func _begin_reach(machine: Dictionary) -> void:
 	_plan(hit)
 
 func _plan(hit: Dictionary) -> void:
-	# The joint axes are parallel to the cartridge Y axis. Reject
-	# destinations far outside that slab before commanding any motion.
+	# Check the entire reach sphere before attempting any joint motion.
 	var rig: Dictionary = arm.get_meta(&"oem_rig")
 	var root := OemLimbs.anchor(arm.stage,true,0).origin
 	var displacement: Vector3 = arm.to_local(hit.position)-root
 	var radius := .084 if arm.stage == 3 else .052
 	var reach := radius*3.2
 	for length in rig.chain.lengths: reach += length
-	if absf(displacement.y) > radius*.5:
-		status = "Out of plane · reposition chassis"
-		_action = 0
-		return
 	if displacement.length() > reach:
 		status = "Out of reach · move closer"
 		_action = 0
@@ -294,15 +275,22 @@ func _plan(hit: Dictionary) -> void:
 ## known, giving a two-link solve with a single permitted elbow branch.
 func _approach_surface(rig: Dictionary,target: Vector3,scale: float,delta: float) -> void:
 	var goal := arm.to_local(target)-OemLimbs.anchor(arm.stage,true,0).origin
+	if absf(goal.y)>.01 or rig.has("swing"):
+		var approach: Vector3 = _aim_body.global_basis*_approach
+		var separation: Vector3 = target-rig.datum.global_position
+		var miss := separation.slide(approach)
+		var stand_off := clampf(miss.length()-.015,0.,.05)
+		_spatial_reach(rig,target-approach*stand_off,Vector3.UP*(.037 if arm.stage==3 else .026),approach)
+		return
 	var preferred := arm.global_basis.inverse()*(_aim_body.global_basis*_approach)
 	var hit := Vector2(goal.z,goal.x*rig.hand)
 	var approach := Vector2(preferred.z,preferred.x*rig.hand).angle()
 	var upper: float = rig.chain.lengths[0]
 	var lower: float = rig.chain.lengths[1]
 	var tip: float = rig.datum.position.y+(.037 if arm.stage==3 else .026)
-	var shoulder := OemLimbs.limits(arm.stage,true,0)
-	var elbow := OemLimbs.limits(arm.stage,true,1)
-	var wrist := OemLimbs.limits(arm.stage,true,2)
+	var shoulder := OemLimbs.span(rig,arm.stage,0)
+	var elbow := OemLimbs.span(rig,arm.stage,1)
+	var wrist := OemLimbs.span(rig,arm.stage,2)
 	var best := INF
 	var solution := Vector3.ZERO
 	var limits := shoulder+elbow+wrist
@@ -328,6 +316,9 @@ func _approach_surface(rig: Dictionary,target: Vector3,scale: float,delta: float
 ## Planar CCD uses the real mounting transforms and mechanical travel.
 ## No body is moved directly; only rate-limited servo setpoints are issued.
 func _reach_pose(rig: Dictionary, target: Vector3, scale: float, delta: float, contact := Vector3.UP*.015) -> void:
+	if rig.has("swing") or absf(arm.to_local(target).y-OemLimbs.anchor(arm.stage,true,0).origin.y)>.01:
+		_spatial_reach(rig,target,contact,rig.datum.global_basis.y)
+		return
 	var angles: Array = rig.angles.duplicate()
 	var axis := Vector3.FORWARD*float(rig.hand)
 	var local_target := arm.to_local(target)
@@ -344,11 +335,39 @@ func _reach_pose(rig: Dictionary, target: Vector3, scale: float, delta: float, c
 			var a := (pose*tip-pivot.origin).slide(hinge_axis)
 			var b := (local_target-pivot.origin).slide(hinge_axis)
 			if a.length_squared()<.000001 or b.length_squared()<.000001: continue
-			var limits := OemLimbs.limits(arm.stage,true,i)
+			var limits := OemLimbs.span(rig,arm.stage,i)
 			angles[i] = clampf(angles[i]+rad_to_deg(a.signed_angle_to(b,hinge_axis)),limits.x,limits.y)
 	if rig.targets.is_empty(): rig.targets = rig.angles.duplicate()
 	for i in angles.size():
 		rig.targets[i] = move_toward(rig.targets[i],angles[i],scale*delta*75.)
+
+# Search the arc between the surface approach and radial extension.
+# Score contact error first. No rays are extended to force a capture.
+func _spatial_reach(rig: Dictionary,target: Vector3,contact: Vector3,approach: Vector3) -> void:
+	var start: Basis = rig.datum.global_basis
+	var prior: Array = rig.angles.duplicate()
+	var swing: Vector3 = rig.get("actual_swing",Vector3.ZERO)
+	var radial := (target-arm.to_global(OemLimbs.anchor(arm.stage,true,0).origin)).normalized()
+	var best := INF
+	var chosen := Transform3D.IDENTITY
+	for i in 9:
+		var direction := approach.lerp(radial,i/8.).normalized()
+		if direction.is_zero_approx(): continue
+		var basis := Basis(Quaternion(start.y.normalized(),direction))*start
+		var goal := Transform3D(basis,target-basis*contact)
+		var cost := OemLimbs.direct(arm,goal)+.002*i
+		if cost<best:
+			best = cost
+			chosen = goal
+	if not is_finite(best): return
+	OemLimbs.direct(arm,chosen)
+	# Keep the tip behind the face until it is aligned. Limit lead on
+	# every axis together so the elbow cannot outrun a loaded shoulder.
+	var lead: float = (rig.swing-swing).length()
+	for i in 3: lead = maxf(lead,absf(rig.targets[i]-prior[i]))
+	var fraction := minf(1.,4./maxf(.001,lead))
+	for i in 3: rig.targets[i] = lerpf(prior[i],rig.targets[i],fraction)
+	rig.swing = swing.lerp(rig.swing,fraction).clamp(-OemLimbs.EXTRA_STOPS,OemLimbs.EXTRA_STOPS)
 
 func _contact(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D,expected: PhysicsBody3D = null) -> bool:
 	# Project only across the opening, along local tool approach. A
@@ -424,6 +443,8 @@ func _contact(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D,expected: Phys
 		# once the physical payload is secured.
 		var rig: Dictionary = arm.get_meta(&"oem_rig")
 		rig.targets = rig.angles.duplicate()
+		if rig.has("swing"):
+			rig.swing = rig.actual_swing.clamp(-OemLimbs.EXTRA_STOPS,OemLimbs.EXTRA_STOPS)
 	_anchor = held.to_local(hit.position)
 	_offset = palm.to_local(hit.position)
 	_contact_body = item
@@ -451,7 +472,7 @@ func _edge_available(hit: Dictionary,palm: Marker3D,jaw: RigidBody3D) -> bool:
 
 func _available(target: RigidBody3D) -> bool:
 	var graph: FasteningSystem = optics.world.fastening
-	return graph.usable_body(target) and not target.freeze and not graph.anchored(target) \
+	return not target.has_meta(&"equipped_arm") and graph.usable_body(target) and not target.freeze and not graph.anchored(target) \
 		and graph.assembly_available(target) and not target.has_meta(CraneRigging.ATTACHED_META)
 
 

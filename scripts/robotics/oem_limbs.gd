@@ -161,6 +161,9 @@ static func rebind(body: VehicleModule,graph: FasteningSystem) -> void:
 	for i in rig.joints.size():
 		var child: Link = rig.joints[i]
 		child.top_level = true
+		if rig.arm:
+			rig.graph = graph
+			if rig.has("swing"): _rotor(child,body.stage,graph)
 		# Reflected gearbox inertia keeps small, light links stable under load.
 		if not rig.arm:
 			child.inertia = Vector3.ONE * [0.065,0.5,3.5][body.stage-1] + child.attachment_inertia(graph)
@@ -168,9 +171,87 @@ static func rebind(body: VehicleModule,graph: FasteningSystem) -> void:
 		var relative := root.global_transform.affine_inverse()*previous.global_transform
 		child.mount = anchor(body.stage,rig.arm,i)
 		child.axis = _axis(rig)
-		child.range_deg = limits(body.stage,rig.arm,i)
+		child.range_deg = span(rig,body.stage,i)
 		child.bind_hinge(root,relative*child.mount)
+		if rig.has("swing") and i != 1: child.bind_spatial()
 		previous = child
+
+# The original three IDs also serve as the bodies for the spatial chain.
+# Widen the two bearings only on demand, keeping the service hinges and
+# their load paths intact on older builds until a spatial command arrives.
+const EXTRA_STOPS := Vector3(70,82,155)
+
+static func span(rig: Dictionary,tier: int,index: int) -> Vector2:
+	if rig.has("swing"):
+		if index==1: return limits(tier,true,index)
+		return Vector2(-80,80) if index==0 else Vector2(-125,125)
+	return limits(tier,rig.arm,index)
+
+# Reflected motor and reduction train inertia, with attached stock's
+# parallel-axis contribution. Without this a loaded jaw oscillates against
+# the small bearing's bare inertia, shaking the optical mount.
+static func _rotor(link: Link,tier: int,graph: FasteningSystem) -> void:
+	link.inertia = Vector3.ONE*(.13 if tier==2 else .72)+link.attachment_inertia(graph)
+
+static func _enable(rig: Dictionary) -> void:
+	if rig.has("swing"): return
+	rig.swing = Vector3.ZERO
+	rig.actual_swing = Vector3.ZERO
+	for i in 3:
+		var link: Link = rig.joints[i]
+		_rotor(link,link.get_meta(&"oem_cartridge").stage,rig.get("graph"))
+		if i==1: continue
+		link.range_deg = span(rig,0,i)
+		if link.hinge.is_valid(): link.bind_spatial()
+
+static func extra(arm: VehicleModule,axes: Vector3,delta: float) -> void:
+	if axes.is_zero_approx(): return
+	var rig: Dictionary = arm.get_meta(&"oem_rig")
+	_enable(rig)
+	if rig.targets.is_empty(): rig.targets = rig.angles.duplicate()
+	rig.swing = (rig.swing+axes*delta*55.).clamp(-EXTRA_STOPS,EXTRA_STOPS)
+
+static func home(arm: VehicleModule) -> void:
+	var rig: Dictionary = arm.get_meta(&"oem_rig")
+	if rig.has("swing"): rig.swing = Vector3.ZERO
+	rig.targets = rig.chain.neutral.duplicate()
+
+static func _bearing(rig: Dictionary,i: int,target: float) -> Basis:
+	var bend: float = rig.swing.x if i==0 else rig.swing.y
+	var roll: float = 0. if i==0 else rig.swing.z
+	return Basis.from_euler(Vector3(bend,roll,-target*rig.hand)*PI/180.,EULER_ORDER_ZXY)
+
+# Global GripCenter goal. The shoulder-local spar runs along Y, with
+# mirrored Z yaw and an X trunnion. At fixed elbow flexion the wrist
+# center traces a circle about shoulder X, then about shoulder Z.
+static func direct(arm: VehicleModule,goal: Transform3D,orientation := 1.) -> float:
+	var rig: Dictionary = arm.get_meta(&"oem_rig")
+	var frame := arm.global_transform*anchor(arm.stage,true,0)
+	var local := frame.affine_inverse()*goal
+	if not local.is_finite(): return INF
+	_enable(rig)
+	var a: float = rig.chain.lengths[0]
+	var b: float = rig.chain.lengths[1]
+	var tip: float = rig.datum.position.y
+	var h := float(rig.hand)
+	var point := local.origin
+	if orientation > 0.: point -= local.basis.y*tip
+	else: b += tip
+	var elbow := clampf(acos(clampf((point.length_squared()-a*a-b*b)/(2.*a*b),-1.,1.)),deg_to_rad(2.),deg_to_rad(82.))
+	var y := a+b*cos(elbow)
+	var pitch := clampf(asin(clampf(point.z/y,-1.,1.)),deg_to_rad(-70.),deg_to_rad(70.))
+	var yaw := deg_to_rad(float(rig.angles[0]))
+	if Vector2(point.x,point.y).length_squared()>.000001:
+		yaw = clampf(atan2(h*point.x,point.y)-atan2(b*sin(elbow),y*cos(pitch)),deg_to_rad(-80.),deg_to_rad(80.))
+	var upper := Basis(Vector3.FORWARD,h*yaw)*Basis(Vector3.RIGHT,pitch)
+	var lower := upper*Basis(Vector3.FORWARD,h*elbow)
+	var wrist := Vector3.ZERO
+	if orientation>0.:
+		wrist = (lower.inverse()*local.basis).orthonormalized().get_euler(EULER_ORDER_ZXY)*180./PI
+	rig.swing = Vector3(rad_to_deg(pitch),wrist.x,wrist.y).clamp(-EXTRA_STOPS,EXTRA_STOPS)
+	rig.targets = [rad_to_deg(yaw),clampf(rad_to_deg(elbow),2.,82.),clampf(-h*wrist.z,-125.,125.)]
+	var predicted := upper.y*a + lower.y*float(rig.chain.lengths[1]) + (lower*_bearing(rig,2,rig.targets[2])).y*tip
+	return predicted.distance_to(local.origin)
 
 static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 	var rig: Dictionary = body.get_meta(&"oem_rig")
@@ -189,7 +270,17 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 			target = clampf(rig.targets[i],link.range_deg.x,link.range_deg.y)
 			rig.targets[i] = target
 		var watts: float = available * [.48,.36,.16][i] if rig.arm and scale > 0. else INF
-		rig.angles[i] = link.servo(previous,target,rated,delta,scale,watts)
+		if rig.has("swing") and i != 1:
+			var actual := link.spatial_servo(_bearing(rig,i,target),rated,scale,watts)
+			rig.angles[i] = -actual.z*rig.hand
+			if i==0: rig.actual_swing.x = actual.x
+			else:
+				rig.actual_swing.y = actual.x
+				rig.actual_swing.z = actual.y
+				for j in 3:
+					rig.error_deg = maxf(rig.error_deg,absf(rig.swing[j]-rig.actual_swing[j]))
+		else:
+			rig.angles[i] = link.servo(previous,target,rated,delta,scale,watts)
 		rig.error_deg = maxf(rig.error_deg,absf(target-rig.angles[i]))
 		rig.contacts += link.get_contact_count()
 		previous = link
@@ -250,6 +341,7 @@ static func _spar(joint: Node3D,key: String,tier: int,hand: int,r: float,length:
 	if not MachineSkin.cached(joint,"Transmission",key):
 		var s := Formed.new()
 		_pivot(s,r,axis,handed)
+		if arm and index==0: _cross_bearing(s,r)
 		# Open yoke, necked between the pivot bosses. One cheek carries
 		# the geared cylinder, the other exposes replaceable coolant lines.
 		var gap := length-r*1.28
@@ -293,11 +385,21 @@ static func _spar(joint: Node3D,key: String,tier: int,hand: int,r: float,length:
 	plate.position = m + axis*r*.966*handed
 	joint.add_child(plate)
 
+static func _cross_bearing(s: Formed,r: float) -> void:
+	for sign_x in [-1.,1.]:
+		var x: Vector3 = Vector3.RIGHT*r*sign_x
+		s.rod(x*.62,x*.90,r*.58,&"slate",.002)
+		s.rod(x*.90,x*.96,r*.41,&"machined",.001)
+		s.rod(x*.96,x*.99,r*.22,&"yellow",.001,8)
+
 static func _gripper(joint: Node3D,key: String,r: float,hand: int) -> void:
 	if MachineSkin.cached(joint,"ParallelJaw",key):
 		return
 	var s := Formed.new()
 	_pivot(s,.76*r,Vector3.BACK,hand)
+	_cross_bearing(s,.88*r)
+	s.rod(Vector3.UP*.50*r,Vector3.UP*.62*r,r*.78,&"machined",.001)
+	s.rod(Vector3.UP*.62*r,Vector3.UP*.71*r,r*.75,&"yellow",.001)
 	s.rod(Vector3.UP*.48*r,Vector3.UP*.87*r,r*.58,&"machined",.003)
 	s.shell(Vector3.UP*1.0*r,Vector3(1.9,.72,1.23)*r,&"service_green",.17*r,.098*r)
 	for side: float in [-1,1]:
@@ -334,3 +436,11 @@ static func _foot(joint: Node3D,key: String,tier: int,r: float) -> void:
 		for x: float in [-1,1]:
 			s.round_box(center+Vector3(w*.31*x,-height*.22,depth*.026),Vector3(.19*w,.50*height,.56*depth),&"service_green",.009)
 	s.fit(joint,"Terminal",key)
+
+static func neutral(arm: VehicleModule) -> Transform3D:
+	var rig: Dictionary = arm.get_meta(&"oem_rig")
+	var pose_frame := arm.global_transform
+	for i in 3:
+		pose_frame *= anchor(arm.stage,true,i)
+		pose_frame.basis *= Basis(_axis(rig),deg_to_rad(rig.chain.neutral[i]))
+	return pose_frame*rig.datum.transform

@@ -150,6 +150,7 @@ func configure(facility: Node) -> void:
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.cull_mask = actor.view_camera.cull_mask
 	add_child(camera)
+	actor.view_camera.rig.remote_camera = camera
 
 func active() -> bool:
 	return _connected
@@ -168,7 +169,6 @@ func start(part: VehicleModule) -> String:
 	ui.cancel_hold()
 	ui.suspend_tool_input()
 	actor.controls_enabled = false
-	actor.view_camera.rig.show()
 	control = machine.cluster
 	_connected = true
 	camera_relative = true
@@ -215,7 +215,7 @@ func _aim_scale() -> float:
 func aim_hit(max_distance: float,exclude: Array[RID]=[]) -> Dictionary:
 	if not active() or not is_instance_valid(selected) or not selected.functional(): return {}
 	var pupil := selected.get_node(AXIS) as Node3D
-	var hit := Actions.sight(camera.get_world_3d().direct_space_state,camera.global_transform,
+	var hit := Actions.sight(camera.get_world_3d().direct_space_state,Actions.center_view(camera),
 		pupil.global_position,max_distance,1|2,exclude,external,false,selected)
 	return hit
 
@@ -257,7 +257,7 @@ func _follow_external(machine: Dictionary, delta: float) -> void:
 		camera.look_at(target,Vector3.UP)
 	else:
 		camera.global_basis = Basis.looking_at(-back,Vector3.UP)
-	if pilot.engineering and pilot.aim_assist:
+	if (pilot.engineering and pilot.aim_assist) or (not pilot.engineering and pilot.equipped):
 		camera.rotate_object_local(Vector3.UP,_aim_look.x)
 		camera.rotate_object_local(Vector3.RIGHT,_aim_look.y)
 	else:
@@ -286,10 +286,11 @@ func _clear_boom(origin: Vector3, offset: Vector3, exclusions: Array[RID]) -> Ve
 	return offset * maxf(0.,fraction - .012/offset.length())
 
 func orbit_motion(relative: Vector2) -> void:
-	if pilot.engineering and pilot.aim_assist:
+	if (pilot.engineering and pilot.aim_assist) or (not pilot.engineering and pilot.tool.aiming):
 		_aim_look.x = clampf(_aim_look.x-relative.x*actor.mouse_sensitivity,-1.25,1.25)
 		_aim_look.y = clampf(_aim_look.y-relative.y*actor.mouse_sensitivity,-1.1,1.1)
 		return
+	_aim_look = Vector2.ZERO
 	_orbit_yaw = fposmod(_orbit_yaw-relative.x*actor.mouse_sensitivity,TAU)
 	_orbit_pitch = clampf(_orbit_pitch+relative.y*actor.mouse_sensitivity,-.18,1.2)
 

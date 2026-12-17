@@ -40,6 +40,7 @@ static func decorate(part: InteractableObject,entry: Dictionary) -> void:
 		if count>1:
 			_block(shell,Vector3(.124,.001,.007),Vector3(0,size.y*.5,station-.014),graphite)
 	if entry.recipe=="equip_dock":
+		preload("res://scripts/character/equipment_trim.gd").new().dock(shell)
 		# The chevron marks barrel direction before the first tool is fitted.
 		for side in [-1.,1.]:
 			var mark := _block(shell,Vector3(.012,.001,.072),Vector3(side*.022,.01,-.135),yellow)

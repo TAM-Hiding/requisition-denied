@@ -1,6 +1,17 @@
 extends RefCounted
 ## Shared operator actions. Third-person targeting needs both a visible
 ## reticle hit and a clear path from the body's real eye to that point.
+## Include projection offsets and the live viewport's stretch/letterbox.
+## The basis is used only for sight rays, never to drive the camera.
+static func center_view(camera: Camera3D) -> Transform3D:
+	var center := camera.get_viewport().get_visible_rect().get_center()
+	var view := camera.get_camera_transform()
+	var direction := camera.project_ray_normal(center)
+	if not direction.is_zero_approx():
+		view.basis = Basis.looking_at(direction,view.basis.y)
+	view.origin = camera.project_ray_origin(center)
+	return view
+
 static func sight(space: PhysicsDirectSpaceState3D, view: Transform3D, eye: Vector3, reach: float,
 		mask: int, exclusions: Array[RID], third: bool, inside := true, housing: PhysicsBody3D = null) -> Dictionary:
 	var origin := view.origin

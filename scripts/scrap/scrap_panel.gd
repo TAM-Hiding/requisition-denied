@@ -275,7 +275,7 @@ func select_stock(index: int) -> void:
 			"Two LD-3 legs, bolted footplates, two service arms and an offset pack. Try short starts, reversals and stops.",
 			"Engineering load test. Two gantry arms share weight on a loose frame. Watch for about 50 mm of skid clearance.",
 			"Precision test bench. Bring a loaded Uni-Bolt and align it between guides. For routine tool use choose M.",
-			"Service cart. T storage · 1 draw or stow · RMB aim · LMB bolt plates · R removal · B refill."
+			"Pilot cart. E equip red gun on left · RMB aim · LMB bolt · R remove · B refill · 1 stow · 2 draw · T inventory."
 		][index]
 		dispense_button.text = "RIG AND LIFT CART" if index == 0 else "DELIVER HALL JIG"
 	elif oem_mode:

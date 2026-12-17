@@ -16,6 +16,7 @@ const MODULES := {
 const REST_WRIST_CANT := deg_to_rad(12.0)
 const FIRST_PERSON_ITEM := 1 << 18
 const EXTERNAL_ONLY := 1 << 19
+var remote_camera: Camera3D
 var core: Node3D
 var thigh_visual := Node3D.new()
 var thigh_occupied := false
@@ -139,7 +140,8 @@ func _process(delta: float) -> void:
 			pose_grip_arm(limb, actor.physical_grip.hand_point(limb.side))
 	update_eye_arm(show_aim_arm or (gripping and actor.camera.is_current()), gripping)
 	if not actor.view_camera.is_current():
-		visible = actor.probe_piloting or show_aim_arm or gripping
+		var remote := is_instance_valid(remote_camera) and remote_camera.is_current()
+		visible = remote or actor.probe_piloting or show_aim_arm or gripping
 	if prone_tool or not visible:
 		clear_display_item()
 	else:

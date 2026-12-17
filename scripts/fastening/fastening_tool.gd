@@ -108,6 +108,12 @@ func replenish() -> void:
 	while rounds.size() < CAPACITY:
 		rounds.append(system.create_round(GRADES[grade_index]))
 
+static func sight_blend(previous: float, requested: bool, delta: float) -> float:
+	return move_toward(previous, 1.0 if requested else 0.0, maxf(0.0, delta) * 8.0)
+
+static func sight_pose(blend: float) -> Vector3:
+	return Vector3(0.27, -0.25, -0.56).lerp(Vector3(0, -REAR_SIGHT_TIP.y, -0.48), blend)
+
 func aim_ray(camera: Camera3D, actor: PhysicsBody3D) -> Dictionary:
 	if actor is OtisController and actor.equipment.held_item() == self and actor.equipment.presentation.uses_prone_grip():
 		var presentation: HeldItemPresentation = actor.equipment.presentation
@@ -122,7 +128,8 @@ func aim_ray(camera: Camera3D, actor: PhysicsBody3D) -> Dictionary:
 		if selected.is_empty():
 			return {"issue": "NO REACHABLE TARGET SURFACE"}
 		return {"issue": "", "origin": actor.camera.global_position, "direction": actor.camera.global_position.direction_to(selected.position)}
-	return {"issue": "", "origin": camera.global_position, "direction": -camera.global_basis.z}
+	var view := preload("res://scripts/actions/body_actions.gd").center_view(camera)
+	return {"issue": "", "origin": view.origin, "direction": -view.basis.z}
 
 func aim_feedback(camera: Camera3D, actor: PhysicsBody3D) -> Dictionary:
 	var ray := aim_ray(camera, actor)

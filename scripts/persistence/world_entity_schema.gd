@@ -233,6 +233,13 @@ static func validate_row(id: String, row: Dictionary, records: Dictionary, slots
 		var ammo: Variant = row.get("ammo")
 		if not ammo is Dictionary or not integer(ammo.get("grade"), 0, FasteningTool.GRADES.size()-1) or not ammo.get("rounds") is Array or not ammo.get("reserve") is Array or ammo.rounds.size() > FasteningTool.CAPACITY or ammo.reserve.size() > 10000:
 			return "Invalid ammunition: " + id
+		if ammo.has("behavior"):
+			if ammo.behavior not in ["Timed","Hold","Toggle"] or not ammo.get("removing") is bool:
+				return "Invalid removal mode."
+			for field in ["seconds","remaining"]:
+				if typeof(ammo.get(field)) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(ammo[field]) or ammo[field]<0 or ammo[field]>30:
+					return "Invalid removal timer."
+			if ammo.seconds<1 or ammo.remaining>ammo.seconds: return "Invalid removal duration."
 		if row.definition=="equip_rack" and (ammo.grade!=0 or not ammo.rounds.is_empty() or ammo.reserve.size()>FasteningTool.CAPACITY*FasteningTool.GRADES.size()):
 			return "Invalid magazine rack load."
 		var counts := {}

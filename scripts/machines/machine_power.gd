@@ -9,7 +9,7 @@ static func limit(cell: MachineComponent, delta: float) -> float:
 		return 0.0
 	return minf(cell.power_w, maxf(0.0, cell.charge_wh) * 3600.0 / delta)
 
-static func sample(data: Dictionary, delta: float) -> void:
+static func sample(data: Dictionary, delta: float, requested_arm: VehicleModule = null) -> void:
 	data.charge_wh = 0.0
 	data.capacity_wh = 0.0
 	data.available_w = 0.0
@@ -33,7 +33,7 @@ static func sample(data: Dictionary, delta: float) -> void:
 			if not part.functional(): continue
 			if kind in OemCatalog.OPTICAL:
 				optics += part.power_w
-			elif part.pose_goal != part.oem_pose or part.settling_s > 0.0 or (remote and (kind == &"leg" or pilot.working(part))):
+			elif part == requested_arm or part.pose_goal != part.oem_pose or part.settling_s > 0.0 or (remote and (kind == &"leg" or pilot.working(part))):
 				motors += part.power_w
 			elif kind == &"leg" and not remote:
 				motors += part.power_w * data.cluster.balance_duty

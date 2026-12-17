@@ -310,9 +310,12 @@ func _physics_process(delta: float) -> void:
 			if pilot.engineering:
 				help.text += "\nEngineering · Tab Arm · F Aim · J/L I/K U/O Joints · Shift Link · E Use · G Grip · Shift+G Clear"
 			else:
-				help.text += "\nE Inspect/use · Hold G Grab · G Release · Shift+G Precision · Ctrl+G Clear · Tab Arm · T Storage · 1–9 Equip/stow"
+				help.text += "\nE Equip/use · G Grab/release · Shift+G Precision · Tab Arm · T Inventory · 1 Stow · 2–6 Draw · X Drop"
 				if pilot._has_legs: help.text += " · Alt Crouch · Space Jump"
 				if pilot._has_support_grip(): help.text += " · Space Pull"
+				elif pilot._has_wheels and not pilot._has_legs: help.text += " · Space Park"
+			crosshair.position = optics.camera.get_viewport().get_visible_rect().get_center() - crosshair.size * .5
+			crosshair.modulate = Color.WHITE
 			crosshair.visible = not pilot.engineering or pilot.aim_assist
 			var camera_mode := "Chase · Wheel %.0f%%" % (100./optics.zoom) if optics.external else "Onboard"
 			tool_readout.text = "%s · %s\n%s" % [camera_mode,"View-relative" if optics.camera_relative else "Body-relative",pilot.readout()]
@@ -461,7 +464,7 @@ func _physics_process(delta: float) -> void:
 		and (otis.view_camera.third_person or not otis.equipment.presentation.sight_replaces_crosshair()) \
 		and aim.get("issue") != "TOOL OBSTRUCTED"
 	var active_view := get_viewport().get_camera_3d()
-	var center := get_viewport().get_visible_rect().size * 0.5
+	var center := get_viewport().get_visible_rect().get_center()
 	var aim_point: Variant = aim.get("prone_point")
 	if aim_point is Vector3 and active_view != null and not active_view.is_position_behind(aim_point):
 		center = active_view.unproject_position(aim_point)
@@ -709,6 +712,9 @@ func apply_hammer_contact(expected: PhysicsBody3D) -> void:
 		show_feedback("Impact")
 
 func _input(event: InputEvent) -> void:
+	if inventory and inventory.construct_pilot:
+		inventory.route(event)
+		return
 	if get_parent().get("optics") != null and get_parent().optics.route(event):
 		get_viewport().set_input_as_handled()
 		return
