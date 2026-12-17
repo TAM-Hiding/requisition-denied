@@ -33,6 +33,7 @@ var _next_group := 1
 var _roots := {}
 var _followers := {}
 var _root_masses := {}
+var _payload_centers := {}
 var _contact_roots: Array[PhysicsBody3D] = []
 var _copies: Array[CollisionShape3D] = []
 var _proxies: Array[StaticBody3D] = []
@@ -591,6 +592,32 @@ func articulated_members(body: PhysicsBody3D) -> Array[PhysicsBody3D]:
 				pending.append_array(member.get_meta(&"oem_rig").joints)
 	return result
 
+# Contents change mass without changing the identity of a solver island.
+func update_payload(body: RigidBody3D, gross: float) -> void:
+	var root := physics_root(body) as RigidBody3D
+	if not root or not _root_masses.has(root):
+		body.mass = gross
+		return
+	if root==body: _root_masses[root] = gross
+	else: body.mass = gross
+	_payload_balance(root,connected_members(root))
+
+func _payload_balance(root: RigidBody3D, island: Array) -> void:
+	var total := 0.
+	var moment := Vector3.ZERO
+	for member in island:
+		if not member is RigidBody3D: continue
+		var kg := uncombined_mass(member)
+		var center: Vector3 = member.definition.properties.get(&"center_of_mass_local",Vector3.ZERO) if member is InteractableObject else Vector3.ZERO
+		moment += root.to_local(member.to_global(center))*kg
+		total += kg
+	if not _payload_centers.has(root):
+		_payload_centers[root] = [root.center_of_mass_mode, root.center_of_mass]
+	root.mass = total
+	root.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	root.center_of_mass = moment/total
+	root.sleeping = false
+
 ## The root's RigidBody mass includes its followers while compounded.
 func uncombined_mass(body: RigidBody3D) -> float:
 	return _root_masses.get(body, body.mass)
@@ -846,6 +873,12 @@ func rebuild(preferred_roots: Dictionary = {}) -> void:
 		if is_instance_valid(contact_root):
 			set_compound_contact_reporting(contact_root,0)
 	_contact_roots.clear()
+	for body in _payload_centers:
+		if is_instance_valid(body):
+			body.center_of_mass_mode = _payload_centers[body][0]
+			if body.center_of_mass_mode == RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM:
+				body.center_of_mass = _payload_centers[body][1]
+	_payload_centers.clear()
 	for body in _root_masses:
 		if is_instance_valid(body):
 			body.mass = _root_masses[body]
@@ -853,6 +886,9 @@ func rebuild(preferred_roots: Dictionary = {}) -> void:
 		if is_instance_valid(body) and body is InteractableObject:
 			body.fastened = false
 			body.fastening_system = null
+			if body.has_meta(&"machine_module") and not body.has_meta(CraneRigging.ATTACHED_META):
+				body.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+				body.center_of_mass = body.definition.properties.get(&"center_of_mass_local",Vector3.ZERO)
 	_followers.clear()
 	_root_masses.clear()
 	_roots.clear()
@@ -938,6 +974,8 @@ func build_island(island: Array[PhysicsBody3D], preferred_roots: Dictionary = {}
 		member.reparent(root)
 		if _root_masses.has(root):
 			root.mass += member.mass
+	if _root_masses.has(root) and island.any(func(piece): return piece.has_meta(&"machine_module")):
+		_payload_balance(root,island)
 	if root is RigidBody3D and not root.freeze:
 		root.sleeping = false
 

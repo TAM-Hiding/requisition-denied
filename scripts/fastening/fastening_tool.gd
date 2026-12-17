@@ -55,7 +55,46 @@ var rounds: Array[InstalledFastener] = []
 var recovered: Array[InstalledFastener] = []
 var indicator: StandardMaterial3D
 
-func load_grade(index: int) -> void:
+## Both operators resolve the same input map. A physical jaw queues the
+## command for the next physics tick, where it rechecks the grip and ray.
+enum Command { NONE, FIRE, AIM, LOWER, MODE, MODE_UP, GRADE, REFILL }
+
+static func command(event: InputEvent) -> Command:
+	if event.is_echo(): return Command.NONE
+	if event.is_action_pressed("tool_primary"): return Command.FIRE
+	if event.is_action_pressed("tool_secondary_aim"): return Command.AIM
+	if event.is_action_released("tool_secondary_aim"): return Command.LOWER
+	if event.is_action_pressed("tool_mode_toggle"): return Command.MODE
+	if event.is_action_released("tool_mode_toggle"): return Command.MODE_UP
+	if event.is_action_pressed("tool_grade"): return Command.GRADE
+	if event.is_action_pressed("tool_replenish"): return Command.REFILL
+	return Command.NONE
+
+## Body-specific capabilities are trigger geometry, sighting and supply.
+## Otis uses the existing workshop replenishment rule. A fabricated body
+## can only take matching serialized rounds from a reachable rack.
+func operate(action: Command, trigger: Callable, aim: Callable, supply := Callable()) -> String:
+	match action:
+		Command.FIRE: return trigger.call()
+		Command.AIM,Command.LOWER: aim.call(action == Command.AIM)
+		Command.MODE,Command.MODE_UP:
+			var previous := removing
+			removal_input(action == Command.MODE)
+			if previous != removing: FacilitySound.play(self,&"uni_cycle")
+			return "UNI-BOLT · REMOVE" if removing else "UNI-BOLT · INSTALL"
+		Command.GRADE,Command.REFILL:
+			var change := action == Command.GRADE
+			if change: load_grade(grade_index+1,false)
+			if rounds.size() == CAPACITY and not change: return "Magazine full"
+			var before := rounds.size()
+			if before < CAPACITY:
+				if supply.is_valid(): supply.call(self)
+				else: replenish()
+			if change or rounds.size() > before: FacilitySound.play(self,&"uni_reload")
+			if before < CAPACITY and rounds.size() == before: return "No matching rounds in reach"
+	return ""
+
+func load_grade(index: int, auto_fill := true) -> void:
 	recovered.append_array(rounds)
 	rounds.clear()
 	grade_index = posmod(index, GRADES.size())
@@ -63,7 +102,7 @@ func load_grade(index: int) -> void:
 		if bolt.grade == GRADES[grade_index] and rounds.size() < CAPACITY:
 			recovered.erase(bolt)
 			rounds.append(bolt)
-	replenish()
+	if auto_fill: replenish()
 
 func replenish() -> void:
 	while rounds.size() < CAPACITY:
@@ -91,20 +130,22 @@ func aim_feedback(camera: Camera3D, actor: PhysicsBody3D) -> Dictionary:
 		return ray
 	var origin: Vector3 = ray.origin
 	var direction: Vector3 = ray.direction
-	var feedback: Dictionary
-	if removing:
-		var bolt := system.target_bolt(origin, direction, RANGE, actor)
-		feedback = {"issue": "NO INTACT FASTENER TARGETED"} if bolt == null else {
-			"a": bolt.a, "b": bolt.b, "issue": "", "bolt": bolt, "point": bolt.head(),
-		}
-	else:
-		feedback = system.probe(origin, direction, RANGE, actor)
-		if feedback.issue.is_empty():
-			feedback.structural = system.anchored(system.physics_root(feedback.a)) or system.anchored(system.physics_root(feedback.b))
+	var feedback := feedback_ray(origin,direction,actor)
 	if ray.get("prone", false):
 		var end := origin + direction * RANGE
 		var hit := system.cast(origin, end, [actor.get_rid(), get_rid()], true, actor.collision_mask)
 		feedback.prone_point = feedback.get("point", hit.get("position", end))
+	return feedback
+
+func feedback_ray(origin: Vector3, direction: Vector3, actor: PhysicsBody3D) -> Dictionary:
+	if removing:
+		var bolt := system.target_bolt(origin,direction,RANGE,actor)
+		return {"issue":"NO INTACT FASTENER TARGETED"} if bolt == null else {
+			"a":bolt.a,"b":bolt.b,"issue":"","bolt":bolt,"point":bolt.head(),
+		}
+	var feedback := system.probe(origin,direction,RANGE,actor)
+	if feedback.issue.is_empty():
+		feedback.structural = system.anchored(system.physics_root(feedback.a)) or system.anchored(system.physics_root(feedback.b))
 	return feedback
 
 func use(camera: Camera3D, actor: PhysicsBody3D) -> String:

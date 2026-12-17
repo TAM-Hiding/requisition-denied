@@ -59,6 +59,7 @@ func pull_up() -> void:
 	var machine: Dictionary = world.machines.describe(body)
 	var pilot: OemPilot = world.optics.pilot
 	check(pilot.start(machine.cluster).is_empty(),"Start VC")
+	preload("res://tests/fixtures/rd030b71/engineering.gd").enter(world.optics)
 	for i in 60 + 3 * (world.chassis_seed % 121): await physics_frame
 	await acquire(machine,portal)
 	var start := body.global_position
@@ -135,6 +136,7 @@ func mantis() -> void:
 	var machine: Dictionary = world.machines.describe(kit.parts[0])
 	var pilot: OemPilot = world.optics.pilot
 	check(pilot.start(machine.cluster).is_empty(),"Pilot Mantis")
+	preload("res://tests/fixtures/rd030b71/engineering.gd").enter(world.optics)
 	for i in 45: await physics_frame
 	# Low steel ledge made of two central 650 mm flats welded to a
 	# 750 mm plate. It is free to slide and tip under wrist reaction.

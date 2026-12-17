@@ -37,10 +37,24 @@ static func build(body: VehicleModule,entry: Dictionary) -> void:
 	var mount := Node3D.new()
 	mount.name = "Elevation"
 	pan.add_child(mount)
+	# Small cameras retain their original sealed collision envelope.
+	# A forward pivot clears the mast at maximum downward pitch.
+	if not head:
+		mount.position.z = -.0155
+		if not MachineSkin.cached(pan,"Trunnions",key+"_trunnions"):
+			var frame := Formed.new()
+			frame.rod(Vector3(0,-.035,0),Vector3(0,-.025,0),.016,&"machined",.001)
+			frame.shell(Vector3(0,-.025,-.006),Vector3(.046,.006,.025),&"slate",.002,.001)
+			for side: float in [-1.,1.]:
+				var at := Vector3(side*.021,0,-.0155)
+				frame.rod(at,at+Vector3.DOWN*.025,.004,&"graphite",.001)
+				frame.rod(at,at+Vector3.LEFT*side*.005,.006,&"machined",.001)
+			frame.fit(pan,"Trunnions",key+"_trunnions")
 	var lens := Node3D.new()
 	lens.name = "EntrancePupil"
 	lens.position = Vector3(x,0,-box.z*.50-radius*.97-.005)
 	mount.add_child(lens)
+	if not head: lens.position *= .34
 	if not MachineSkin.cached(mount,"Cassette",key+"_cassette"):
 		var cast := Formed.new()
 		_cassette(cast,box,radius,x,index if head else -1)
@@ -53,13 +67,21 @@ static func build(body: VehicleModule,entry: Dictionary) -> void:
 		# travel. Leave the flange bolt lands accessible underneath.
 		sweep.radius = [.115,.174,.219][index]
 		sweep.height = 1.5*h
+		sweep.set_meta(&"optical_sweep",true)
 		body.add_shape(sweep,Vector3.UP*h,Basis.IDENTITY)
 	else:
 		body.collider(Vector3.UP*h,box)
+		body.get_child(-1).shape.set_meta(&"optical_sweep",true)
 		body.collider(Vector3(0,h,-box.z*.5-radius*.485-.002),Vector3(radius*2,radius*2,radius*.97+.004))
+		body.get_child(-1).shape.set_meta(&"optical_sweep",true)
 	var caption: String = entry.title.get_slice(" · ",0)
 	_ink(mount,Vector3(0,.17*box.y,box.z*.5+.001),caption,box.y*.14,false)
 	_ink(mount,Vector3(0,-.18*box.y,box.z*.5+.001),"UV / 17",box.y*.13,true)
+	if not head:
+		for child in mount.get_children():
+			if child == lens: continue
+			child.scale = Vector3.ONE*.34
+			child.position *= .34
 	var arrow := body.mark("▲",Vector3(0,.0123,-width*.394),width*.004)
 	arrow.modulate = Color("efbd5e")
 

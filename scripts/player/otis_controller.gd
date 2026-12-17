@@ -121,7 +121,6 @@ func target_hit(include_probe := true, reach := -1.0) -> Dictionary:
 	var eye := camera.global_position
 	var shoulder := view_camera != null and view_camera.is_current() and view_camera.third_person and not view_camera.orbiting
 	var view: Camera3D = view_camera if shoulder else camera
-	var origin := view.global_position
 	var mask := 5 | PrecisionPlacement.WORKPIECE_LAYER
 	if include_probe:
 		mask |= AuroraProbe.SENSOR_LAYER
@@ -130,22 +129,9 @@ func target_hit(include_probe := true, reach := -1.0) -> Dictionary:
 	var exclusions: Array[RID] = [get_rid()]
 	if not include_probe:
 		exclusions = physical_tool_exclusions()
-	var query := PhysicsRayQueryParameters3D.create(origin, origin - view.global_basis.z * (reach + origin.distance_to(eye)), mask, exclusions)
-	var space := get_world_3d().direct_space_state
-	var hit := space.intersect_ray(query)
-	if hit.is_empty():
-		return {}
-	if shoulder:
-		var point: Vector3 = hit.position
-		var offset := point - eye
-		if offset.length() > reach or offset.is_zero_approx():
-			return {}
-		query.from = eye
-		query.to = point + offset.normalized() * 0.012
-		query.hit_from_inside = true
-		var sight := space.intersect_ray(query)
-		if sight.is_empty() or sight.rid != hit.rid or sight.position.distance_to(point) > 0.025:
-			return {}
+	var hit := preload("res://scripts/actions/body_actions.gd").sight(get_world_3d().direct_space_state,
+		view.global_transform,eye,reach,mask,exclusions,shoulder)
+	if hit.is_empty(): return {}
 	if hit.collider is PhysicsBody3D:
 		hit.solver_body = hit.collider
 		hit.collider = FasteningSystem.logical_body(hit.collider, hit.shape)

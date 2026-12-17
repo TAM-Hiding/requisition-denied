@@ -101,6 +101,7 @@ func test_mantis(f: Node, parts: Array[InteractableObject]) -> void:
 	check(machine.wheels.size()==4 and machine.roles[&"arm"].size()==2 and machine.oem_powered,
 		"Four wheels, two arms and a single powered control graph")
 	var issue := view.pilot.start(vc)
+	preload("res://tests/fixtures/rd030b71/engineering.gd").enter(view)
 	check(issue.is_empty() and view.selected==parts[16],"Pilot enters front camera: "+issue)
 	if not view.active(): return
 	key(view,KEY_2,true,true)

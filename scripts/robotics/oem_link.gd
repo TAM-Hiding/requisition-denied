@@ -47,6 +47,11 @@ func servo(parent: PhysicsBody3D,target: float,torque: float,delta: float,scale:
 	var speed := 3.0*scale if scale>0 else 1.0
 	var error := deg_to_rad(clampf(target,range_deg.x,range_deg.y)-angle)
 	var command := clampf(error*6.0,-speed,speed)
+	# A braked leg is a passive, torque-limited stop. Chasing the
+	# remembered angle when the ground deflects a sole feeds work back
+	# into the standing linkage every frame, even with an empty pack.
+	if scale <= 0. and get_meta(&"oem_cartridge").module_kind == &"leg":
+		command = 0.
 	# The impulse below already applies supply scale. Budget the unscaled
 	# share at this tick's real commanded speed. Stall torque stays finite.
 	torque = minf(torque,watts/maxf(absf(command),.001))
@@ -58,7 +63,11 @@ func servo(parent: PhysicsBody3D,target: float,torque: float,delta: float,scale:
 ## attached pieces, approximating each by its own oriented collision bounds.
 ## Accumulate about the bare link center, then shift to the combined center.
 func attachment_inertia(graph: FasteningSystem) -> Vector3:
-	if not graph or not fastened: return Vector3.ZERO
+	if not graph or not fastened:
+		if has_meta(&"shoe_centroid"):
+			center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_AUTO
+			remove_meta(&"shoe_centroid")
+		return Vector3.ZERO
 	var origin := Vector3.ZERO
 	for child in get_children():
 		if child is CollisionShape3D and child.has_meta(&"oem_pad"):
@@ -66,7 +75,8 @@ func attachment_inertia(graph: FasteningSystem) -> Vector3:
 			break
 	var moments := Vector3.ZERO
 	var first := Vector3.ZERO
-	for item in graph.connected_members(self):
+	var members := graph.connected_members(self)
+	for item in members:
 		if item == self or not item is InteractableObject: continue
 		var box := ContainerPacking.local_bounds(item)
 		var pose := global_transform.affine_inverse()*item.global_transform
@@ -77,5 +87,13 @@ func attachment_inertia(graph: FasteningSystem) -> Vector3:
 		for i in 3:
 			var extent := pose.basis[i]*box.size[i]
 			moments += kg*extent*extent/12.0
+	# Jolt's automatic centroid weights the pad and added steel by
+	# collision volume. That contradicts the cartridge mass distribution
+	# and the parallel axis correction below. Payload-bearing assemblies
+	# already receive a mass-weighted centroid from the fastening system.
+	if has_meta(&"sole") and not members.any(func(item): return item.has_meta(&"machine_module")):
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+		center_of_mass = origin + first/mass
+		set_meta(&"shoe_centroid",true)
 	moments -= first*first/mass
 	return Vector3.ONE*moments.dot(Vector3.ONE)-moments

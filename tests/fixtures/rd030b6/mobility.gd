@@ -97,6 +97,7 @@ func arm_trial() -> void:
 	var view: OemOptics = world.optics
 	var machine: Dictionary = world.machines.describe(kit.parts[0])
 	check(view.pilot.start(machine.cluster).is_empty(),"Arm pilot")
+	preload("res://tests/fixtures/rd030b71/engineering.gd").enter(view)
 	for i in 36: await physics_frame
 	var pilot := view.pilot
 	var rig: Dictionary = pilot.arm.get_meta(&"oem_rig")

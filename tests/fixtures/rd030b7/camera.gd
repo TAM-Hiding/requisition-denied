@@ -31,6 +31,7 @@ func chase(id: int) -> void:
 	var issue := pilot.start(data.cluster)
 	check(issue.is_empty(),"Pilot kit %d "%id+issue)
 	if not issue.is_empty(): return
+	key(KEY_M)
 	key(KEY_C)
 	for i in 5: await physics_frame
 	var first := view.camera.global_position.distance_to(view._focus)
@@ -76,7 +77,7 @@ func chase(id: int) -> void:
 	drive.pressed = false
 	view.route(drive)
 	view.motion_intent(data)
-	key(KEY_V)
+	key(KEY_Y)
 	drive.pressed = true
 	view.route(drive)
 	var held: Vector2 = view.motion_intent(data).move

@@ -78,12 +78,40 @@ func reachable(target: InteractableObject, opening := false) -> bool:
 		return false
 	if target.global_position.distance_to(actor.camera.global_position) > actor.interaction_distance + 0.08:
 		return false
+	if target.has_meta(&"machine_module"):
+		return _accessible_opening(target)
 	var query := PhysicsRayQueryParameters3D.create(actor.camera.global_position, target.global_position, 5)
 	query.exclude = [actor.get_rid()]
 	var hit := actor.get_world_3d().direct_space_state.intersect_ray(query)
 	if not opening:
 		return not (hit.get("collider") is LockerDoor)
 	return hit.is_empty() or hit.collider == target or actor.target_hit().get("collider") == target
+
+# Casting at the center of a case would accept its side wall, even with
+# a plate covering the lid. Test the extraction space as well as sight.
+func _accessible_opening(target: InteractableObject) -> bool:
+	var root := target.assembly_root()
+	if not root or root.has_meta(CraneRigging.ATTACHED_META): return false
+	if target.get_meta(&"machine_module")=="equip_rack": return false
+	var shell: BoxShape3D = target.get_node("CollisionShape3D").shape
+	var top := shell.size.y*.5
+	var eye := actor.camera.global_position
+	if target.to_local(eye).y<=top: return false
+	var opening := target.to_global(Vector3.UP*top)
+	var sight := PhysicsRayQueryParameters3D.create(eye,opening-target.global_basis.y*.001,7,[actor.get_rid()])
+	sight.hit_from_inside = true
+	var space := actor.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(sight)
+	if hit.is_empty() or FasteningSystem.logical_body(hit.collider,hit.shape)!=target or hit.normal.dot(target.global_basis.y)<.95:
+		return false
+	var clearance := BoxShape3D.new()
+	clearance.size = Vector3(.155,.236,.39) if target.get_meta(&"machine_module")=="equip_dock" else target.capacity
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = 7
+	query.exclude = [actor.get_rid()]
+	query.shape = clearance
+	query.transform = target.global_transform.translated_local(Vector3.UP*(top+.002+clearance.size.y*.5))
+	return space.intersect_shape(query,1).is_empty()
 
 func enter(target: InteractableObject, hud: Control) -> String:
 	if visible or not reachable(target, true) or not actor.equipment.workshop.ready_to_transfer():

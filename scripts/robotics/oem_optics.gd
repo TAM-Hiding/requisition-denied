@@ -6,12 +6,14 @@ const OpticSkin := preload("res://scripts/robotics/optic_skin.gd")
 const AXIS := ^"Azimuth/Elevation/EntrancePupil"
 const FAN := ^"Azimuth/Elevation/EntrancePupil/Sight"
 const FIELD := {"oem_stub":65.0, "oem_stalk":73.0, "oem_head_1":86.0, "oem_head_2":65.0, "oem_head_3":38.0}
-const PITCH := PI/3.0
+const PITCH := deg_to_rad(82.)
+const Actions := preload("res://scripts/actions/body_actions.gd")
 const PITCH_RATE := PI*1.5
 const PAN := [70.0,85.0,55.0]
 const UV_RANGE := 3.0
 const Pilot := preload("res://scripts/robotics/oem_pilot.gd")
 var pilot := Pilot.new(self)
+var _inputs := preload("res://scripts/actions/remote_input.gd").new()
 var world: Node
 var actor: OtisController
 var camera: Camera3D
@@ -19,6 +21,7 @@ var selected: VehicleModule
 var control: VehicleModule
 var status := ""
 var _pitch_target := 0.0
+var _yaw_target := 0.0
 var _connected := false
 var external := false
 var _orbit_pitch := .35
@@ -50,7 +53,7 @@ static func entries() -> Array[Dictionary]:
 		entry.power_w = row[4]
 		entry.center_of_mass = Vector3.UP*float(row[7])
 		entry.interface = "%.0f mm square · %.0f mm centres" % [width*1000,(width-.032)*1000]
-		entry.rating = "%s · %d° vertical · %s" % [row[8],FIELD[row[0]],"±%d° pan · ±60° tilt" % PAN[entry.stage-1] if head else "fixed"]
+		entry.rating = "%s · %d° vertical · 360° pan · ±82° tilt" % [row[8],FIELD[row[0]]]
 		entry.description = "Optical axis follows the flange arrow. Seat the base flush and fasten the exposed pads."
 		result.append(entry)
 	return result
@@ -160,6 +163,7 @@ func start(part: VehicleModule) -> String:
 	var ui := world.get_node("InteractionUI")
 	if _connected or actor.vehicle_seated or actor.placement.is_active() or actor.physical_grip.active or actor.view_camera.orbiting or ui.probe_remote.active() or ui.crane_control.active() or ui.strap_mode.active:
 		return "Finish the current operation"
+	_inputs.begin_input()
 	actor.locomotion.cancel_input()
 	ui.cancel_hold()
 	ui.suspend_tool_input()
@@ -167,6 +171,7 @@ func start(part: VehicleModule) -> String:
 	actor.view_camera.rig.show()
 	control = machine.cluster
 	_connected = true
+	camera_relative = true
 	_select(part,machine)
 	camera.make_current()
 	return ""
@@ -178,6 +183,7 @@ func _select(part: VehicleModule,machine: Dictionary) -> void:
 	selected = part
 	external = false
 	_external_ready = false
+	_yaw_target = selected.get_node("Azimuth").rotation.y
 	_pitch_target = selected.get_node("Azimuth/Elevation").rotation.x
 	cone(part,false)
 	var slot: Variant = registry(machine).find_key(part)
@@ -188,7 +194,7 @@ func _select(part: VehicleModule,machine: Dictionary) -> void:
 func _follow() -> void:
 	var pupil := selected.get_node(AXIS) as Node3D
 	camera.global_transform = pupil.global_transform.orthonormalized()
-	camera.fov = pupil.get_meta(&"vfov")
+	camera.fov = float(pupil.get_meta(&"vfov")) * _aim_scale()
 	_hide_uv()
 	if selected.get_meta(&"stock_recipe","") == "oem_head_2":
 		for label in get_tree().get_nodes_in_group(&"uv_service_ink"):
@@ -199,6 +205,19 @@ func _follow() -> void:
 				# The label is on the material and uses normal scene depth.
 				label.show()
 				_revealed.append(label)
+
+func _aim_scale() -> float:
+	return .68 if pilot.control and pilot.tool.aiming else 1.
+
+## Keep the optical housing in the query. Its swept collision proxy
+## encloses the pupil, so ignore initial overlap, never the entire RID
+## which can also contain the deck, a wall or a tool rack.
+func aim_hit(max_distance: float,exclude: Array[RID]=[]) -> Dictionary:
+	if not active() or not is_instance_valid(selected) or not selected.functional(): return {}
+	var pupil := selected.get_node(AXIS) as Node3D
+	var hit := Actions.sight(camera.get_world_3d().direct_space_state,camera.global_transform,
+		pupil.global_position,max_distance,1|2,exclude,external,false,selected)
+	return hit
 
 ## A transient chase view, not an additional optical module or operator.
 func _follow_external(machine: Dictionary, delta: float) -> void:
@@ -225,19 +244,25 @@ func _follow_external(machine: Dictionary, delta: float) -> void:
 	var distance := maxf(.24,_radius * zoom)
 	var offset := (back*cos(_orbit_pitch)+Vector3.UP*sin(_orbit_pitch))*distance
 	if _external_ready:
-		offset = (camera.global_position-_focus).lerp(offset,1.-exp(-14.*delta))
-	var safe := _clear_boom(_focus,offset,exclusions)
+		offset = (camera.global_position-_focus).lerp(offset,blend)
+	# A centered chase reticle would always land on the machine. Offset
+	# the sightline in normal mode so front stock stays selectable.
+	var right := Vector3.UP.cross(back)
+	var shoulder := right*_radius*.52 if not pilot.engineering else Vector3.ZERO
+	var safe := _clear_boom(_focus,offset+shoulder*blend,exclusions)
 	camera.global_position = _focus + safe
-	if safe.length_squared() > .000001 and absf(safe.normalized().y) < .9999:
-		camera.look_at(_focus,Vector3.UP)
+	var target := _focus+shoulder*clampf(safe.length()/maxf(.001,(offset+shoulder*blend).length()),0.,1.)
+	var ray := camera.global_position-target
+	if ray.length_squared() > .000001 and absf(ray.normalized().y) < .9999:
+		camera.look_at(target,Vector3.UP)
 	else:
 		camera.global_basis = Basis.looking_at(-back,Vector3.UP)
-	if pilot.aim_assist:
+	if pilot.engineering and pilot.aim_assist:
 		camera.rotate_object_local(Vector3.UP,_aim_look.x)
 		camera.rotate_object_local(Vector3.RIGHT,_aim_look.y)
 	else:
 		_aim_look = Vector2.ZERO
-	camera.fov = 70.
+	camera.fov = 70.*_aim_scale()
 	_external_ready = true
 
 func _clear_boom(origin: Vector3, offset: Vector3, exclusions: Array[RID]) -> Vector3:
@@ -261,7 +286,7 @@ func _clear_boom(origin: Vector3, offset: Vector3, exclusions: Array[RID]) -> Ve
 	return offset * maxf(0.,fraction - .012/offset.length())
 
 func orbit_motion(relative: Vector2) -> void:
-	if pilot.aim_assist:
+	if pilot.engineering and pilot.aim_assist:
 		_aim_look.x = clampf(_aim_look.x-relative.x*actor.mouse_sensitivity,-1.25,1.25)
 		_aim_look.y = clampf(_aim_look.y-relative.y*actor.mouse_sensitivity,-1.1,1.1)
 		return
@@ -275,7 +300,7 @@ func motion_intent(machine: Dictionary):
 	if axis != _travel_keys:
 		_travel_keys = axis
 		_travel_heading = Vector3.ZERO
-		if camera_relative and external and not axis.is_zero_approx():
+		if camera_relative and not axis.is_zero_approx():
 			_travel_heading = -camera.global_basis.z.slide(Vector3.UP).normalized()
 	if not _travel_heading.is_zero_approx():
 		var fwd: Vector3 = machine.forward.slide(Vector3.UP).normalized()
@@ -290,7 +315,7 @@ func _hide_uv() -> void:
 	_revealed.clear()
 
 func tilt(pixels: float) -> void:
-	if is_instance_valid(selected) and selected.module_kind == &"head":
+	if is_instance_valid(selected):
 		_pitch_target = clampf(_pitch_target-pixels*actor.mouse_sensitivity,-PITCH,PITCH)
 
 func _physics_process(delta: float) -> void:
@@ -305,13 +330,15 @@ func _physics_process(delta: float) -> void:
 	if external:
 		_follow_external(machine,delta)
 		return
-	if pilot.control and selected.module_kind == &"head":
-		var carrier := selected.get_node("Azimuth/Elevation") as Node3D
-		carrier.rotation.x = move_toward(carrier.rotation.x,_pitch_target,PITCH_RATE*delta)
+	var pan := selected.get_node("Azimuth") as Node3D
+	var carrier := selected.get_node("Azimuth/Elevation") as Node3D
+	pan.rotation.y = rotate_toward(pan.rotation.y,_yaw_target,PITCH_RATE*delta)
+	carrier.rotation.x = move_toward(carrier.rotation.x,_pitch_target,PITCH_RATE*delta)
 	_follow()
 
 func finish() -> void:
 	if not active(): return
+	_inputs.end_input()
 	pilot.clear()
 	_intent.stop()
 	_travel_keys = Vector2.ZERO
@@ -332,18 +359,36 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and active(): finish()
 
 func route(event: InputEvent) -> bool:
-	if not active(): return false
-	if external and event is InputEventMouseButton and event.pressed:
+	if not active(): return _inputs.consume_pilot_release(event)
+	_inputs.capture(event)
+	if not is_instance_valid(selected) or not selected.functional() or not is_instance_valid(control):
+		finish()
+		return true
+	if event is InputEventMouseMotion:
+		var relative: Vector2 = event.screen_relative if not event.screen_relative.is_zero_approx() else event.relative
+		if pilot.control and pilot.look(relative): return true
+		relative *= _aim_scale()
+		if external:
+			orbit_motion(relative)
+		else:
+			_yaw_target = wrapf(_yaw_target-relative.x*actor.mouse_sensitivity,-PI,PI)
+			tilt(relative.y)
+		return true
+	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var direction := -1. if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.
-			zoom = clampf(zoom*pow(1.14,direction*maxf(.1,event.factor)),.48,2.4)
+			var steps: float = direction * (event.factor if event.factor > 0. else 1.)
+			if external:
+				zoom = clampf(zoom*pow(1.14,steps),.48,2.4)
+			elif pilot.control:
+				pilot.scroll(steps)
 			return true
 	if event.is_action_pressed("ui_cancel") or (not pilot.control and event.is_action_pressed("interact")) or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE):
 		finish()
 		return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-		if key == KEY_V and external and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+		if key == KEY_Y and pilot.control and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 			camera_relative = not camera_relative
 			return true
 		if key == KEY_C and pilot.control and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
@@ -368,7 +413,8 @@ func route(event: InputEvent) -> bool:
 				return true
 			_select(primary(machine) if key == KEY_TAB else registry(machine).get(10 if key == KEY_0 else key-KEY_0),machine)
 			return true
-		elif digit and not event.shift_pressed and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+		elif digit and not pilot.control and not event.shift_pressed and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+			_inputs.keys.erase(key)
 			# Restore Otis before interpreting belt input in his own context.
 			finish()
 			return false

@@ -208,3 +208,12 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/cli
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/tool.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/trace.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b7/hall.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/player.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/gimbals.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/modules.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/arms.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/tools.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/wrench.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/motion.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/shoes.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b71/carrier.gd

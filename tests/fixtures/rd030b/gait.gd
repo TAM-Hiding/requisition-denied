@@ -33,6 +33,7 @@ func run() -> void:
 		var body: RigidBody3D = machine.root
 		print("config ",config," ",machine.get("mass_kg",0))
 		var issue: String = world.optics.pilot.start(machine.cluster)
+		preload("res://tests/fixtures/rd030b71/engineering.gd").enter(world.optics)
 		check(issue.is_empty(),"Pilot %s" % issue)
 		var gait: Gait = world.robotics.gait
 		var base_mass := body.mass

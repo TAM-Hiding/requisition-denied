@@ -26,7 +26,14 @@ func _ready() -> void:
 	storage.definition.physical_packing = true
 	storage.packing_validator = refuse_nested
 	add_child(storage)
-	storage.changed.connect(func() -> void: mass = definition.mass_kg + storage.mass_kg())
+	storage.changed.connect(update_load)
+
+func update_load() -> void:
+	var loaded := definition.mass_kg + storage.mass_kg()
+	if fastened and is_instance_valid(fastening_system):
+		fastening_system.update_payload(self,loaded)
+	else:
+		mass = loaded
 
 func set_opened(value: bool) -> void:
 	opened = value
