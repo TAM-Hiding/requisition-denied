@@ -41,9 +41,10 @@ func order(id: int) -> void:
 	var pilot: OemPilot = world.optics.pilot
 	var machine: Dictionary = world.machines.describe(parts[0])
 	check(pilot.start(machine.cluster).is_empty(),"Power and pilot")
+	preload("res://tests/fixtures/rd030b71/engineering.gd").enter(world.optics)
 	for i in 60: await physics_frame
 	key(KEY_C)
-	key(KEY_V)
+	key(KEY_Y)
 	if id==10:
 		key(KEY_G)
 		await physics_frame

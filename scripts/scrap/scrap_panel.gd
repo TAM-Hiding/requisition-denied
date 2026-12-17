@@ -12,6 +12,7 @@ var probe_links := ItemList.new()
 var probe_button := Button.new()
 const HandlingJig := preload("res://scripts/scrap/handling_jig.gd")
 var jig_mode := false
+var equipment_mode := false
 var reference_button := Button.new()
 var quantity_row := HBoxContainer.new()
 var mode_row := HBoxContainer.new()
@@ -69,9 +70,10 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	column.add_child(tabs)
-	for title: String in ["STRUCTURAL STOCK", "VEHICLE PARTS", "OEM ROBOTICS", "HALL JIGS"]:
+	for title: String in ["STRUCTURAL STOCK", "VEHICLE PARTS", "OEM ROBOTICS", "HALL JIGS", "EQUIPMENT"]:
 		var callback := show_oem_catalog if title == "OEM ROBOTICS" else show_vehicle_catalog.bind(title == "VEHICLE PARTS")
 		if title == "HALL JIGS": callback = _show_catalog.bind(3)
+		if title == "EQUIPMENT": callback = _show_catalog.bind(4)
 		var tab := choice(tabs, title, callback)
 		tab.custom_minimum_size.y = 46
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -212,12 +214,13 @@ func _show_catalog(tab: int) -> void:
 	vehicle_mode = tab == 1
 	oem_mode = tab == 2
 	jig_mode = tab == 3
+	equipment_mode = tab == 4
 	for i in _tabs.size():
 		_tabs[i].set_pressed_no_signal(i == tab)
 	reference_button.visible = vehicle_mode
 	for item in [probe_button,deployed_probes,total,detail]:
 		item.visible = not oem_mode
-	if jig_mode:
+	if jig_mode or equipment_mode:
 		probe_button.hide()
 		deployed_probes.hide()
 		total.hide()
@@ -227,11 +230,14 @@ func _show_catalog(tab: int) -> void:
 	exit_hint.text = "DRAG TO ROTATE   ·   VC-1 & BP PACKS IN VEHICLE PARTS   ·   ESC EXIT" if oem_mode else "ESC EXIT"
 	quantity = 1
 	stock.clear()
-	if jig_mode:
+	if jig_mode or equipment_mode:
 		preview.clear()
 		quantity_row.hide()
 		mode_row.hide()
-		for title in HandlingJig.LABELS: stock.add_item(title)
+		if equipment_mode:
+			for entry in supply.equipment_catalog: stock.add_item(entry.title)
+		else:
+			for title in HandlingJig.LABELS: stock.add_item(title)
 	elif oem_mode:
 		quantity_row.hide()
 		mode_row.hide()
@@ -249,7 +255,12 @@ func _show_catalog(tab: int) -> void:
 func select_stock(index: int) -> void:
 	selected = index
 	stock.select(index)
-	if jig_mode:
+	if equipment_mode:
+		var entry := supply.equipment_catalog[index]
+		feedback.text = ""
+		detail.text = "%s\n%s · %.2f kg\n%s" % [entry.title,ScrapSupply.dimensions(entry.size),entry.mass,entry.description]
+		dispense_button.text = "DELIVER TO HALL"
+	elif jig_mode:
 		feedback.text = ""
 		detail.text = [
 			"OC-01 will rig and raise a 21-bolt cart. Leave the hook at its starting station. Remove the underside BP-II from the rear.",
@@ -262,8 +273,9 @@ func select_stock(index: int) -> void:
 			"An open-top welded steel cargo basket with two overhead lifting eyes. Load loose scrap and use OC-01.",
 			"A giant welded steel question mark. No practical purpose has been identified.",
 			"Two LD-3 legs, bolted footplates, two service arms and an offset pack. Try short starts, reversals and stops.",
-			"Legless twin-arm machine and a freestanding pull-up bar. Grip with G, Tab, G. Shift+K lifts, Shift+I lowers.",
-			"MA-2 bench and two plates. Stand a loaded Uni-Bolt between guides, muzzle over stop. G grips the handle, E fires, G releases."
+			"Engineering load test. Two gantry arms share weight on a loose frame. Watch for about 50 mm of skid clearance.",
+			"Precision test bench. Bring a loaded Uni-Bolt and align it between guides. For routine tool use choose M.",
+			"Service cart. T storage · 1 draw or stow · RMB aim · LMB bolt plates · R removal · B refill."
 		][index]
 		dispense_button.text = "RIG AND LIFT CART" if index == 0 else "DELIVER HALL JIG"
 	elif oem_mode:
@@ -357,6 +369,10 @@ func choose_mode(mode: String) -> void:
 	set_quantity(quantity)
 
 func dispense_selected() -> void:
+	if equipment_mode:
+		var order := supply.request_equipment(selected)
+		feedback.text = "Delivered to Engineering Test Hall." if order.ok else order.error
+		return
 	if jig_mode:
 		var jig := HandlingJig.new().order(supply,selected)
 		feedback.text = "Delivered to Engineering Test Hall." if jig.ok else jig.error

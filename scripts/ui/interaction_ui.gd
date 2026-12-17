@@ -27,6 +27,7 @@ var debug_label: Label
 var crosshair: Control
 var tool_readout: Label
 var equipment_readout: EquipmentDiagnostics
+var mounted := preload("res://scripts/ui/mounted_inventory.gd").new()
 var location_readout: Label
 var panel: PanelContainer
 var menu_items: VBoxContainer
@@ -97,6 +98,12 @@ func _ready() -> void:
 	equipment_readout.offset_top = -109
 	equipment_readout.offset_bottom = -82
 	hud.add_child(equipment_readout)
+	mounted.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	mounted.offset_left = 18
+	mounted.offset_right = -18
+	mounted.offset_top = -109
+	mounted.offset_bottom = -82
+	hud.add_child(mounted)
 	otis.equipment.changed.connect(update_equipment_readout)
 	update_equipment_readout()
 	location_readout = InventoryScreen.label("", 12)
@@ -211,10 +218,7 @@ func update_location_readout() -> void:
 	location_readout.text = room.readout() if room != null else "ICF-01 WAYFARER\nLOCATION UNREGISTERED"
 
 func equipment_digit(event: InputEvent) -> int:
-	if not event is InputEventKey or not event.pressed or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed:
-		return 0
-	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-	return int(key) - KEY_0 if key >= KEY_1 and key <= KEY_9 else 0
+	return preload("res://scripts/actions/body_actions.gd").digit(event)
 
 func use_equipment_hotkey(digit: int) -> void:
 	cancel_hold()
@@ -290,6 +294,7 @@ func vehicle_operation() -> VehicleOperation:
 func _physics_process(delta: float) -> void:
 	comms_time = maxf(0, comms_time - delta)
 	comms.visible = comms_time > 0
+	if not get_parent().optics or not get_parent().optics.pilot.control: mounted.hide()
 	equipment_readout.visible = not probe_remote.active()
 	location_readout.visible = not probe_remote.active()
 	update_location_readout()
@@ -297,23 +302,23 @@ func _physics_process(delta: float) -> void:
 		var optics: OemOptics = get_parent().optics
 		equipment_readout.hide()
 		location_readout.hide()
-		prompt.text = optics.status
+		prompt.text = ""
 		if optics.pilot.control:
-			help.text = "WASD Move · Q/R Turn · Shift Boost · Alt Crouch · Space Jump · C View · Ctrl+1–0/Tab Optics · Esc Exit"
-			tool_readout.text = optics.pilot.readout()
-			if optics.selected and optics.selected.module_kind == &"head":
-				prompt.text += " · Mouse ↕ %+.0f°" % optics.selected.get_node("Azimuth/Elevation").rotation_degrees.x
-			if optics.pilot.arm:
-				help.text += "\nTab Arm · F Aim · J/L Shoulder · I/K Elbow · U/O Wrist · Shift Link · E Use · G Grip · Shift+G Clear"
-			crosshair.visible = optics.pilot.aim_assist and is_instance_valid(optics.pilot.arm)
-			if optics.external:
-				prompt.text = ""
-				tool_readout.text = "Chase · %s · Wheel %.0f%% · V %s\n%s" % [
-					"Aim" if optics.pilot.aim_assist else "Orbit",100. / optics.zoom,
-					"View-relative" if optics.camera_relative else "Body-relative",tool_readout.text]
+			var pilot := optics.pilot
+			mounted.present(pilot)
+			help.text = "WASD Move · Shift Boost · ←/→ Turn · C View · Y Heading · Ctrl+1–0/Tab Optics · M Joints · Esc Exit"
+			if pilot.engineering:
+				help.text += "\nEngineering · Tab Arm · F Aim · J/L I/K U/O Joints · Shift Link · E Use · G Grip · Shift+G Clear"
+			else:
+				help.text += "\nE Inspect/use · Hold G Grab · G Release · Shift+G Precision · Ctrl+G Clear · Tab Arm · T Storage · 1–9 Equip/stow"
+				if pilot._has_legs: help.text += " · Alt Crouch · Space Jump"
+				if pilot._has_support_grip(): help.text += " · Space Pull"
+			crosshair.visible = not pilot.engineering or pilot.aim_assist
+			var camera_mode := "Chase · Wheel %.0f%%" % (100./optics.zoom) if optics.external else "Onboard"
+			tool_readout.text = "%s · %s\n%s" % [camera_mode,"View-relative" if optics.camera_relative else "Body-relative",pilot.readout()]
 			return
-		help.text = "Ctrl+1–0 Views · Ctrl+Tab Primary · E Return"
-		tool_readout.text = ""
+		help.text = "Mouse Look · Ctrl+1–0 Views · Ctrl+Tab Primary · E Return"
+		tool_readout.text = optics.status
 		crosshair.hide()
 		return
 	if get_parent().get("robotics") != null:
@@ -506,20 +511,11 @@ func _physics_process(delta: float) -> void:
 				prompt.text = panel.hint(i)
 			var held := otis.equipment.held_item()
 			if i >= 0 and turning != null and panel.bolts[i] == turning and held != null and held.definition.properties.get("workshop_kind") == &"wrench" and Input.is_action_pressed("tool_primary"):
-				var travel := floori(turning.effort * 12.0)
-				var strain := floori(turning.stress * 5.0)
-				turning.turn(delta, Input.get_axis("ui_left", "ui_right"))
-				if turning.condition == ServiceFastener.Condition.SEIZED:
-					if floori(turning.effort * 12.0) > travel:
-						FacilitySound.play(held,&"wrench_tick",0.64,service_hit.position)
-					elif floori(turning.stress * 5.0) > strain:
-						FacilitySound.play(held,&"wrench_creak",0.8,service_hit.position)
-				panel.update_geometry()
-				if turning.condition != ServiceFastener.Condition.SEIZED:
-					FacilitySound.play(held,&"wrench_snap" if turning.condition == ServiceFastener.Condition.BROKEN else &"wrench_release",1.0,service_hit.position)
+				var result := panel.wrench_step(turning,held,service_hit.position,delta,Input.get_axis("ui_left","ui_right"))
+				if not result.is_empty():
 					if turning.condition == ServiceFastener.Condition.BROKEN:
 						get_parent().activity.emit("break", service_hit.position)
-					show_feedback("Head snapped · Stud remains" if turning.condition == ServiceFastener.Condition.BROKEN else "Bolt loosened")
+					show_feedback(result)
 					turning = null
 			else:
 				turning = null
@@ -657,13 +653,9 @@ func maintenance_input(event: InputEvent) -> bool:
 		return false
 	var hit := otis.target_hit(not event.is_action_pressed("tool_primary"))
 	var target_body := hit.get("collider") as PhysicsBody3D
-	if target_body is PlantSwitch and event.is_action_pressed("interact"):
-		show_feedback(target_body.toggle_machine())
-		return true
-	if target_body is LockerDoor and event.is_action_pressed("interact"):
-		if not target_body.opened.is_connected(report_storage_opened):
-			target_body.opened.connect(report_storage_opened)
-		target_body.toggle()
+	if event.is_action_pressed("interact") and InteractionService.is_control(target_body):
+		var feedback := InteractionService.operate_control(target_body,report_storage_opened)
+		if not feedback.is_empty(): show_feedback(feedback)
 		return true
 	var panel := service_target(hit)
 	if event is InputEventKey and event.keycode == KEY_F8 and panel != null:
@@ -1011,30 +1003,17 @@ func handle_fastening_input(event: InputEvent) -> bool:
 		show_feedback(ram.hud_text())
 	elif tool == null:
 		return false
-	elif event.is_action_pressed("tool_primary"):
-		if not otis.placement.is_seating() and not otis.placement.is_supported_grab():
-			show_feedback(tool.use(otis.camera, otis))
-		else:
-			show_feedback("Finish the current mechanical operation first.")
-	elif event.is_action_pressed("tool_secondary_aim"):
-		otis.set_tool_aiming(true)
-	elif event.is_action("tool_mode_toggle"):
-		var previous := tool.removing
-		tool.removal_input(event.is_action_pressed("tool_mode_toggle"))
-		if previous != tool.removing:
-			FacilitySound.play(tool,&"uni_cycle")
-		show_feedback("UNI-BOLT · REMOVE" if tool.removing else "UNI-BOLT · INSTALL")
-	elif event.is_action_pressed("tool_grade"):
-		tool.load_grade(tool.grade_index + 1)
-		FacilitySound.play(tool,&"uni_reload")
-	elif event.is_action_pressed("tool_replenish"):
-		var missing := tool.rounds.size() < FasteningTool.CAPACITY
-		tool.replenish()
-		if missing:
-			FacilitySound.play(tool,&"uni_reload")
 	else:
-		return false
+		var command := FasteningTool.command(event)
+		if command == FasteningTool.Command.NONE: return false
+		var result := tool.operate(command,fire_equipped.bind(tool),otis.set_tool_aiming)
+		if not result.is_empty(): show_feedback(result)
 	return true
+
+func fire_equipped(tool: FasteningTool) -> String:
+	if otis.placement.is_seating() or otis.placement.is_supported_grab():
+		return "Finish the current mechanical operation first."
+	return tool.use(otis.camera,otis)
 
 func set_terminal_active(active: bool) -> void:
 	if active:
@@ -1122,6 +1101,7 @@ func rebuild_actions() -> void:
 		var use_terminal: bool = action == &"use_terminal" and station_for(menu_target) != null
 		var repair_component: bool = action == &"repair" and menu_target is MaintenanceAccessPoint
 		button.disabled = action not in [&"inspect", &"pick_up", &"move", &"remove", &"store", &"open_search", &"follow_me", &"wait_here", &"return_to_me", &"resume_independent_activity"] and action not in RoboticsService.ACTIONS and action not in VehicleOperation.ACTIONS and not use_terminal and not repair_component
+		if action in [&"fit_attachment",&"remove_attachment"]: button.disabled = false
 		if action in [&"probe_nest",&"remote_pilot"]:
 			button.disabled = false
 			button.text = "Nest" if action == &"probe_nest" else "Remote Pilot"
@@ -1140,6 +1120,12 @@ func open_container_search(item: InteractableObject) -> void:
 		show_feedback("DENIED · " + issue)
 
 func perform_action(action: StringName) -> void:
+	if action in [&"fit_attachment",&"remove_attachment"] and menu_target is WorkshopWearable and menu_target.get_meta(&"machine_module","")=="equip_rail":
+		if not service.permitted(otis,otis.camera,menu_target,otis.interaction_distance): return
+		var message: String = menu_target.operate(otis.equipment,action==&"remove_attachment")
+		close_menu()
+		show_feedback(message)
+		return
 	if menu_target is ObservationProbe and action in [&"remote_pilot",&"probe_nest"]:
 		var item := menu_target as ObservationProbe
 		if not service.permitted(otis,otis.camera,item,otis.interaction_distance): return

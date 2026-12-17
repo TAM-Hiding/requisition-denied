@@ -19,3 +19,9 @@ func stop() -> void:
 
 func local_direction() -> Vector3:
 	return Vector3(move.x,0.,-move.y)
+
+static func approach(current: Vector2,target: Vector2,delta_speed: float) -> Vector2:
+	return Vector2(move_toward(current.x,target.x,delta_speed),move_toward(current.y,target.y,delta_speed))
+
+static func advance_step(phase: float,travel: float,stride: float) -> float:
+	return fposmod(phase+travel/stride,1.) if stride>0. else phase

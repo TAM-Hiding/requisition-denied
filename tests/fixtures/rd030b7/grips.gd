@@ -22,6 +22,7 @@ func carry(f: Node,vc: VehicleModule) -> void:
 	var view: OemOptics = f.optics
 	var pilot := view.pilot
 	check(pilot.start(vc).is_empty(),"Pilot Mantis")
+	preload("res://tests/fixtures/rd030b71/engineering.gd").enter(view)
 	if not view.active(): return
 	var arms: Array[VehicleModule] = []
 	var cargo: Array[InteractableObject] = []

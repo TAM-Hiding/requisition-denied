@@ -1,6 +1,6 @@
 extends "res://tests/fixtures/rd030b/pilot.gd"
 ## Aim through the live camera on a walking machine, then measure every
-## cassette on a bolted rig carrying both kinds of fixed camera.
+## cassette on a bolted rig carrying both kinds of compact camera.
 func run() -> void:
 	world = preload("res://scenes/facility.tscn").instantiate()
 	root.add_child(world)
@@ -38,7 +38,10 @@ func _walk() -> void:
 	key(KEY_W)
 	for tick in 100:
 		if tick == 10: _mouse(60,-260)
-		if tick == 50: _mouse(0,520)
+		if tick == 50:
+			_mouse(0,520)
+			key(KEY_R)
+		if tick == 58: key(KEY_R,false)
 		await physics_frame
 		peak_yaw = maxf(peak_yaw,view.pilot.yaw)
 		var angle := shaft.rotation.x
@@ -48,7 +51,7 @@ func _walk() -> void:
 	var travel := forward.dot(vc.global_position-start)
 	var turn := forward.angle_to(-vc.global_basis.z)
 	print("Walk %.3f m · turn %.3f rad · pitch %.1f to %.1f°" % [travel,turn,rad_to_deg(lowest),rad_to_deg(peak)])
-	check(peak>.5 and peak<=PI/3.+.0001 and lowest<-.5 and lowest>=-PI/3.-.0001 and peak_yaw>.1 and turn>.02 and travel>.20,"Steer and walk while looking up and down")
+	check(peak>.5 and peak<=OemOptics.PITCH+.0001 and lowest<-.5 and lowest>=-OemOptics.PITCH-.0001 and peak_yaw>.1 and turn>.02 and travel>.20,"Steer and walk while looking up and down")
 	check(view.active() and vc.global_basis.y.y>.90,"Remain in command and upright")
 	key(KEY_ESCAPE)
 	for part in kit.parts: part.queue_free()
@@ -88,9 +91,9 @@ func _bench(index: int) -> void:
 			_mouse(0,-sign_y*1600.)
 			await physics_frame
 			check(absf(axle.rotation.x-start)<.1,"Slew limited")
-			for i in 30: await physics_frame
+			for i in 42: await physics_frame
 			await process_frame
-			var pitch := sign_y*PI/3.
+			var pitch := sign_y*OemOptics.PITCH
 			var expected := head.global_basis*pan*Basis(Vector3.RIGHT,pitch)
 			check(is_equal_approx(axle.rotation.x,pitch) and cassette.global_basis.is_equal_approx(expected),"Cassette stops at %.0f°" % rad_to_deg(pitch))
 			check(head.to_local(pupil.global_position).distance_to(before)>.075,"Pupil moves with its housing")
@@ -101,15 +104,15 @@ func _bench(index: int) -> void:
 			_mouse(0,-1600.)
 			for tick in 20: await physics_frame
 			await process_frame
-			check(view.selected==eyes[n] and view.status.contains(eyes[n].oem_label),"Assigned fixed view %d" % n)
-			check(view.camera.global_basis.is_equal_approx(eyes[n].global_basis),"No pitch on fixed package")
+			check(view.selected==eyes[n] and view.status.contains(eyes[n].oem_label),"Assigned compact view %d" % n)
+			check(view.camera.global_basis.is_equal_approx(eyes[n].global_basis*Basis(Vector3.RIGHT,OemOptics.PITCH)),"Pitch on compact camera")
 		view.route(press(KEY_TAB))
-		check(view.selected==head and is_equal_approx(axle.rotation.x,-PI/3.),"Primary resumes physical angle")
+		check(view.selected==head and is_equal_approx(axle.rotation.x,-OemOptics.PITCH),"Primary resumes physical angle")
 		_mouse(0,-1000.)
 		key(KEY_ESCAPE)
 		check(not view.active() and view.pilot.start(head).is_empty(),"Exit and re-enter")
 		for tick in 20: await physics_frame
-		check(is_equal_approx(axle.rotation.x,-PI/3.),"Drop pending motion on exit")
+		check(is_equal_approx(axle.rotation.x,-OemOptics.PITCH),"Drop pending motion on exit")
 		view.finish()
 	for part in eyes+kit.parts: part.queue_free()
 	for i in 3: await physics_frame

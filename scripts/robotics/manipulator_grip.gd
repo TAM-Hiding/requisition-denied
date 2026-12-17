@@ -17,11 +17,64 @@ var held: PhysicsBody3D
 var aim_assist := false
 var _aim_body: PhysicsBody3D
 var _aim_point := Vector3.ZERO
+var _approach := Vector3.ZERO
 var _aim_time := 0.0
 var _anchor := Vector3.ZERO
 var _offset := Vector3.ZERO
 var _action := 0
 var _reachable := ""
+var precision := false
+var _carry := preload("res://scripts/robotics/jaw_placement.gd").new()
+
+func _normal() -> bool:
+	return not optics.pilot.engineering
+
+func movable() -> bool:
+	# Structural grips brace the carrier. Looking around must not pull
+	# the machine off a rail, nor tug against a second anchored jaw.
+	if not is_instance_valid(arm) or not is_instance_valid(held) or not held is RigidBody3D or held.mass > arm.rated_capacity_kg:
+		return false
+	for other in optics.pilot.grips.values():
+		if other != self and other.held == held: return false
+	return true
+
+func look(relative: Vector2) -> void:
+	if movable(): _carry.look(self,relative)
+
+func scroll(steps: float) -> void:
+	if movable(): _carry.scroll(self,steps)
+
+func rotate(relative: Vector2) -> void:
+	if movable() and precision: _carry.rotate(self,relative)
+
+func align(key: Key) -> void:
+	if movable() and precision: _carry.align(self,key)
+
+func reach_mount(point: Vector3,scale: float,delta: float) -> bool:
+	_carry.reset()
+	if scale <= .001 or not arm.functional(): return false
+	var rig: Dictionary = arm.get_meta(&"oem_rig")
+	var palm: Marker3D = rig.datum
+	var gap := palm.to_local(point)
+	var radius := .084 if arm.stage==3 else .052
+	if gap.y >= -.004 and gap.y<=radius*.45+.008 and absf(gap.x)<=radius*.65 and absf(gap.z)<=radius*.42:
+		return true
+	_reach_pose(rig,point,scale,delta,Vector3.UP*radius*.38)
+	return false
+
+## Called only after exposing the actual article at its mount. A normal
+## jaw ray must strike this exact body before any grip can be established.
+func at_jaw(machine: Dictionary, body: PhysicsBody3D, point: Vector3) -> bool:
+	if active() or not is_instance_valid(body) or not arm.functional() or not machine.oem_powered or machine.owner != "Remote pilot" or arm not in machine.members: return false
+	var rig: Dictionary = arm.get_meta(&"oem_rig")
+	var jaw := optics.world.fastening.physics_root(rig.joints.back()) as RigidBody3D
+	if not jaw: return false
+	_action = KEY_G
+	_aim_point = body.to_local(point)
+	precision = false
+	_contact(machine,rig.datum,jaw,body)
+	_action = 0
+	return held == body
 
 func _init(part: VehicleModule, host: Node) -> void:
 	arm = part
@@ -30,6 +83,8 @@ func _init(part: VehicleModule, host: Node) -> void:
 
 func release(note := "Released") -> void:
 	status = note
+	precision = false
+	_carry.reset()
 	_action = 0
 	_contact_body = null
 	_jaw = null
@@ -51,7 +106,7 @@ func disconnect_arm() -> void:
 		arm.get_meta(&"oem_rig").targets.clear()
 	aim_assist = false
 
-func request(key: Key) -> void:
+func request(key: Key,precise := false) -> void:
 	if key == KEY_F:
 		aim_assist = not aim_assist
 		_aim_body = null
@@ -61,14 +116,20 @@ func request(key: Key) -> void:
 	elif key == KEY_G and (is_instance_valid(held) or _action):
 		release()
 	elif not is_instance_valid(held) or held is FasteningTool:
+		if _normal() and _action:
+			status = "Finish reach or cancel with G"
+			return
 		_action = key
+		if key == KEY_G: precision = precise
 
 func active() -> bool:
 	return is_instance_valid(held) or _action != 0
 
 func readout() -> String:
 	if is_instance_valid(held):
-		if held is FasteningTool: return status + " · E Uni-Bolt · G Release"
+		if held is FasteningTool and not _normal(): return status + " · E Uni-Bolt · G Release"
+		if _normal() and not _carry.message.is_empty(): return status+" · "+_carry.message
+		if precision: return status+" · Precision · MMB rotate · B square · J mate · G place"
 		if held is RigidBody3D: return status + " · %.1f kg · G Release" % held.mass
 		return status + " · Surface · G Release"
 	return status + (" · At jaw · " + _reachable if _reachable else "")
@@ -80,6 +141,7 @@ func tick(machine: Dictionary,scale: float,delta: float,jog: Vector3,selected: b
 	if scale <= .001 or not arm.functional():
 		release("Insufficient arm power")
 		return
+	if not selected or not _normal(): _carry.reset()
 	if not selected and not active(): return
 	_notice = maxf(0.,_notice-delta)
 	var rig: Dictionary = arm.get_meta(&"oem_rig")
@@ -105,19 +167,27 @@ func tick(machine: Dictionary,scale: float,delta: float,jog: Vector3,selected: b
 		_action = 0
 		return
 	if not is_instance_valid(held):
-		if aim_assist and _action:
+		if (aim_assist or _normal()) and _action:
 			if not is_instance_valid(_aim_body):
 				if _aim_time > 0.:
 					status = "Aim target lost"
 					_aim_time = 0.
 					_action = 0
+				elif _normal(): _target(machine,palm,jaw)
 				else: _begin_reach(machine)
 			if is_instance_valid(_aim_body):
 				_aim_time -= delta
 				var target := _aim_body.to_global(_aim_point)
 				# The real jaw must still contact the requested object.
-				_reach_pose(rig,target,scale,delta)
+				if _normal() and _aim_body in machine.roots:
+					release("Target joined own frame")
+					return
+				if _normal() and absf(arm.to_local(target).y-OemLimbs.anchor(arm.stage,true,0).origin.y) > (.052 if arm.stage==3 else .035):
+					release("Target left arm plane")
+					return
+				if not _normal(): _reach_pose(rig,target,scale,delta)
 				if not _contact(machine,palm,jaw,_aim_body):
+					if _normal(): _approach_surface(rig,target,scale,delta)
 					if _aim_time > 0.: return
 					status = "Reach blocked or outside joint envelope"
 				_aim_body = null
@@ -127,10 +197,62 @@ func tick(machine: Dictionary,scale: float,delta: float,jog: Vector3,selected: b
 		_action = 0
 	if is_instance_valid(held):
 		_pull(machine,palm,jaw,scale,delta)
-		if _action == KEY_E and held is FasteningTool:
+		if _normal() and selected and movable():
+			if _carry.moving:
+				_reach_pose(rig,arm.to_global(_carry.goal),scale*(.5 if precision else 1.),delta,_offset)
+			if absf(_carry.turn)>.0001:
+				if rig.targets.is_empty(): rig.targets = rig.angles.duplicate()
+				var step := clampf(_carry.turn,-scale*delta,scale*delta)
+				var limits := OemLimbs.limits(arm.stage,true,2)
+				var next: float = rig.targets[2]+rad_to_deg(step)
+				rig.targets[2] = clampf(next,limits.x,limits.y)
+				_carry.turn -= step
+				if next != rig.targets[2]:
+					_carry.turn = 0.
+					_carry.message = "Wrist at limit"
+		if _action == KEY_E and held is FasteningTool and not _normal():
 			status = Tool.use(held,palm,jaw,_anchor,_offset,machine)
 			_notice = 1.5
 		_action = 0
+
+func _target(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D) -> void:
+	var hit: Dictionary = optics.aim_hit(8.)
+	if hit.is_empty() or not hit.collider is PhysicsBody3D or hit.collider in machine.roots:
+		# A blocked lens must not cast through the obstruction. A jaw that
+		# is already touching stock can still close in place.
+		if _action != KEY_G or not _contact(machine,palm,jaw):
+			status = "Aim at exposed stock or bring jaw into contact"
+		_action = 0
+		return
+	var item := FasteningSystem.logical_body(hit.collider,hit.shape)
+	if _action == KEY_E and not InteractionService.is_control(item) and not (item is VehicleModule and optics.world.robotics.latch(item)):
+		var title: String = item.definition.display_name if item is InteractableObject and item.definition else str(item.name)
+		status = title+(" · %.2f kg" % hit.collider.mass if hit.collider is RigidBody3D else " · Fixed")
+		_action = 0
+		return
+	if hit.collider is FasteningTool:
+		hit.position = Tool.handle_point(hit.collider,palm.global_position)
+	elif _action == KEY_G and hit.collider is RigidBody3D:
+		var probe := hit.duplicate()
+		probe.solver_body = hit.collider
+		probe.collider = item
+		var grip: PhysicalGrip = optics.actor.physical_grip
+		if not grip.suitable(probe,grip.shape_from(probe)):
+			status = "Item unavailable"
+			_action = 0
+			return
+	# A visible broad face may extend through the arm plane. Re-probe
+	# the projected point rather than treating empty space as contact.
+	var plane := arm.to_global(OemLimbs.anchor(arm.stage,true,0).origin)
+	var axis := arm.global_basis.y
+	var distance := axis.dot(hit.position-plane)
+	if absf(distance)>.01 and not hit.collider is FasteningTool:
+		var projected: Vector3 = hit.position-axis*distance
+		var ray := PhysicsRayQueryParameters3D.create(projected+hit.normal*.015,projected-hit.normal*.015,1|2,[jaw.get_rid()])
+		var surface := jaw.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not surface.is_empty() and surface.collider==hit.collider and surface.shape==hit.shape:
+			hit.position = surface.position
+	_plan(hit)
 
 func _begin_reach(machine: Dictionary) -> void:
 	var view: Camera3D = optics.camera
@@ -142,6 +264,9 @@ func _begin_reach(machine: Dictionary) -> void:
 		status = "No aim target"
 		_action = 0
 		return
+	_plan(hit)
+
+func _plan(hit: Dictionary) -> void:
 	# The joint axes are parallel to the cartridge Y axis. Reject
 	# destinations far outside that slab before commanding any motion.
 	var rig: Dictionary = arm.get_meta(&"oem_rig")
@@ -160,16 +285,53 @@ func _begin_reach(machine: Dictionary) -> void:
 		return
 	_aim_body = hit.collider
 	_aim_point = _aim_body.to_local(hit.position)
+	_approach = _aim_body.global_basis.inverse()*-hit.normal
 	_aim_time = 2.5
 	status = "Reaching · physical joint limits"
 
+## Pick an approach close to the surface normal. All MA cartridges have
+## two spars and a wrist. For a sampled jaw angle the spar endpoint is
+## known, giving a two-link solve with a single permitted elbow branch.
+func _approach_surface(rig: Dictionary,target: Vector3,scale: float,delta: float) -> void:
+	var goal := arm.to_local(target)-OemLimbs.anchor(arm.stage,true,0).origin
+	var preferred := arm.global_basis.inverse()*(_aim_body.global_basis*_approach)
+	var hit := Vector2(goal.z,goal.x*rig.hand)
+	var approach := Vector2(preferred.z,preferred.x*rig.hand).angle()
+	var upper: float = rig.chain.lengths[0]
+	var lower: float = rig.chain.lengths[1]
+	var tip: float = rig.datum.position.y+(.037 if arm.stage==3 else .026)
+	var shoulder := OemLimbs.limits(arm.stage,true,0)
+	var elbow := OemLimbs.limits(arm.stage,true,1)
+	var wrist := OemLimbs.limits(arm.stage,true,2)
+	var best := INF
+	var solution := Vector3.ZERO
+	var limits := shoulder+elbow+wrist
+	for degrees in range(floori(limits.x),ceili(limits.y)+1,2):
+		var angle := deg_to_rad(degrees)
+		var end := hit - Vector2.from_angle(angle)*tip
+		var flex := acos(clampf((end.length_squared()-upper*upper-lower*lower)/(2.*upper*lower),-1.,1.))
+		var base := end.angle()-atan2(lower*sin(flex),upper+lower*cos(flex))
+		var a := clampf(rad_to_deg(base),shoulder.x,shoulder.y)
+		var b := clampf(rad_to_deg(flex),elbow.x,elbow.y)
+		var c := clampf(degrees-a-b,wrist.x,wrist.y)
+		var axis := deg_to_rad(a+b+c)
+		var point := Vector2.from_angle(deg_to_rad(a))*upper + Vector2.from_angle(deg_to_rad(a+b))*lower + Vector2.from_angle(axis)*tip
+		var cost := point.distance_to(hit)+.026*absf(angle_difference(axis,approach))
+		if cost<best:
+			best = cost
+			solution = Vector3(a,b,c)
+	if rig.targets.is_empty(): rig.targets = rig.angles.duplicate()
+	var change := solution-Vector3(rig.targets[0],rig.targets[1],rig.targets[2])
+	var step := change.limit_length(scale*delta*75.)
+	for i in 3: rig.targets[i] += step[i]
+
 ## Planar CCD uses the real mounting transforms and mechanical travel.
 ## No body is moved directly; only rate-limited servo setpoints are issued.
-func _reach_pose(rig: Dictionary, target: Vector3, scale: float, delta: float) -> void:
+func _reach_pose(rig: Dictionary, target: Vector3, scale: float, delta: float, contact := Vector3.UP*.015) -> void:
 	var angles: Array = rig.angles.duplicate()
 	var axis := Vector3.FORWARD*float(rig.hand)
 	var local_target := arm.to_local(target)
-	var tip: Vector3 = rig.datum.position + Vector3.UP*.015
+	var tip: Vector3 = rig.datum.position + contact
 	for iteration in 9:
 		for i in range(angles.size()-1,-1,-1):
 			var pose := Transform3D.IDENTITY
@@ -206,6 +368,16 @@ func _contact(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D,expected: Phys
 		if local.y >= -.004 and local.y <= reach and absf(local.x) <= radius*.65 and absf(local.z) <= radius*.42:
 			query.to = origin+offset.normalized()*(offset.length()+.004)
 			hit = jaw.get_world_3d().direct_space_state.intersect_ray(query)
+		# Catch the near edge of a broad face before the off-axis
+		# fingertip knocks the workpiece over. Never extend the reach
+		# past the lip, and keep each ray rooted in the same jaw.
+		if _normal() and hit.is_empty():
+			for side in [-.65,.65]:
+				query.to = palm.to_global(Vector3(radius*side,reach,0.))
+				var edge := jaw.get_world_3d().direct_space_state.intersect_ray(query)
+				if not edge.is_empty() and edge.collider==expected:
+					hit = edge
+					break
 	_reachable = ""
 	if hit.is_empty() or (is_instance_valid(expected) and hit.collider != expected):
 		if _action and not expected: status = "No contact · approach the fingertips"
@@ -221,16 +393,19 @@ func _contact(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D,expected: Phys
 		status = "Own frame blocks jaw"
 		return false
 	if _action == KEY_E:
-		if item is LockerDoor:
-			item.toggle()
-			status = "Hinge operated"
+		if _normal() and expected and hit.position.distance_to(expected.to_global(_aim_point))>.08:
+			status = "Bring jaw to the selected control"
+			return false
+		if InteractionService.is_control(item):
+			status = InteractionService.operate_control(item,optics.world.get_node("InteractionUI").report_storage_opened)
+			if status.is_empty(): status = "Hinge operated"
 		elif item is VehicleModule and optics.world.robotics.latch(item):
 			status = optics.world.robotics.act(item,&"release_latch")
 		elif item is InteractableObject and item.definition and hit.collider is RigidBody3D:
 			status = "%s · %.1f kg" % [item.definition.display_name,hit.collider.mass]
 		else: status = "No service action"
 		return true
-	if item is LockerDoor or hit.collider is AnimatableBody3D:
+	if InteractionService.is_control(item) or hit.collider is AnimatableBody3D:
 		status = "Moving surface · no grip"
 		return false
 	if hit.collider is StaticBody3D and not _edge_available(hit,palm,jaw):
@@ -240,7 +415,15 @@ func _contact(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D,expected: Phys
 	if not hit.collider is StaticBody3D and (not target or not item is InteractableObject or item.state != InteractableObject.State.WORLD or not _available(target)):
 		status = "Target fixed or busy"
 		return false
+	if _normal() and hit.collider is FasteningTool and not Tool.can_grip(hit.collider,hit.collider.to_local(hit.position)):
+		status = "Approach tool handle"
+		return false
 	held = hit.collider
+	if _normal() and _aim_body:
+		# Close at first contact. Don't keep pushing toward the face
+		# once the physical payload is secured.
+		var rig: Dictionary = arm.get_meta(&"oem_rig")
+		rig.targets = rig.angles.duplicate()
 	_anchor = held.to_local(hit.position)
 	_offset = palm.to_local(hit.position)
 	_contact_body = item
@@ -305,7 +488,7 @@ func _pull(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D,scale: float,delt
 	load_n = force.length()
 	if held is RigidBody3D: held.apply_force(-force,point-held.global_position)
 	jaw.apply_force(force,goal-jaw.global_position)
-	if held is FasteningTool:
+	if Tool.steady(held) or (precision and held is RigidBody3D):
 		_steady_tool(jaw,palm,point,delta)
 	if _notice <= 0.:
 		status = "Grip · %.0f N / %.0f N" % [load_n,limit_n]

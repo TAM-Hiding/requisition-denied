@@ -29,7 +29,18 @@ var _anchor: Vector3:
 var _offset: Vector3:
 	get: return _selected._offset if _selected else Vector3.ZERO
 var _keys := {}
-var _steering := 0.0
+const Actions := preload("res://scripts/actions/body_actions.gd")
+var engineering := false
+var tool := preload("res://scripts/robotics/manipulator_tool.gd").new()
+var loadout := preload("res://scripts/inventory/mounted_loadout.gd").new(self)
+var _pending_g := -1
+var _precision := false
+var _rotating := false
+var _notice := ""
+var _notice_s := 0.
+var _climbing := false
+var _pull := 0.
+var _stroke := 0.
 var _arms: Array[VehicleModule] = []
 var _has_legs := false
 var _linked := false
@@ -73,6 +84,8 @@ func _select(index: int) -> void:
 		for key in pair: _keys.erase(key)
 	arm = null if _arms.is_empty() else _arms[index%_arms.size()]
 	_selected = grips.get(arm)
+	_pending_g = -1
+	_rotating = false
 
 func clear() -> void:
 	if is_instance_valid(control):
@@ -87,7 +100,15 @@ func clear() -> void:
 	_keys.clear()
 	move = Vector2.ZERO
 	yaw = 0
-	_steering = 0
+	engineering = false
+	_pending_g = -1
+	_rotating = false
+	_notice_s = 0.
+	_pull = 0.
+	_stroke = 0.
+	_climbing = false
+	tool.clear()
+	loadout.clear()
 	boost = false
 	crouch = false
 	jump = false
@@ -95,42 +116,181 @@ func clear() -> void:
 func _axis(negative: int,positive: int) -> float:
 	return float(_keys.has(positive))-float(_keys.has(negative))
 
-func route(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		if optics.external:
-			optics.orbit_motion(event.relative)
-			return
-		optics.tilt(event.relative.y)
-		_steering = clampf(_steering+event.relative.x*.015,-1,1)
+func notify(message: String) -> void:
+	_notice = message
+	_notice_s = 2.
+
+func look(relative: Vector2) -> bool:
+	if engineering or not _selected: return false
+	if tool.wrench.correct(relative): return true
+	if _rotating and held and _selected.precision:
+		_selected.rotate(relative)
+		return true
+	_selected.look(relative)
+	return false
+
+func scroll(steps: float) -> void:
+	if not engineering and _selected: _selected.scroll(steps)
+
+func _grab() -> void:
+	_pending_g = -1
+	if not _selected:
+		notify("No working arm")
 		return
-	if not event is InputEventKey or event.echo: return
-	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-	if event.pressed:
-		if event.ctrl_pressed or event.meta_pressed: return
+	_selected.request(KEY_G,_precision)
+
+func _release_all() -> void:
+	loadout._cancel()
+	tool.clear()
+	for grip in grips.values(): grip.release()
+	_pending_g = -1
+	_pull = 0.
+	_stroke = 0.
+	_climbing = false
+
+func _toggle() -> void:
+	loadout._cancel()
+	tool.clear()
+	engineering = not engineering
+	optics.camera_relative = not engineering
+	_pending_g = -1
+	_rotating = false
+	_linked = false
+	_climbing = false
+	_pull = 0.
+	_stroke = 0.
+	_keys.clear()
+	move = Vector2.ZERO
+	boost = false
+	jump = false
+	crouch = false
+	for grip in grips.values():
+		if not is_instance_valid(grip.held): grip.release()
+		grip.aim_assist = false
+	notify("Engineering · manual joints" if engineering else "Player · aim and hold G")
+
+func _use() -> void:
+	var hit: Dictionary = optics.aim_hit(8.)
+	if not hit.is_empty() and hit.collider is PhysicsBody3D:
+		var member := FasteningSystem.logical_body(hit.collider,hit.shape)
+		if InteractionService.is_control(member):
+			if _selected and not held: _selected.request(KEY_E)
+			else: notify("Use an empty arm")
+			return
+		if member is InteractableObject and member.definition:
+			var result := InteractionService.inspect_visible(member,optics.actor.knowledge)
+			var label: String = result.information.name
+			if hit.collider is RigidBody3D: label += " · %.2f kg" % hit.collider.mass
+			notify(label+"\n"+String(result.information.description).left(160))
+			_notice_s = 4.
+			if not (member is VehicleModule and optics.world.robotics.latch(member)): return
+		else:
+			notify(member.name)
+			return
+	if not hit.is_empty() and _selected and not held: _selected.request(KEY_E)
+	else: notify("Aim at a visible article")
+
+func route(event: InputEvent) -> void:
+	if event.is_echo(): return
+	# Releasing R may arrive after a tool took ownership of mode input.
+	if not event.is_pressed() and event.is_action("tool_mode_toggle"): _keys.erase(KEY_R)
+	if not engineering and tool.route(event,self): return
+	if event.is_action("precision_rotate"):
+		_rotating = event.is_pressed()
+		return
+	if not (event is InputEventKey or event is InputEventAction): return
+	var key := Actions.binding(event)
+	var shift: bool = (event is InputEventKey and event.shift_pressed) or _keys.has(KEY_SHIFT)
+	if event.is_pressed():
+		if key in [KEY_LEFT,KEY_RIGHT] and tool.wrench.operating(): return
+		if event is InputEventKey and (event.ctrl_pressed or event.meta_pressed):
+			if key==KEY_G and event.ctrl_pressed: _release_all()
+			return
+		if key==KEY_M:
+			_toggle()
+			return
+		if key==KEY_T:
+			_pending_g = -1
+			loadout.toggle()
+			return
+		if key>=KEY_1 and key<=KEY_9:
+			_pending_g = -1
+			if shift: loadout.shift(key-KEY_0)
+			else: loadout.slot(Actions.digit(event))
+			return
 		_keys[key] = true
 		match key:
 			KEY_TAB:
+				_pending_g = -1
+				_rotating = false
 				if _arms.size(): _select(_arms.find(arm)+1)
-			KEY_SPACE: jump = true
+			KEY_SPACE:
+				if not engineering and _has_support_grip(): _climbing = true
+				elif _has_legs: jump = true
+				else: notify("Jump needs legs or a supporting grip")
+			KEY_ALT:
+				if not _has_legs: notify("No crouching joints")
+				elif not engineering: crouch = not crouch
 			KEY_SHIFT:
-				for pair in PAIRS:
-					if _keys.has(pair[0]) or _keys.has(pair[1]): _linked = true
+				if engineering:
+					for pair in PAIRS:
+						if _keys.has(pair[0]) or _keys.has(pair[1]): _linked = true
 			KEY_F,KEY_G,KEY_E:
-				if key == KEY_G and event.shift_pressed:
-					for grip in grips.values(): grip.release()
-					_linked = true
-				elif _selected:
-					_selected.request(key)
-			KEY_J,KEY_L,KEY_I,KEY_K,KEY_U,KEY_O:
-				_linked = event.shift_pressed or _keys.has(KEY_SHIFT)
+				if engineering:
+					if key==KEY_G and shift:
+						_release_all()
+						_linked = true
+					elif _selected: _selected.request(key)
+				elif key==KEY_G:
+					_precision = shift
+					if held: _grab()
+					else: _pending_g = Time.get_ticks_usec()
+				elif key==KEY_E: _use()
+			KEY_J,KEY_L,KEY_I,KEY_K,KEY_U,KEY_O,KEY_B:
+				if engineering: _linked = shift
+				elif key in [KEY_B,KEY_J] and held and _selected.precision: _selected.align(key)
 	else:
 		_keys.erase(key)
-		if key == KEY_SHIFT: _linked = false
+		if key==KEY_SHIFT: _linked = false
+		if key==KEY_SPACE: _climbing = false
+		if key==KEY_G and _pending_g>=0:
+			if Actions.hold_ready(_pending_g): _grab()
+			else:
+				_pending_g = -1
+				notify("Hold G to grab")
 	move = Vector2(_axis(KEY_A,KEY_D),_axis(KEY_S,KEY_W)).limit_length()
-	crouch = _keys.has(KEY_ALT)
-	boost = _keys.has(KEY_SHIFT) and not _linked
+	if engineering: crouch = _keys.has(KEY_ALT)
+	boost = _keys.has(KEY_SHIFT) and not _linked and not _keys.has(KEY_G)
+
+func _support(grip: Grip) -> bool:
+	return is_instance_valid(grip.held) and not grip.movable()
+
+func _has_support_grip() -> bool:
+	return grips.values().any(_support)
+
+func _transfer(machine: Dictionary,delta: float) -> void:
+	if engineering: return
+	var available := 0.
+	for grip: Grip in grips.values():
+		if _support(grip): available += grip.limit_n
+	if available<=0.:
+		_climbing = false
+		_pull = 0.
+		_stroke = 0.
+		return
+	if not _climbing and _pull>0.: notify("Lowering · check contact before release")
+	if _climbing:
+		if available < machine.mass_kg*9.81: notify("Bracing · grips below full weight")
+		else: notify("Pulling · release Space to lower")
+	var previous := _pull
+	_pull = move_toward(_pull,.6 if _climbing else 0.,delta)
+	_stroke = (_pull-previous)/maxf(.0001,delta)
 
 func _jog(part: VehicleModule) -> Vector3:
+	if not engineering:
+		if grips.has(part) and _support(grips[part]):
+			return Vector3(-.42,1.,-.65)*_stroke
+		return Vector3.ZERO
 	if part != arm and not (_linked and grips.has(part) and is_instance_valid(grips[part].held)):
 		return Vector3.ZERO
 	var drive := Vector3.ZERO
@@ -145,7 +305,7 @@ func _jog(part: VehicleModule) -> Vector3:
 
 func working(part: VehicleModule = null) -> bool:
 	if part == null: part = arm
-	return is_instance_valid(part) and grips.has(part) and (grips[part].active() or not _jog(part).is_zero_approx())
+	return is_instance_valid(part) and grips.has(part) and (grips[part].active() or loadout.working(part) or not _jog(part).is_zero_approx())
 
 func readout() -> String:
 	var text := status
@@ -158,6 +318,9 @@ func readout() -> String:
 	text += " · %.0f W" % _draw_w
 	if _supply < .999: text += " · Limited %.0f%%" % (100. * _supply)
 	if _has_legs: text += "\n"+optics.world.robotics.gait.status
+	var equipped := "" if engineering else tool.readout(self)
+	if not equipped.is_empty(): text += "\n"+equipped
+	if _notice_s>0.: text += "\n"+_notice
 	return text
 
 func tick(machine: Dictionary,scale: float,delta: float) -> void:
@@ -166,9 +329,16 @@ func tick(machine: Dictionary,scale: float,delta: float) -> void:
 		return
 	_draw_w = machine.oem_w
 	_supply = scale
-	yaw = clampf(_axis(KEY_Q,KEY_R)+_steering,-1,1)
-	_steering = move_toward(_steering,0,delta*5)
+	_notice_s -= delta
+	if tool.wrench.operating():
+		_keys.erase(KEY_LEFT)
+		_keys.erase(KEY_RIGHT)
+	yaw = clampf(_axis(KEY_Q,KEY_R)+_axis(KEY_LEFT,KEY_RIGHT),-1.,1.)
 	_refresh(machine)
+	if _pending_g>=0 and Actions.hold_ready(_pending_g): _grab()
+	loadout.tick(machine,delta)
+	_transfer(machine,delta)
 	for part in _arms:
 		var grip: Grip = grips[part]
 		grip.tick(machine,scale,delta,_jog(part),part==arm)
+	tool.tick(self,machine,delta)

@@ -203,13 +203,13 @@ static func assemble(supply: ScrapSupply, config: int) -> Dictionary:
 	return assemble_plan(supply,plan,AABB(corner,footprint))
 
 ## Stock extensions reserve the complete footprint before dispensing.
-static func assemble_plan(supply: ScrapSupply, plan: Array[Dictionary], bounds: AABB) -> Dictionary:
+static func assemble_plan(supply: ScrapSupply, plan: Array[Dictionary], bounds: AABB, headings := [0.0]) -> Dictionary:
 	if supply.busy(): return supply.rejected("REQUEST ALREADY PROCESSING")
 	if plan.is_empty(): return supply.rejected("UNKNOWN OEM KIT")
 	if not supply.fits_world_limit(plan.size()): return supply.rejected("FACILITY ARTICLE LIMIT REACHED")
 	var search := supply.search(true)
 	if search == null or search.congested: return supply.rejected("DELIVERY AREA UNAVAILABLE")
-	var site := search.find_site(bounds,.009,[0.0])
+	var site := search.find_site(bounds,.009,headings)
 	if site.is_empty(): return supply.rejected("CLEAR THE HALL DELIVERY PAD")
 	var world := supply.get_parent()
 	var system: FasteningSystem = world.fastening
@@ -225,16 +225,19 @@ static func assemble_plan(supply: ScrapSupply, plan: Array[Dictionary], bounds: 
 		parts.append(part)
 		if row.has("bolt"):
 			var from := part.to_global(row.bolt)
-			var normal := part.global_basis.y if row.get("reverse",false) else -part.global_basis.y
+			var normal: Vector3 = part.global_basis * row.get("drill",Vector3.UP if row.get("reverse",false) else Vector3.DOWN)
 			var pair := system.probe(from,normal,.1)
 			issue = pair.issue
-			if issue.is_empty() and (pair.a != part or pair.b != parts[0]):
+			if issue.is_empty() and (pair.a != part or pair.b != parts[row.get("backing",0)]):
 				issue = "OBSTRUCTED FIXTURE"
 			if issue.is_empty():
 				var round := system.create_round(FasteningTool.GRADES[1])
 				issue = system.install(round,from,normal,.1)
 				if issue.is_empty():
 					installed.append(round)
+		elif row.has("store"):
+			var store := PhysicalContainer.contents_of(parts[row.store])
+			issue = store.insert(part) if store else "NO STORE"
 		elif row.has("socket"):
 			issue = world.robotics.insert(parts[row.socket],part)
 		if issue.is_empty() and row.has("view"):

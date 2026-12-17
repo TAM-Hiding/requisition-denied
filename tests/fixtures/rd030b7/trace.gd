@@ -35,6 +35,7 @@ func run() -> void:
 		print("SETUP ",variant," kg ",machine.mass_kg," origin ",origin," islands ",machine.roots.size()," bolts ",kit.bolts.size())
 		for i in 120: await physics_frame
 		check(world.optics.pilot.start(vc).is_empty(),"Pilot")
+		preload("res://tests/fixtures/rd030b71/engineering.gd").enter(world.optics)
 		await observe("idle",60)
 		var wrist: Node3D
 		var start_hand := Vector3.ZERO

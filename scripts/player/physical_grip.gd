@@ -109,7 +109,7 @@ func press() -> void:
 	_pressed_at = Time.get_ticks_usec()
 
 func advance(now := -1) -> void:
-	if pending and (Time.get_ticks_usec() if now < 0 else now) - _pressed_at >= PrecisionPlacement.HOLD_THRESHOLD_USEC:
+	if pending and preload("res://scripts/actions/body_actions.gd").hold_ready(_pressed_at,now):
 		pending = false
 		begin(actor.target_hit(false))
 

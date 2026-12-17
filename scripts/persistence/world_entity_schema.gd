@@ -31,6 +31,9 @@ static func recipes() -> Dictionary:
 	if _recipes.is_empty():
 		_recipes["op01"] = {"kind":"object"}
 		_recipes[DeliverySkid.ID] = {"kind":"object"}
+		for entry in ScrapSupply.EquipmentStock.entries():
+			var kind := "belt" if entry.recipe=="equip_rail" else ("gun" if entry.recipe=="equip_tool" else "container")
+			_recipes[entry.recipe] = {"kind":kind,"mass":entry.mass}
 		for entry in ScrapCatalog.entries():
 			_recipes[entry.recipe] = {"kind":"object"}
 		for entry: Dictionary in VehicleCatalog.entries() + OemCatalog.entries():
@@ -224,14 +227,22 @@ static func validate_row(id: String, row: Dictionary, records: Dictionary, slots
 		orders[row.owner][int(row.order)] = id
 	if row.kind == "container" and not row.get("opened") is bool:
 		return "Missing container opening state: " + id
-	if row.kind == "gun":
+	if row.definition == "equip_rail" and where != "world":
+		return "A structural rail cannot be worn or stored."
+	if row.kind == "gun" or row.definition == "equip_rack":
 		var ammo: Variant = row.get("ammo")
 		if not ammo is Dictionary or not integer(ammo.get("grade"), 0, FasteningTool.GRADES.size()-1) or not ammo.get("rounds") is Array or not ammo.get("reserve") is Array or ammo.rounds.size() > FasteningTool.CAPACITY or ammo.reserve.size() > 10000:
 			return "Invalid ammunition: " + id
+		if row.definition=="equip_rack" and (ammo.grade!=0 or not ammo.rounds.is_empty() or ammo.reserve.size()>FasteningTool.CAPACITY*FasteningTool.GRADES.size()):
+			return "Invalid magazine rack load."
+		var counts := {}
 		for bolt in ammo.rounds + ammo.reserve:
 			if not bolt is Dictionary or not integer(bolt.get("id"), 1, MAX_ID) or not integer(bolt.get("grade"), 0, FasteningTool.GRADES.size()-1) or serials.has(int(bolt.id)):
 				return "Duplicate or invalid ammunition serial: " + id
 			serials[int(bolt.id)] = true
+			if row.definition=="equip_rack":
+				counts[int(bolt.grade)] = counts.get(int(bolt.grade),0)+1
+				if counts[int(bolt.grade)]>FasteningTool.CAPACITY: return "Magazine capacity exceeded."
 	return ""
 
 static func valid_probe(value: Variant, where: Variant, id: String) -> bool:

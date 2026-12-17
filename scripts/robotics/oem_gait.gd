@@ -2,6 +2,7 @@ class_name OemGait
 extends RefCounted
 ## Contact-limited tread assistance complements the single-axis leg bearings.
 ## The same stance solver handles opposed, radial and asymmetric layouts.
+const Motion := preload("res://scripts/locomotion/motion_intent.gd")
 var status := "Idle"
 var supported := 0
 var capacity_kg := 0.0
@@ -18,6 +19,10 @@ var _height := 0.0
 var _jump_down := false
 var _since_contact := {}
 var _jump_wait := 0.
+var _compression := 0.
+var _stored := 0.
+var _height_rate := 0.
+var _notice := 0.
 var _order: Array[VehicleModule] = []
 var _materials := {}
 var _treads := PhysicsMaterial.new()
@@ -63,6 +68,9 @@ func reset() -> void:
 	requested_torque = Vector3.ZERO
 	last_contacts.clear()
 	_jump_wait = 0.
+	_height_rate = 0.
+	_notice = 0.
+	_clear_launch()
 	_phase = 0
 	_stride = 0
 	_height = 0
@@ -70,6 +78,22 @@ func reset() -> void:
 	supported = 0
 	capacity_kg = 0
 	status = "Idle"
+
+func _clear_launch() -> void:
+	_compression = 0.
+	_stored = 0.
+
+# Evaluate the manifold rather than projected widths. Staggered or
+# offset plates can share a track without touching one another.
+func _interference(feet: Array[RigidBody3D]) -> bool:
+	for foot in feet:
+		if not foot is InteractableObject or not foot.fastened: continue
+		var state := PhysicsServer3D.body_get_direct_state(foot.get_rid())
+		if not state: continue
+		for i in state.get_contact_count():
+			var other := state.get_contact_collider_object(i) as RigidBody3D
+			if other and other in feet: return true
+	return false
 
 func _floor(foot: RigidBody3D, own: Dictionary) -> Dictionary:
 	var state := PhysicsServer3D.body_get_direct_state(foot.get_rid())
@@ -187,6 +211,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	supported = supports.size()
 	last_contacts.assign(supports)
 	if legs.size()<2 or m > rating:
+		_clear_launch()
 		status = "Need two downward legs" if legs.size()<2 else "Overload · %.0f kg leg rating" % rating
 		_release_treads()
 		return
@@ -261,6 +286,13 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 			point.y = supports[0].point.y
 			if _floor_near(root.get_world_3d().direct_space_state,point,ignore): possible += 1
 		blocked = possible*2 < legs.size()
+	var clash := _interference(feet)
+	if clash:
+		move = Vector2.ZERO
+		yaw = 0.
+		jump = false
+		crouch = false
+		_clear_launch()
 	var step := maxf(move.length() if not blocked else 0.,absf(yaw))
 	var grounded := supported*2>=legs.size()
 	var ready := grounded and balanced and radius>.06
@@ -283,9 +315,32 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	var supply := clampf(scale,0,1)
 	var reserve := minf(1.,capacity_kg/m)*supply
 	var efficiency := minf(clampf(watts*supply/(m*3.),0.,1.),.50*rating/m)
-	_stride = move_toward(_stride,step if ready else 0.,delta*4)
-	_height = move_toward(_height,.80 if crouch and ready else 0.,delta*1.4)
-	_drive = _drive.move_toward(move if ready and not blocked else Vector2.ZERO,delta*6.)
+	_jump_wait = maxf(0.,_jump_wait-delta)
+	_notice = maxf(0.,_notice-delta)
+	# Accept one supported edge. Delay takeoff while the loaded legs
+	# gather under the body. Losing the ground cancels the request.
+	if not ready: _clear_launch()
+	if jump and not _jump_down and _jump_wait==0. and _compression==0.:
+		if ready and (rating/m-1.)*1.4>=.55 and watts*supply/m>=1.:
+			_compression = .25
+		else:
+			_notice = .6
+	_jump_down = jump
+	var winding := _compression>0.
+	if winding:
+		step = 0.
+		move = Vector2.ZERO
+		yaw = 0.
+		_stride = move_toward(_stride,0.,delta*6.)
+	else:
+		_stride = move_toward(_stride,step if ready else 0.,delta*4)
+	var low := .80 if crouch else (.18 if winding else 0.)
+	# Bounded joint-target acceleration at either end of crouch travel.
+	if not ready: low = 0.
+	var rate := clampf((low-_height)*7.,-1.9,1.9)
+	_height_rate = move_toward(_height_rate,rate,delta*14.)
+	_height = clampf(_height+_height_rate*delta,0.,.80)
+	_drive = Motion.approach(_drive,move if ready and not blocked else Vector2.ZERO,delta*6.).limit_length()
 	_steer = move_toward(_steer,yaw if ready else 0.,delta*7.)
 	move = _drive
 	yaw = _steer
@@ -297,8 +352,14 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	_pace = move_toward(_pace, maxf(advancing,absf(yaw)), delta*5.)
 	var cadence := (1.25 if boost else .87)*efficiency*lerpf(.78,1.,_pace)
 	if reach > 1.: cadence *= .98
-	if _stride > .01:
-		_phase = fmod(_phase+delta*TAU*cadence,TAU)
+	if _stride > .01 and grounded:
+		# Blend ground-relative travel with a motor-clock floor. A walker
+		# needs a lead step from rest, and pivots advance without translation.
+		var stride := (.98 if boost else .61)*efficiency/maxf(.01,cadence)
+		var travel := absf(progress)*delta
+		var clock := delta*cadence*stride
+		var advance := lerpf(clock,minf(travel,clock*1.15),.24*absf(move.y))
+		_phase = TAU*Motion.advance_step(_phase/TAU,advance,stride)
 	for i in legs.size():
 		var leg := _order[i]
 		var phase := _phase+PI*(i%2)
@@ -320,6 +381,11 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		# Lead the LD-3 hock into swing, counter-rotating its ankle so
 		# the toe can clear the floor before the knee finishes folding.
 		var hock := 6.*maxf(0.,sin(phase+.75))*_stride if leg.stage==3 else 0.
+		# On digitigrade links the old symmetric negative half wave
+		# extended a planted knee into the floor, lifting the chassis.
+		# Use a shorter stance extension as soon as a real contact forms.
+		if leg.stage==3 and planted.has(leg) and lift<0.:
+			lift *= .60
 		_pose(leg,_height+flex*lift,sweep,hock,extension)
 	if _stride>.01:
 		# More purchase during biped strides. Single-axis bearings
@@ -333,29 +399,43 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 				foot.physics_material_override = _treads
 	else:
 		_release_treads()
-	_jump_wait = maxf(0.,_jump_wait-delta)
-	var fire := jump and not _jump_down and _jump_wait == 0.
-	_jump_down = jump
 	if not ready:
 		status = "Insufficient ground contact" if not grounded else "Balance load over feet"
 		return
-	_assist(root,supports,m,reach,radius,upright,desired,yaw,efficiency,reserve,watts*supply,boost,crouch,idle or step < .01,error,delta)
+	# The charge comes from the current leg allocation. Reserve the
+	# remaining watts for stance work during this interval.
+	var charge := 0.
+	if winding:
+		charge = .85*watts*supply
+		_stored += charge*minf(delta,_compression)
+		_compression = maxf(0.,_compression-delta)
+	_assist(root,supports,m,reach,radius,upright,desired,yaw,efficiency,reserve,watts*supply-charge,boost,crouch,idle or step < .01,error,delta)
 	status = "No safe landing" if blocked else "%d/%d feet · %.0f kg support" % [supported,legs.size(),capacity_kg]
-	if fire:
-		var dv := minf(sqrt(.55*watts*supply/m),maxf(0.,capacity_kg/m-1.)*1.4)
-		if dv<.55 or supported!=legs.size():
-			status = "Jump needs all feet and spare thrust"
-		else:
-			_jump_wait = .55
-			# Distribute the ground impulse across the articulated mass.
-			# A single impulse at the cluster would stretch light links.
-			for island in machine.roots:
-				if island is RigidBody3D and not island.freeze:
-					island.apply_central_impulse(Vector3.UP*island.mass*dv)
-			for point in supports:
-				var other := point.body as RigidBody3D
-				if other and not other.freeze:
-					other.apply_central_impulse(Vector3.DOWN*m*dv/supported)
+	if _notice>0.: status = "Jump needs ground and spare thrust"
+	if clash: status = "Feet touching · offset shoes outward or use narrower plates"
+	if not winding: return
+	status = "Gathering feet"
+	if _compression>0.: return
+	# Account for recoil on loose support bodies. Impulse is split by
+	# actual solver mass to avoid stretching the hinge chain.
+	var reactions := {}
+	for point in supports:
+		var other := point.body as RigidBody3D
+		if other and not other.freeze:
+			reactions[other] = reactions.get(other,0.)+1./supported
+	var inverse := 1./m
+	for other in reactions: inverse += reactions[other]*reactions[other]/other.mass
+	var impulse := minf(sqrt(2.*_stored/inverse),maxf(0.,capacity_kg-m)*1.4)
+	_clear_launch()
+	if impulse/m<.55 or supported!=legs.size():
+		_notice = .6
+		return
+	_jump_wait = .55
+	for island in machine.roots:
+		if island is RigidBody3D and not island.freeze:
+			island.apply_central_impulse(Vector3.UP*island.mass*impulse/m)
+	for other in reactions:
+		other.apply_central_impulse(Vector3.DOWN*impulse*reactions[other])
 
 func _assist(root: RigidBody3D,supports: Array[Dictionary],m: float,reach: float,radius: float,
 		upright: Vector3,desired: Vector3,yaw: float,efficiency: float,reserve: float,

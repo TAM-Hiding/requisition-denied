@@ -244,8 +244,9 @@ func tick(delta: float) -> void:
 		if not weightless:
 			actor.velocity += direction * minf(2.0, actor.acceleration) * delta
 	elif enabled:
-		actor.velocity.x = move_toward(actor.velocity.x, direction.x * current_speed, change)
-		actor.velocity.z = move_toward(actor.velocity.z, direction.z * current_speed, change)
+		var planar := intent.approach(Vector2(actor.velocity.x,actor.velocity.z),Vector2(direction.x,direction.z)*current_speed,change)
+		actor.velocity.x = planar.x
+		actor.velocity.z = planar.y
 	else:
 		actor.velocity.x = 0
 		actor.velocity.z = 0
@@ -290,7 +291,7 @@ func update_foot_audio(delta: float, moving: bool, platform_velocity: Vector3) -
 	if posture == Posture.CROUCHING:
 		stride_length = TAU / 2.8
 	var previous := step_phase
-	step_phase = fposmod(previous + travel.length() / stride_length, 1.)
+	step_phase = intent.advance_step(previous,travel.length(),stride_length)
 	if not moving or (previous < .5) == (step_phase < .5): return
 	var step_side := -1. if step_phase < .5 else 1.
 	var foot := actor.global_position + actor.global_basis.x * step_side * 0.10

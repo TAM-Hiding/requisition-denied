@@ -222,6 +222,8 @@ static func capture(facility: Node) -> Dictionary:
 			row.parking_brake = item.parking_brake
 		if item is VehicleModule and item.capacity_wh > 0:
 			row.charge_wh = item.charge_wh
+		if row.definition == "equip_rack":
+			row.ammo = {"grade":0,"rounds":[],"reserve":rounds(item,item.rounds)}
 		if item is FasteningTool:
 			row.ammo = {"grade":item.grade_index, "rounds":rounds(item, item.rounds), "reserve":rounds(item, item.recovered)}
 		data.records[id] = row
@@ -233,7 +235,7 @@ static func capture(facility: Node) -> Dictionary:
 	var issue := validate(data)
 	return data if issue.is_empty() else {"issue":issue}
 
-static func rounds(tool: FasteningTool, entries: Array[InstalledFastener]) -> Array:
+static func rounds(tool: InteractableObject, entries: Array[InstalledFastener]) -> Array:
 	var result := []
 	for bolt in entries:
 		if not tool.system.valid_round(bolt) or bolt.state != InstalledFastener.State.RECOVERED:
@@ -301,7 +303,9 @@ static func restore(facility: Node, data: Dictionary) -> String:
 		if row.source == "stock":
 			if not objects.has(id):
 				var catalog: Array[Dictionary] = supply.vehicle_catalog if row.kind == "vehicle_module" else supply.catalog
-				if String(row.definition).begins_with("oem_"):
+				if String(row.definition).begins_with("equip_"):
+					catalog = supply.equipment_catalog
+				elif String(row.definition).begins_with("oem_"):
 					catalog = supply.oem_catalog
 				elif row.definition == DeliverySkid.ID:
 					catalog = [DeliverySkid.recipe()]
@@ -395,6 +399,7 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			body.charge_wh = float(row.charge_wh)
 		if body is PhysicalContainer:
 			body.set_opened(row.opened)
+			if row.definition=="equip_rack": restore_ammo(body,row.ammo)
 		elif body is FasteningTool:
 			restore_ammo(body, row.ammo)
 		if PhysicalContainer.contents_of(body) == null and not body is WorkshopWearable:
@@ -483,21 +488,24 @@ static func restore_owner(id: String, records: Dictionary, objects: Dictionary, 
 			equipment.equip_from_storage(body)
 	return ""
 
-static func restore_ammo(tool: FasteningTool, ammo: Dictionary) -> void:
-	for bolt in tool.rounds + tool.recovered:
+static func restore_ammo(tool: InteractableObject, ammo: Dictionary) -> void:
+	var rack := tool is PhysicalContainer
+	var previous: Array = tool.rounds if rack else tool.rounds + tool.recovered
+	for bolt in previous:
 		if tool.system.valid_round(bolt):
 			tool.system._issued.erase(bolt.id)
 	tool.rounds.clear()
-	tool.recovered.clear()
-	tool.grade_index = int(ammo.grade)
+	if not rack:
+		tool.recovered.clear()
+		tool.grade_index = int(ammo.grade)
 	for group in ["rounds","reserve"]:
 		for entry in ammo[group]:
 			var bolt := InstalledFastener.new()
 			bolt.id = int(entry.id)
-			bolt.grade = tool.GRADES[int(entry.grade)]
+			bolt.grade = FasteningTool.GRADES[int(entry.grade)]
 			tool.system._issued[bolt.id] = weakref(bolt)
 			tool.system._next_bolt = maxi(tool.system._next_bolt, bolt.id + 1)
-			if group == "rounds":
+			if group == "rounds" or rack:
 				tool.rounds.append(bolt)
 			else:
 				tool.recovered.append(bolt)

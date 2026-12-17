@@ -10,6 +10,8 @@ const MAX_QUANTITY := 12
 const RACK_SIZE := Vector2(1.64,0.62)
 const PROVENANCE := &"rd009_development_scrap"
 const STOCK_SHADER := preload("res://data/materials/stock_steel.gdshader")
+const EquipmentStock := preload("res://scripts/inventory/machine_module.gd")
+var equipment_catalog := EquipmentStock.entries()
 var catalog := ScrapCatalog.entries()
 var vehicle_catalog := VehicleCatalog.entries()
 var oem_catalog := OemCatalog.entries()
@@ -55,6 +57,12 @@ func dispense_vehicle(index: int) -> InteractableObject:
 func dispense_oem(index: int) -> InteractableObject:
 	var request := request_oem(index)
 	return request.parts[0] if request.ok else null
+
+func request_equipment(index: int) -> Dictionary:
+	if busy(): return rejected("REQUEST ALREADY PROCESSING")
+	if index < 0 or index >= equipment_catalog.size(): return rejected("INVALID EQUIPMENT")
+	if not fits_world_limit(1): return rejected("FACILITY ARTICLE LIMIT REACHED")
+	return _deliver(equipment_catalog[index],1,"single",true)
 
 func request_oem(index: int) -> Dictionary:
 	if busy():
@@ -158,7 +166,8 @@ func plan_pallet(finder: DeliverySearch, entry: Dictionary, quantity: int) -> Ar
 
 func contact_profile(entry: Dictionary) -> Dictionary:
 	if not entry.has("module_kind"):
-		return {"bounds":AABB(-entry.size*0.5,entry.size),"shapes":entry.shapes}
+		var offset := Vector3(0,.008,-.015) if entry.recipe=="equip_tool" else Vector3.ZERO
+		return {"bounds":AABB(offset-entry.size*0.5,entry.size),"shapes":entry.shapes}
 	if entry.has("bounds"):
 		return {"bounds":entry.bounds,"shapes":[]}
 	if not _vehicle_profiles.has(entry.recipe):
@@ -195,7 +204,22 @@ func reserve_reference(member_count: int) -> Dictionary:
 ## Rebuild directly from the same stock recipe without dispensing at an occupied pad.
 func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> InteractableObject:
 	var part: InteractableObject
-	if entry.recipe == "op01":
+	if entry.recipe == "equip_tool":
+		var facility := get_parent() as Node3D
+		var tool: FasteningTool = facility.make_uni_bolt(StringName("RD-SCRAP-%d" % serial),"Scrap_%d" % serial,facility,Vector3.ZERO,true)
+		tool.set_meta(PROVENANCE,true)
+		tool.set_meta(&"no_fasteners",true)
+		tool.set_meta(&"stock_recipe",entry.recipe)
+		tool.global_transform = pose
+		tool.lock_rotation = false
+		next_id = maxi(next_id,serial+1)
+		return tool
+	if entry.recipe == "equip_rail":
+		part = EquipmentStock.RAIL.new()
+	elif entry.category == "Equipment":
+		part = EquipmentStock.new()
+		part.system = get_parent().fastening
+	elif entry.recipe == "op01":
 		part = ObservationProbe.new()
 	elif entry.has("module_kind"):
 		part = VehicleModule.new()
@@ -230,11 +254,12 @@ func create_article(entry: Dictionary, serial: int, pose: Transform3D) -> Intera
 	for component: Array in entry.get("shapes", []):
 		var collision := CollisionShape3D.new()
 		collision.name = "CollisionShape3D" if part.get_child_count() == 0 else "StockCollider"
-		collision.shape = component[0]
+		collision.shape = component[0].duplicate() if entry.category=="Equipment" else component[0]
 		collision.transform = component[2]
 		part.add_child(collision, true)
 		if component[1] != null:
 			add_model(part, component[1], component[2], origin)
+	if entry.category=="Equipment": EquipmentStock.decorate(part,entry)
 	if entry.recipe == DeliverySkid.ID:
 		DeliverySkid.mark_lift_points(part)
 	if entry.has("mesh"):
@@ -270,6 +295,9 @@ func clear_loose() -> int:
 	for part in get_parent().get_children():
 		if part is InteractableObject and part.has_meta(PROVENANCE) and not part.is_queued_for_deletion() \
 				and part.state == InteractableObject.State.WORLD and not part.fastened and not part.freeze:
+			if part.has_meta(&"machine_module"):
+				if part is WorkshopWearable and not part.mounts.is_empty(): continue
+				if part is PhysicalContainer and (not part.storage.items().is_empty() or not part.rounds.is_empty()): continue
 			if part.has_meta(&"oem_rig") and part.get_meta(&"oem_rig").joints.any(
 					func(link): return link.fastened or link.freeze or link.has_meta(CraneRigging.ATTACHED_META)):
 				continue

@@ -213,3 +213,20 @@ func take_bolt(i: int) -> String:
 	bolts[i].condition = ServiceFastener.Condition.REMOVED
 	update_geometry()
 	return "Bolt removed"
+
+## Otis and powered jaws share engagement time, resistance, audio,
+## geometry updates and the same irreversible failure transition.
+func wrench_step(bolt: ServiceFastener, held: InteractableObject, point: Vector3, delta: float, correction: float) -> String:
+	var travel := floori(bolt.effort * 12.0)
+	var strain := floori(bolt.stress * 5.0)
+	bolt.turn(delta,correction)
+	if bolt.condition == ServiceFastener.Condition.SEIZED:
+		if floori(bolt.effort * 12.0) > travel:
+			FacilitySound.play(held,&"wrench_tick",0.64,point)
+		elif floori(bolt.stress * 5.0) > strain:
+			FacilitySound.play(held,&"wrench_creak",0.8,point)
+	update_geometry()
+	if bolt.condition == ServiceFastener.Condition.SEIZED: return ""
+	var broken := bolt.condition == ServiceFastener.Condition.BROKEN
+	FacilitySound.play(held,&"wrench_snap" if broken else &"wrench_release",1.0,point)
+	return "Head snapped · Stud remains" if broken else "Bolt loosened"

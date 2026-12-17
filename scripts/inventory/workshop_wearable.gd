@@ -114,11 +114,15 @@ static func keep_body(item: WorkshopWearable, parent: Node3D) -> void:
 	item.hide()
 
 func update_mass() -> void:
-	mass = definition.mass_kg
+	var loaded := definition.mass_kg
 	if storage != null:
-		mass += storage.mass_kg()
+		loaded += storage.mass_kg()
 	for attachment in mounts:
-		mass += attachment.mass
+		loaded += attachment.mass
+	if fastened and is_instance_valid(fastening_system):
+		fastening_system.update_payload(self,loaded)
+	else:
+		mass = loaded
 	if equipment_owner is WorkshopWearable:
 		equipment_owner.update_mass()
 

@@ -200,7 +200,9 @@ static func _shape(joint: Node3D,center: Vector3,size: Vector3,pad := true) -> v
 	var shape := CollisionShape3D.new()
 	shape.shape = box
 	shape.position = center
-	if pad: shape.set_meta(&"oem_pad",true)
+	if pad:
+		shape.set_meta(&"oem_pad",true)
+		joint.definition.properties[&"center_of_mass_local"] = center
 	joint.add_child(shape)
 
 static func _base(body: VehicleModule,tier: int,w: float,t: float,h: float) -> void:

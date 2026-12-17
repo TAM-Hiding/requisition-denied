@@ -49,6 +49,8 @@ func admission(item: InteractableObject, outgoing: InteractableObject = null, so
 		return "Item identity unavailable."
 	if item.storage_owner != source or contains(item) or (source != null and (not source.accessible or not source.contains(item))):
 		return "Item already belongs to a container."
+	if item.get_meta(&"machine_module","")=="equip_rail":
+		return "Transport the rail as structural stock."
 	if item.fastened or item.mobility() == ObjectDefinition.Mobility.FIXED:
 		return "Fixed equipment and connected assemblies cannot be stored."
 	if item.state not in [InteractableObject.State.WORLD, InteractableObject.State.HELD] and not ((source != null or from_mount) and item.state == InteractableObject.State.STOWED):
@@ -124,6 +126,14 @@ func commit_remove(item: InteractableObject) -> void:
 			break
 	item.storage_owner = null
 	item.process_mode = Node.PROCESS_MODE_INHERIT
+
+## A failed physical draw can roll back within the same non-yielding
+## transfer. Retain the exact records, including the caller's slot order
+## and any manually rearranged packing poses.
+func rollback_remove(item: InteractableObject, prior: Array[InventoryItem]) -> void:
+	commit_insert(item)
+	_records = prior
+	changed.emit()
 
 func initialize_packing() -> bool:
 	if not definition.physical_packing or _records.is_empty():

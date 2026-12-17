@@ -82,7 +82,7 @@ func run() -> void:
 		view.tilt(1600)
 		for i in 32: await physics_frame
 		var axle := head.get_node("Azimuth/Elevation") as Node3D
-		check(absf(axle.rotation.x+PI/3)<.005,"Native pitch reaches downward stop")
+		check(absf(axle.rotation.x+OemOptics.PITCH)<.005,"Native pitch reaches downward stop")
 		check(view.camera.is_position_in_frustum(specimen.global_position),"Specimen in camera field of view")
 		view.finish()
 	check(f.robotics.request_pose(head,1).is_empty(),"Request native pan")

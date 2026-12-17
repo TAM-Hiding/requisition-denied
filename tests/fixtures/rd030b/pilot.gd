@@ -74,6 +74,7 @@ func _arms() -> void:
 	if not kit.ok: return
 	var pilot := view.pilot
 	var issue := pilot.start(kit.parts[5])
+	preload("res://tests/fixtures/rd030b71/engineering.gd").enter(view)
 	check(issue.is_empty() and pilot.arm != null,"Enter three-arm frame "+issue)
 	if not pilot.arm: return
 	for step in 36: await physics_frame
@@ -135,6 +136,7 @@ func _mixed() -> void:
 	var vc: VehicleModule = kit.parts[6]
 	var pilot := view.pilot
 	check(pilot.start(vc).is_empty() and pilot.arm != null,"Mixed drive and manipulation")
+	preload("res://tests/fixtures/rd030b71/engineering.gd").enter(view)
 	if not pilot.arm: return
 	for step in 25: await physics_frame
 	var rig: Dictionary = pilot.arm.get_meta(&"oem_rig")
@@ -193,6 +195,7 @@ func _biped() -> void:
 	var machine: Dictionary = world.machines.describe(kit.parts[0])
 	var pilot := view.pilot
 	check(pilot.start(machine.cluster).is_empty() and pilot.arm != null,"Pilot standard biped")
+	preload("res://tests/fixtures/rd030b71/engineering.gd").enter(view)
 	if not pilot.arm: return
 	for step in 45: await physics_frame
 	var rig: Dictionary = pilot.arm.get_meta(&"oem_rig")

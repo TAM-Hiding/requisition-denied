@@ -45,6 +45,10 @@ func request(action: StringName, actor: Node3D, camera: Camera3D,
 		return {"ok": accepted, "message": actor.placement.last_grab_feedback}
 	if action != &"inspect":
 		return {"ok": false, "message": "Action unavailable."}
+	return inspect_visible(target,knowledge)
+
+## Both callers have already reconciled the view with the physical eye.
+static func inspect_visible(target: InteractableObject,knowledge: PlayerKnowledge) -> Dictionary:
 	if knowledge == null:
 		return {"ok": false, "message": "No actor knowledge state."}
 	var information := target.inspection_information()
@@ -64,3 +68,15 @@ func request_actor_action(action: StringName, actor: OtisController) -> Dictiona
 		&"equip_first": return actor.equipment.equip_first()
 		&"drop": return actor.equipment.drop()
 	return {"ok": false, "message": "Action unavailable."}
+
+static func is_control(part: PhysicsBody3D) -> bool:
+	return part is LockerDoor or part is PlantSwitch
+
+## Physical access is checked by the hand ray or jaw before dispatch.
+static func operate_control(part: PhysicsBody3D,opened: Callable) -> String:
+	if part is PlantSwitch: return part.toggle_machine()
+	if part is LockerDoor:
+		if not part.opened.is_connected(opened): part.opened.connect(opened)
+		part.toggle()
+		return ""
+	return "No service action"
