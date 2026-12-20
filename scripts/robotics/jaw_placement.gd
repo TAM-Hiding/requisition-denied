@@ -5,15 +5,35 @@ var goal := Vector3.ZERO
 var moving := false
 var turn := 0.
 var message := ""
+var backing: PhysicsBody3D
+var _seat := Transform3D.IDENTITY
+var _normal := Vector3.ZERO
+var _face := Vector3.ZERO
 var _alignment := PlacementAlignment.new()
 
+# Read the actual working gap. A bracing hand keeps its joint targets
+# when Tab transfers control. Avoid winding up force against a stalled part.
+func measure_face(grip) -> void:
+	if not is_instance_valid(backing): return
+	var normal := backing.global_basis*_normal
+	var pose := backing.global_transform*_seat
+	var gap: float = normal.dot(grip.held.to_global(_face)-pose*grip._offset-pose.basis*grip._attitude*(_face-grip._anchor))
+	if absf(gap)>.13:
+		reset()
+		message = "Backing moved · aim again"
+		return
+	message = "Face gap %.1f mm · G release" % [1000.*(gap+PlacementAlignment.FACE_GAP)]
+	if gap>.0245: message += " · Close gap"
+
 func reset() -> void:
+	backing = null
 	moving = false
 	turn = 0.
 	message = ""
 	_alignment.reset()
 
 func _move(grip, world_delta: Vector3) -> void:
+	backing = null
 	var arm := grip.arm as VehicleModule
 	var palm: Marker3D = arm.get_meta(&"oem_rig").datum
 	var start := arm.to_local(palm.to_global(grip._offset))
@@ -39,6 +59,7 @@ func scroll(grip,steps: float) -> void:
 	_move(grip,-eye.global_basis.z * steps*step*(.15 if grip.precision else .5))
 
 func rotate(grip, relative: Vector2) -> void:
+	backing = null
 	var placement := grip.optics.actor.placement as PrecisionPlacement
 	var factor := PrecisionPlacement.response_factor(grip.held.mass,grip.arm.rated_capacity_kg)
 	var horizontal := -relative.x if placement.invert_horizontal_rotation else relative.x
@@ -49,6 +70,7 @@ func rotate(grip, relative: Vector2) -> void:
 	message = ""
 
 func align(grip, key: Key) -> void:
+	backing = null
 	var item := grip.held as InteractableObject
 	if not item: return
 	var actor: OtisController = grip.optics.actor
@@ -56,11 +78,16 @@ func align(grip, key: Key) -> void:
 		message = "Alignment disabled"
 		return
 	var exclude: Array[RID] = [item.get_rid()]
+	# The operator selects backing beyond the held part and its own
+	# fingers. Other arms, the frame and intervening stock still occlude.
+	for link in grip.arm.get_meta(&"oem_rig").joints:
+		exclude.append(link.get_rid())
 	var hit: Dictionary = grip.optics.aim_hit(8.,exclude)
 	var local: bool = not hit.is_empty() and hit.normal.length_squared()>.95
 	var current := item.global_basis.orthonormalized()
 	var desired: Basis
 	var offset := Vector3.ZERO
+	var face_point := Vector3.ZERO
 	if key == KEY_B:
 		var normal: Vector3 = hit.normal if local else Vector3.UP
 		var reference: Basis = hit.collider.global_basis.orthonormalized() if local else Basis.IDENTITY
@@ -77,6 +104,7 @@ func align(grip, key: Key) -> void:
 		if face.is_empty():
 			message = "No compatible mounting face"
 			return
+		face_point = face.point
 		_alignment.mate_normal = face.normal
 		_alignment.mate_heading = face.heading
 		desired = _alignment.face_basis(current,-hit.normal)
@@ -85,6 +113,22 @@ func align(grip, key: Key) -> void:
 			message = "Move closer on visible side"
 			return
 		offset = hit.normal*(PlacementAlignment.FACE_GAP - gap.dot(hit.normal))
+	if key==KEY_J:
+		# The clicked point selects a plane. Preserve the in-plane position
+		# and account for the actual contact, including an off-centre grip.
+		var basis: Basis = desired*grip._attitude.inverse()
+		var center: Vector3 = item.global_position+offset
+		center += hit.normal*hit.normal.dot(current*face_point-desired*face_point)
+		var goal_pose := Transform3D(basis,center+desired*grip._anchor-basis*grip._offset)
+		reset()
+		if hit.collider is PhysicsBody3D:
+			backing = hit.collider
+			_seat = backing.global_transform.affine_inverse()*goal_pose
+			_normal = backing.global_basis.inverse()*hit.normal
+			_face = face_point
+		var error := OemLimbs.direct(grip.arm,goal_pose)
+		message = "Alignment outside travel" if error>.01 else "Mating · G release"
+		return
 	var axis: Vector3 = grip.arm.global_basis.y * float(grip.arm.get_meta(&"oem_rig").hand)
 	var rotation := (desired*current.inverse()).get_rotation_quaternion()
 	var angle := (rotation.get_axis()*rotation.get_angle()).dot(axis) if rotation.get_angle()>.0001 else 0.

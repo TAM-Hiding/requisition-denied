@@ -227,3 +227,12 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/sp
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/aim.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/reach.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b72/hands.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/legs.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/radial.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/stride.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/continue.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/hands.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/chase.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/audit.gd -- stock stairs

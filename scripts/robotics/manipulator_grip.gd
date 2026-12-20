@@ -17,6 +17,7 @@ var held: PhysicsBody3D
 var aim_assist := false
 var _aim_body: PhysicsBody3D
 var _aim_point := Vector3.ZERO
+var _fold := false
 var _approach := Vector3.ZERO
 var _aim_time := 0.0
 var _anchor := Vector3.ZERO
@@ -141,7 +142,7 @@ func tick(machine: Dictionary,scale: float,delta: float,jog: Vector3,selected: b
 	if scale <= .001 or not arm.functional():
 		release("Insufficient arm power")
 		return
-	if not selected or not _normal(): _carry.reset()
+	if not _normal() or (not selected and not is_instance_valid(_carry.backing)): _carry.reset()
 	if not selected and not active(): return
 	_notice = maxf(0.,_notice-delta)
 	var rig: Dictionary = arm.get_meta(&"oem_rig")
@@ -194,6 +195,8 @@ func tick(machine: Dictionary,scale: float,delta: float,jog: Vector3,selected: b
 		_action = 0
 	if is_instance_valid(held):
 		_pull(machine,palm,jaw,scale,delta)
+		if _normal() and precision and movable() and is_instance_valid(_carry.backing):
+			_carry.measure_face(self)
 		if _normal() and selected and movable():
 			if _carry.moving:
 				_reach_pose(rig,arm.to_global(_carry.goal),scale*(.5 if precision else 1.),delta,_offset)
@@ -267,19 +270,29 @@ func _plan(hit: Dictionary) -> void:
 	_aim_body = hit.collider
 	_aim_point = _aim_body.to_local(hit.position)
 	_approach = _aim_body.global_basis.inverse()*-hit.normal
-	_aim_time = 2.5
+	# Side-mounted hands lift past the near edge of a bench before
+	# extending across it. Fold the elbow and lead with the fingertips.
+	_fold = arm.has_meta(&"wayfarer_arm") and absf(arm.global_basis.x.y)>.75 and hit.position.y-rig.datum.global_position.y>.20
+	_aim_time = 3. if _fold else 2.5
 	status = "Reaching · physical joint limits"
 
 ## Pick an approach close to the surface normal. All MA cartridges have
 ## two spars and a wrist. For a sampled jaw angle the spar endpoint is
 ## known, giving a two-link solve with a single permitted elbow branch.
 func _approach_surface(rig: Dictionary,target: Vector3,scale: float,delta: float) -> void:
+	if _fold:
+		if _aim_time>2.1 and rig.datum.global_position.y<target.y+.025:
+			rig.targets = [-51.,81.,51.]
+			rig.swing = Vector3.ZERO
+			return
+		_fold = false
 	var goal := arm.to_local(target)-OemLimbs.anchor(arm.stage,true,0).origin
 	if absf(goal.y)>.01 or rig.has("swing"):
 		var approach: Vector3 = _aim_body.global_basis*_approach
 		var separation: Vector3 = target-rig.datum.global_position
 		var miss := separation.slide(approach)
 		var stand_off := clampf(miss.length()-.015,0.,.05)
+
 		_spatial_reach(rig,target-approach*stand_off,Vector3.UP*(.037 if arm.stage==3 else .026),approach)
 		return
 	var preferred := arm.global_basis.inverse()*(_aim_body.global_basis*_approach)
@@ -345,17 +358,23 @@ func _reach_pose(rig: Dictionary, target: Vector3, scale: float, delta: float, c
 # Score contact error first. No rays are extended to force a capture.
 func _spatial_reach(rig: Dictionary,target: Vector3,contact: Vector3,approach: Vector3) -> void:
 	var start: Basis = rig.datum.global_basis
+	# A moving wrist is not a roll reference. Start each approach from the
+	# installed palm frame so a long reach cannot wind up the forearm.
+	if arm.has_meta(&"wayfarer_arm"): start = OemLimbs.neutral(arm).basis
 	var prior: Array = rig.angles.duplicate()
 	var swing: Vector3 = rig.get("actual_swing",Vector3.ZERO)
 	var radial := (target-arm.to_global(OemLimbs.anchor(arm.stage,true,0).origin)).normalized()
 	var best := INF
 	var chosen := Transform3D.IDENTITY
 	for i in 9:
-		var direction := approach.lerp(radial,i/8.).normalized()
+		var blend := i/8.
+		if arm.has_meta(&"wayfarer_arm"): blend *= 1.8
+		var direction := approach.lerp(radial,blend).normalized()
 		if direction.is_zero_approx(): continue
 		var basis := Basis(Quaternion(start.y.normalized(),direction))*start
 		var goal := Transform3D(basis,target-basis*contact)
 		var cost := OemLimbs.direct(arm,goal)+.002*i
+		if arm.has_meta(&"wayfarer_arm"): cost += absf(rig.swing.x)*.0015
 		if cost<best:
 			best = cost
 			chosen = goal
@@ -365,7 +384,8 @@ func _spatial_reach(rig: Dictionary,target: Vector3,contact: Vector3,approach: V
 	# every axis together so the elbow cannot outrun a loaded shoulder.
 	var lead: float = (rig.swing-swing).length()
 	for i in 3: lead = maxf(lead,absf(rig.targets[i]-prior[i]))
-	var fraction := minf(1.,4./maxf(.001,lead))
+	var lead_limit := 16. if arm.has_meta(&"wayfarer_arm") else 4.
+	var fraction := minf(1.,lead_limit/maxf(.001,lead))
 	for i in 3: rig.targets[i] = lerpf(prior[i],rig.targets[i],fraction)
 	rig.swing = swing.lerp(rig.swing,fraction).clamp(-OemLimbs.EXTRA_STOPS,OemLimbs.EXTRA_STOPS)
 
@@ -397,6 +417,16 @@ func _contact(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D,expected: Phys
 				if not edge.is_empty() and edge.collider==expected:
 					hit = edge
 					break
+		# The Wayfarer fingertips wrap around a side edge. Only accept the
+		# selected body in actual Jolt contact with the distal finger pads.
+		if arm.has_meta(&"wayfarer_arm") and precision and _action==KEY_G and expected is RigidBody3D:
+			var state := PhysicsServer3D.body_get_direct_state(jaw.get_rid())
+			for i in state.get_contact_count():
+				if state.get_contact_collider_object(i)!=expected: continue
+				var point := state.get_contact_local_position(i)
+				if palm.to_local(point).y<-.04 or point.distance_to(expected.to_global(_aim_point))>.105: continue
+				hit = {"collider":expected,"position":point,"shape":state.get_contact_collider_shape(i)}
+				break
 	_reachable = ""
 	if hit.is_empty() or (is_instance_valid(expected) and hit.collider != expected):
 		if _action and not expected: status = "No contact · approach the fingertips"
@@ -533,6 +563,7 @@ func _steady_tool(jaw: RigidBody3D,palm: Marker3D,point: Vector3,delta: float) -
 	var rig: Dictionary = arm.get_meta(&"oem_rig")
 	rig.tool_w = arm.power_w*.1
 	var allowance := power_w*.1
-	torque = torque.limit_length(minf(limit_n*.02,allowance/maxf(.1,motion.length())))
+	var lever := .052 if precision and arm.has_meta(&"wayfarer_arm") else .02
+	torque = torque.limit_length(minf(limit_n*lever,allowance/maxf(.1,motion.length())))
 	tool.apply_torque(torque)
 	jaw.apply_torque(-torque)

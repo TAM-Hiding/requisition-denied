@@ -1,0 +1,197 @@
+extends "res://tests/fixtures/rd030b71/carrier.gd"
+const Bay := preload("res://scripts/scrap/walking_bay.gd")
+
+var reverse_hand := false
+var pilot: OemPilot
+var optic: OemOptics
+var panel_face: InteractableObject
+var bracket: InteractableObject
+var gun: FasteningTool
+
+func wait_ticks(count: int) -> void:
+	for i in count: await physics_frame
+
+func run() -> void:
+	reverse_hand = OS.get_environment("OPPOSITE")=="1"
+	await trial()
+	print("B.7.3 bay · %d checks · %d failures" % [checks,failures])
+	quit(int(failures>0))
+
+func trial() -> void:
+	parts.clear()
+	world = preload("res://scenes/facility.tscn").instantiate()
+	root.add_child(world)
+	current_scene = world
+	while not world.world_ready: await physics_frame
+	await wait_ticks(12)
+	if reverse_hand:
+		await assemble_alternate()
+	else:
+		world.scrap_supply.delivered.connect(func(part): parts.append(part))
+		var panel: ScrapPanel = world.robotics_session.scrap_panel
+		panel._tabs[3].pressed.emit()
+		panel.select_stock(13)
+		panel.dispense_button.pressed.emit()
+		check(parts.size()==18,"Order N through terminal · "+panel.feedback.text)
+	if parts.size()==18: await work()
+	tap(KEY_ESCAPE)
+	world.queue_free()
+	await process_frame
+
+func assemble_alternate() -> void:
+	# Dispense loose stock, drill each connection and retain the loose
+	# angle and gun. Start with the frame turned away from the panel.
+	var source: ScrapSupply = world.scrap_supply
+	var search := source.search(true)
+	var site := search.find_site(Bay.bounds(),.009,[PI/2,-PI/2])
+	check(not site.is_empty(),"Alternate approach clearance")
+	if site.is_empty(): return
+	var graph: FasteningSystem = world.fastening
+	var plan := Bay.layout(source)
+	for i in plan.size():
+		var row: Dictionary = plan[i]
+		var pose: Transform3D = row.pose
+		if i<10: pose = pose.rotated(Vector3.UP,.14)
+		if i in [15,Bay.GUN]: pose.origin.x *= -1.
+		if i==15: row.bolt.x *= -1.
+		var body := source.create_article(row.entry,source.next_id,site.pose*pose)
+		body.lock_rotation = false
+		graph.sync_body_transform(body)
+		parts.append(body)
+		if row.has("bolt"):
+			var round_id := graph.create_round(FasteningTool.GRADES[1])
+			var ray := Vector3.UP if row.get("reverse",false) else Vector3.DOWN
+			var issue := graph.install(round_id,body.to_global(row.bolt),body.global_basis*row.get("drill",ray),.10)
+			check(issue.is_empty() and graph.between(body,parts[row.get("backing",0)])!=null,"Stock bolt %s %s" % [i,issue])
+		if i==Bay.PANEL or i==Bay.BRACKET: Bay.mark(body,int(i==Bay.BRACKET))
+
+func approach(to: float) -> void:
+	press(KEY_W,true)
+	for i in 500:
+		await physics_frame
+		if -parts[0].to_local(panel_face.global_position).z < to: break
+	press(KEY_W,false)
+	await wait_ticks(45)
+	print("Stopped ",parts[0].to_local(panel_face.global_position)," feet ",parts[0].global_basis.y)
+
+func work() -> void:
+	optic = world.optics
+	pilot = optic.pilot
+	panel_face = parts[Bay.PANEL]
+	bracket = parts[Bay.BRACKET]
+	gun = parts[Bay.GUN]
+	var machine: Dictionary = world.machines.describe(parts[0])
+	print("kg ",machine.mass_kg)
+	await wait_ticks(35)
+	var launch: Vector3 = parts[0].global_position
+	if not await pilot_from_menu(machine): return
+	if reverse_hand:
+		press(KEY_RIGHT,true)
+		for i in 85:
+			await physics_frame
+			if parts[0].global_basis.z.dot(panel_face.global_basis.z) < .055: break
+		press(KEY_RIGHT,false)
+		await wait_ticks(45)
+		print("After turn ",parts[0].to_local(panel_face.global_position))
+	else: tap(KEY_TAB)
+	await approach(1.012)
+	await point_at(gun.global_position)
+	check(optic.aim_hit(8.).get("collider")==gun,"Clear tool sightline")
+	tap(KEY_E)
+	await wait_ticks(16)
+	print("Equip ",pilot.readout())
+	check(pilot.equipped==gun,"Equip")
+	if not pilot.equipped: return
+	tap(KEY_1)
+	await wait_ticks(50)
+	tap(KEY_TAB)
+	tap(KEY_Y)
+	await approach(.741 if reverse_hand else .728)
+	check(parts[0].global_position.distance_to(launch)>.8,"Walk up to the panel")
+	await grip_bar()
+	if pilot.held!=bracket: return
+	var support: Variant = pilot.grips[pilot.arm]
+	# Lift just clear of the ledge before mating. Look through the empty
+	# hand to avoid moving the bracket with the return mouse motion.
+	var initial := panel_face.to_local(bracket.global_position)
+	var lift := InputEventMouseMotion.new()
+	lift.relative = Vector2(0,-.305/optic.actor.mouse_sensitivity)
+	lift.screen_relative = lift.relative
+	root.push_input(lift,true)
+	await wait_ticks(38)
+	var lifted := panel_face.to_local(bracket.global_position)
+	print("Lift ",lifted-initial)
+	check(lifted.x>initial.x+.002 and lifted.y<initial.y-.01,"Angle lifts and moves toward backing")
+	tap(KEY_TAB)
+	await point_at(panel_face.to_global(Vector3(.28,.009,0)))
+	tap(KEY_TAB)
+	check(not bracket.fastened,"Loose angle before placement")
+	tap(KEY_J)
+	await wait_ticks(75)
+	print("Mate ",pilot.readout())
+	tap(KEY_TAB)
+	tap(KEY_2)
+	await wait_ticks(15)
+	mouse(MOUSE_BUTTON_RIGHT,true)
+	await point_at(bracket.to_global(Vector3(0,.012,-.048)))
+	await wait_ticks(135)
+	print("Aim shot ",pilot.readout())
+	check(support.held==bracket and support.load_n>0.,"Independent grip until shot")
+	var shot: InstalledFastener = gun.rounds.back()
+	mouse(MOUSE_BUTTON_LEFT,true)
+	mouse(MOUSE_BUTTON_LEFT,false)
+	await wait_ticks(5)
+	print("Shot ",pilot.readout())
+	var joint: FastenerConnection = world.fastening.between(panel_face,bracket)
+	check(joint!=null and shot in joint.bolts and gun.rounds.size()==19 and shot.a==bracket and shot.b==panel_face,"Physical bolt")
+	if not joint: return
+	# Rebuilt collider and withdrawing wrist block the bore transiently.
+	if "blocked" in pilot.readout():
+		mouse(MOUSE_BUTTON_LEFT,true)
+		mouse(MOUSE_BUTTON_LEFT,false)
+		await wait_ticks(2)
+		print("Obstruction ",pilot.readout())
+		check(gun.rounds.size()==19 and joint.bolts.size()==1 and "blocked" in pilot.readout(),"Blocked shot conserves ammunition")
+	else:
+		check(false,"Expected obstructed view while clearing the wrist")
+	mouse(MOUSE_BUTTON_RIGHT,false)
+	if support.held:
+		tap(KEY_TAB)
+		tap(KEY_G)
+		tap(KEY_TAB)
+	var start: Vector3 = parts[0].global_position
+	press(KEY_S,true)
+	await wait_ticks(48)
+	press(KEY_S,false)
+	await wait_ticks(70)
+	print("Reverse ",parts[0].global_position.distance_to(start)," ",pilot.readout())
+	check(not support.held and parts[0].global_position.distance_to(start)>.10 and world.fastening.between(panel_face,bracket)==joint and shot in joint.bolts,"Retained after release and withdrawal")
+	mouse(MOUSE_BUTTON_RIGHT,true)
+	tap(KEY_R)
+	await point_at(shot.head())
+	await wait_ticks(125)
+	print("Recover aim ",pilot.readout())
+	mouse(MOUSE_BUTTON_LEFT,true)
+	mouse(MOUSE_BUTTON_LEFT,false)
+	await wait_ticks(8)
+	print("Recover ",pilot.readout())
+	check(shot in gun.rounds and not world.fastening.between(panel_face,bracket),"Recover original round and separate")
+	mouse(MOUSE_BUTTON_RIGHT,false)
+
+func grip_bar() -> void:
+	var mark := bracket.to_global(Vector3(.118 if reverse_hand else -.118,.024,-.048))
+	await point_at(mark)
+	check(optic.aim_hit(8.).get("collider")==bracket,"Clear grip sightline")
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_G
+	event.shift_pressed = true
+	event.pressed = true
+	root.push_input(event,true)
+	# The gameplay hold gate uses wall time even under --fixed-fps.
+	OS.delay_msec(225)
+	event.pressed = false
+	root.push_input(event,true)
+	for i in 220:
+		await physics_frame
+		if pilot.held: break
+	check(pilot.held==bracket,"Hold the angle")

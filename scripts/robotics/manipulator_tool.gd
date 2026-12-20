@@ -1,7 +1,6 @@
 extends RefCounted
 ## Command ownership belongs to one jaw for a single physical session.
 ## Do physics queries on tick, and cancel queued input on stow or switch.
-const Equipped := preload("res://scripts/robotics/equipped_gun.gd")
 const SURFACE_TOLERANCE := .010
 var aiming := false
 var _blend := 0.
@@ -68,29 +67,56 @@ func tick(pilot,machine: Dictionary,delta: float) -> void:
 	# A new fastener can briefly replace the solver body under the
 	# crosshair. Hold joint setpoints during the gap, never a stale shot.
 	_lost_seconds = _lost_seconds+delta if _target.is_empty() else 0.
-	if _lost_seconds == 0. or _lost_seconds > .2: _track(machine)
+	if _lost_seconds == 0. or _lost_seconds > .2: _track(machine,pilot.gun.seat)
 	_hint = _check(tool,pilot,machine)
 	if _hint.is_empty(): _hint = "Remove bolt" if tool.removing else "Ready to install"
 
 ## Aim from the wrist pivot, not the camera or the tip. A wrist rotation
 ## also moves the muzzle. Separate the transverse offset from the length
 ## down the barrel and iterate the small parallax correction.
-func _track(machine: Dictionary) -> void:
+func _track(machine: Dictionary,grip: Transform3D) -> void:
 	var neutral := OemLimbs.neutral(_arm)
-	var grip := Equipped.offset(_arm)
 	var rest := neutral.basis*grip.basis
 	var palm: Marker3D = _arm.get_meta(&"oem_rig").datum
 	var lift := FasteningTool.sight_pose(_blend)-FasteningTool.sight_pose(0.)
 	var pivot := neutral.origin-neutral.basis*palm.position+rest*(lift*.12+Vector3(0,.065,.036))
+	# On a side-mounted shoulder retract below close work, then extend
+	# naturally as the target moves away. Choose the wrist pivot from
+	# valid bend angles, leaving the wrist free for bore alignment.
+	var shoulder := _arm.global_transform*OemLimbs.anchor(_arm.stage,true,0)
+	var rig: Dictionary = _arm.get_meta(&"oem_rig")
+	var lateral: bool = absf(shoulder.basis.x.y)>.7
+	if lateral:
+		var distance := .6
+		if not _target.is_empty() and _target.collider not in machine.roots:
+			distance = shoulder.origin.distance_to(_target.position)
+		var extension := smoothstep(.82,1.50,distance)*(.65+.35*_blend)
+		# Fold the shoulder outwards beside the torso at close range,
+		# creating enough room to swing the barrel up past the work.
+		var splay := lerpf(-21.,0.,extension)
+		var bend := lerpf(-79.8,-42.,extension)
+		var elbow := lerpf(3.,53.,extension)
+		var upper := shoulder.basis*Basis(Vector3.FORWARD,deg_to_rad(bend*rig.hand))
+		upper *= Basis(Vector3.RIGHT,deg_to_rad(splay))
+		var lower := upper*Basis(Vector3.FORWARD,deg_to_rad(elbow*rig.hand))
+		pivot = shoulder.origin+upper.y*rig.chain.lengths[0]+lower.y*rig.chain.lengths[1]
 	var basis := rest
+	if lateral:
+		# If the requested point lies inside the tool's envelope, carry
+		# it across the torso. A downturned barrel can wedge against
+		# the work bench when the operator changes hands and walks in.
+		basis = Basis.looking_at(shoulder.basis.y+shoulder.basis.z*1.58,Vector3.UP)
 	if not _target.is_empty() and _target.collider not in machine.roots:
 		var to_target: Vector3 = _target.position-pivot
 		var muzzle := grip.basis.inverse()*(palm.position+grip*FasteningTool.MUZZLE)
 		muzzle.z = 0.
-		if to_target.dot(-rest.z) > .20 and to_target.length()>palm.position.length()+grip.origin.length()+.22:
+		var reference := shoulder.basis.y if lateral else -rest.z
+		if to_target.dot(reference) > .14 and to_target.length()>palm.position.length()+grip.origin.length()+.22:
 			for i in 4:
 				var forward := (to_target-basis*muzzle).normalized()
-				basis = Basis.looking_at(forward,rest.y)
+				var up := Vector3.UP if lateral else rest.y
+				if absf(forward.dot(up))>.999: break
+				basis = Basis.looking_at(forward,up)
 	var goal := basis*grip.basis.inverse()
 	OemLimbs.direct(_arm,Transform3D(goal,pivot+goal*palm.position))
 
@@ -127,6 +153,9 @@ func _check(tool: FasteningTool,pilot,machine: Dictionary) -> String:
 func _trigger(tool: FasteningTool,pilot,machine: Dictionary) -> String:
 	var issue := _check(tool,pilot,machine)
 	if not issue.is_empty(): return issue
+	# Either transaction can rebuild the compound collider synchronously.
+	# Never resolve a pre-transaction shape index on the changed assembly.
+	_target = {}
 	return tool.fire_ray(tool.to_global(FasteningTool.MUZZLE),-tool.global_basis.z.normalized(),tool)
 
 func readout(pilot: OemPilot) -> String:

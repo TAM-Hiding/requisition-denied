@@ -168,6 +168,7 @@ static func capture(facility: Node) -> Dictionary:
 		row.source = "stock" if stock else "authored"
 		row.definition = String(item.get_meta(&"stock_recipe", "")) if stock else id
 		row.kind = kind(item)
+		if item.has_meta(&"bay_mark"): row.bay_mark = item.get_meta(&"bay_mark")
 		if item.has_meta(&"service_mark"): row.service_mark = item.get_meta(&"service_mark")
 		if row.kind == "oem_link":
 			var cartridge: VehicleModule = item.get_meta(&"oem_cartridge")
@@ -214,6 +215,10 @@ static func capture(facility: Node) -> Dictionary:
 			row.probe = item.capture_state()
 		if item is VehicleModule and String(row.definition).begins_with("oem_"):
 			row.oem = {"version":1,"label":item.oem_label,"slot":item.oem_slot,"primary":item.oem_primary,"pose":item.oem_pose}
+			if item.module_kind == &"leg":
+				var leg: Dictionary = item.get_meta(&"oem_rig")
+				if leg.has("leg_angles"):
+					row.oem.leg_angles = [leg.leg_angles.x,leg.leg_angles.y,leg.leg_angles.z]
 			if item.module_kind == &"arm":
 				var rig: Dictionary = item.get_meta(&"oem_rig")
 				row.oem.targets = rig.targets.duplicate()
@@ -323,7 +328,9 @@ static func restore(facility: Node, data: Dictionary) -> String:
 						break
 			if not objects.has(id) or objects[id].get_meta(&"stock_recipe","") != row.definition:
 				return "Cannot reconstruct stock recipe: " + str(row.definition)
-			if row.definition == "flat_plate_750mm" and row.get("service_mark") in [0,1,2]:
+			if row.definition in ["flat_plate_750mm","angle_iron_320mm"] and WorldEntitySchema.integer(row.get("bay_mark"),0,2):
+				preload("res://scripts/scrap/walking_bay.gd").mark(objects[id],int(row.bay_mark))
+			if row.definition == "flat_plate_750mm" and WorldEntitySchema.integer(row.get("service_mark"),0,2):
 				preload("res://scripts/scrap/service_carrier.gd").mark_plate(objects[id],int(row.service_mark))
 	# Generated links are owned by the cartridge factory. Resolve them after
 	# all stock exists, independently of JSON order, before rebuilding bolts.
@@ -395,6 +402,9 @@ static func restore(facility: Node, data: Dictionary) -> String:
 				if data.has("articulation_version"):
 					var rig: Dictionary = body.get_meta(&"oem_rig")
 					rig.targets = row.oem.get("targets",[]).duplicate()
+					if row.oem.has("leg_angles"):
+						rig.leg_angles = vector(row.oem.leg_angles)
+						OemLimbs.rebind(body,null)
 					if row.oem.has("swing"):
 						rig.swing = vector(row.oem.swing)
 						rig.actual_swing = Vector3.ZERO

@@ -11,6 +11,7 @@ var _palm: Marker3D
 var _joint: RID
 var _return_time := 0.
 var _pads: MeshInstance3D
+var seat := Transform3D.IDENTITY
 
 func _init(cartridge: VehicleModule) -> void:
 	arm = cartridge
@@ -21,10 +22,18 @@ static func offset(cartridge: VehicleModule) -> Transform3D:
 	# Rubber pads extend 0.35 radii beyond the grip datum. Seat the heel
 	# just outside the physical pad so releasing the lock cannot launch it.
 	var gap := .036 if cartridge.stage==3 else .024
-	return Transform3D(TOOL_AXES,Vector3.UP*gap-TOOL_AXES*HEEL)
+	# A lateral cartridge rotates the old jaw by a quarter turn. Index
+	# the handle about the neutral grasp axis once, before locking it.
+	# It must not rotate within the hand as the chassis moves.
+	var neutral := OemLimbs.neutral(cartridge).basis.orthonormalized()
+	var axes := TOOL_AXES
+	var up := Vector3.UP.slide(neutral.y)
+	if up.length_squared()>.005 and up.normalized().dot(neutral*axes.y)<.9998:
+		axes = neutral.inverse()*Basis.looking_at(neutral.y,up.normalized())
+	return Transform3D(axes,Vector3.UP*gap-axes*HEEL)
 
 func grip_pose() -> Transform3D:
-	return _palm.global_transform*offset(arm)
+	return _palm.global_transform*(seat if _joint.is_valid() else offset(arm))
 
 func _powered(machine: Dictionary,scale: float,tool: FasteningTool) -> bool:
 	return is_instance_valid(arm) and is_instance_valid(jaw) and arm in machine.members \
@@ -52,7 +61,8 @@ func equip(tool: FasteningTool,machine: Dictionary,from_socket := false) -> Stri
 	if not from_socket:
 		var reason := _accessible(tool)
 		if not reason.is_empty(): return reason
-	var pose := grip_pose()
+	seat = offset(arm)
+	var pose := _palm.global_transform*seat
 	var clearance := PlacementClearance.new()
 	if not clearance.configure(tool) or not clearance.physically_clear(pose):
 		return "Clear space in front of the jaw"
@@ -70,7 +80,7 @@ func equip(tool: FasteningTool,machine: Dictionary,from_socket := false) -> Stri
 	item.reset_physics_interpolation()
 	_joint = PhysicsServer3D.joint_create()
 	var handle_frame := Transform3D(Basis.IDENTITY,FasteningTool.HANDLE_CENTER)
-	PhysicsServer3D.joint_make_hinge(_joint,jaw.get_rid(),_palm.transform*offset(arm)*handle_frame,item.get_rid(),handle_frame)
+	PhysicsServer3D.joint_make_hinge(_joint,jaw.get_rid(),_palm.transform*seat*handle_frame,item.get_rid(),handle_frame)
 	PhysicsServer3D.hinge_joint_set_param(_joint,PhysicsServer3D.HINGE_JOINT_LIMIT_LOWER,0.)
 	PhysicsServer3D.hinge_joint_set_param(_joint,PhysicsServer3D.HINGE_JOINT_LIMIT_UPPER,0.)
 	PhysicsServer3D.hinge_joint_set_flag(_joint,PhysicsServer3D.HINGE_JOINT_FLAG_USE_LIMIT,true)
@@ -87,7 +97,7 @@ func _fit_pads() -> void:
 		s.round_box(Vector3(.020*side,-.023,.005),Vector3(.004,.025,.024),&"rubber",.001)
 		s.block(Vector3(.032*side,-.023,.064),Vector3(.002,.020,.012),&"yellow")
 	_pads = s.fit(jaw,"HandlePads","ma_handle_pads")
-	_pads.transform = _palm.transform*offset(arm)*Transform3D(Basis.IDENTITY,FasteningTool.HANDLE_CENTER)
+	_pads.transform = _palm.transform*seat*Transform3D(Basis.IDENTITY,FasteningTool.HANDLE_CENTER)
 
 func stow() -> void:
 	release()
