@@ -38,6 +38,9 @@ var _offset: Vector3:
 var _keys := {}
 const Actions := preload("res://scripts/actions/body_actions.gd")
 var engineering := false
+var _leg: VehicleModule
+var _pose := {}
+var _leg_list: Array[VehicleModule] = []
 var tool := preload("res://scripts/robotics/manipulator_tool.gd").new()
 var loadout := preload("res://scripts/inventory/mounted_loadout.gd").new(self)
 var _pending_g := -1
@@ -75,6 +78,12 @@ func _refresh(machine: Dictionary) -> void:
 	_arms.clear()
 	_has_legs = machine.roles.has(&"leg")
 	_has_wheels = not machine.wheels.is_empty()
+	_leg_list.clear()
+	for part: VehicleModule in machine.roles.get(&"leg",[]):
+		if part.functional(): _leg_list.append(part)
+	if _leg not in _leg_list: _leg = null
+	for leg in _pose.keys():
+		if not is_instance_valid(leg) or leg not in _leg_list: _pose.erase(leg)
 	for part: VehicleModule in machine.roles.get(&"arm",[]):
 		if part.functional(): _arms.append(part)
 	_arms.sort_custom(func(a,b): return WorldEntities.id_for(a).naturalnocasecmp_to(WorldEntities.id_for(b)) < 0)
@@ -134,6 +143,9 @@ func clear() -> void:
 	_keys.clear()
 	move = Vector2.ZERO
 	yaw = 0
+	_leg = null
+	_pose.clear()
+	_leg_list.clear()
 	engineering = false
 	_pending_g = -1
 	_rotating = false
@@ -188,6 +200,8 @@ func _release_all() -> void:
 func _toggle() -> void:
 	loadout._cancel()
 	tool.clear()
+	_leg = null
+	_pose.clear()
 	engineering = not engineering
 	optics.camera_relative = not engineering
 	_pending_g = -1
@@ -292,6 +306,13 @@ func route(event: InputEvent) -> void:
 		if key==KEY_M:
 			_toggle()
 			return
+		if key==KEY_P and engineering and not _leg_list.is_empty():
+			for pair in PAIRS+EXTRA:
+				for k in pair: _keys.erase(k)
+			var index := _leg_list.find(_leg)+1
+			_leg = _leg_list[index] if index<_leg_list.size() else null
+			notify("Leg %d selected" % [index+1] if _leg else "Arm jog selected")
+			return
 		if key==KEY_T:
 			_pending_g = -1
 			var ui = optics.world.get_node("InteractionUI")
@@ -381,7 +402,31 @@ func _transfer(machine: Dictionary,delta: float) -> void:
 	_pull = move_toward(_pull,.6 if _climbing else 0.,delta)
 	_stroke = (_pull-previous)/maxf(.0001,delta)
 
+# M then P selects a physical leg. Deliberate bench posing overrides the
+# automatic targets only while stationary. Drive or exit M to resume gait.
+func leg_jog(scale: float,delta: float) -> void:
+	if not engineering or not move.is_zero_approx() or yaw!=0. or jump or crouch:
+		_pose.clear()
+		_leg = null
+		return
+	if _leg:
+		var rig: Dictionary = _leg.get_meta(&"oem_rig")
+		var step := 38.*scale*delta
+		var state: Dictionary = _pose.get(_leg,{"pitch":rig.angles.duplicate(),"extra":rig.get("leg_angles",Vector3.ZERO)})
+		for i in 3:
+			var index: int = rig.angles.size()-1 if i==2 else i
+			var span := OemLimbs.limits(_leg.stage,false,index)
+			state.pitch[index] = clampf(state.pitch[index]+step*_axis(PAIRS[i][0],PAIRS[i][1]),span.x,span.y)
+			state.extra[i] += step*_axis(EXTRA[i][0],EXTRA[i][1])
+		var stops := OemLimbs.leg_stops(rig.family)
+		state.extra = state.extra.clamp(-stops,stops)
+		_pose[_leg] = state
+	for part in _pose:
+		part.get_meta(&"oem_rig").targets = _pose[part].pitch.duplicate()
+		OemLimbs.leg_angles(part,_pose[part].extra)
+
 func _jog(part: VehicleModule) -> Vector3:
+	if _leg: return Vector3.ZERO
 	if not engineering:
 		if grips.has(part) and _support(grips[part]):
 			return Vector3(-.42,1.,-.65)*_stroke
@@ -400,7 +445,7 @@ func _jog(part: VehicleModule) -> Vector3:
 
 func _extra(part: VehicleModule) -> Vector3:
 	var axes := Vector3.ZERO
-	if engineering and part==arm:
+	if engineering and not _leg and part==arm:
 		for i in EXTRA.size(): axes[i] = _axis(EXTRA[i][0],EXTRA[i][1])
 	return axes
 
@@ -424,6 +469,8 @@ func readout() -> String:
 	if _supply < .999: text += " · Limited %.0f%%" % (100. * _supply)
 	if _has_legs: text += "\n"+optics.world.robotics.gait.status
 	var detail := "7/8 Shoulder swing · 9/0 Wrist swing · -/= Roll" if engineering else tool.readout(self)
+	if engineering and _has_legs:
+		detail = "P Cycle legs · "+detail if not _leg else "Leg %d · P Next · J/L Hip · I/K Knee · U/O Ankle · 7/8 Roll · 9/0 Yaw · -/= Ankle roll" % [_leg_list.find(_leg)+1]
 	if not detail.is_empty(): text += "\n"+detail
 	if _notice_s>0.: text += "\n"+_notice
 	return text

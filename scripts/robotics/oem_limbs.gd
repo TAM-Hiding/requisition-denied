@@ -43,6 +43,136 @@ static func entries() -> Array[Dictionary]:
 			result.append(row)
 	return result
 
+# Side-mounted Wayfarer pattern. Use the existing MA-2 bearing datums
+# and link IDs so the regular fabrication and persistence paths apply.
+static func wayfarer_arms() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for hand: int in [-1,1]:
+		var side := "left" if hand<0 else "right"
+		var title := "AW-2-%s Wayfarer arm" % side.left(1).to_upper()
+		var size := Vector3(.72,.19,.49)
+		var entry := VehicleCatalog.item("oem_arm_wayfarer_"+side,"arm",title,10.,size)
+		entry.merge({"stage":2,"handedness":hand,"power_w":165.,"load_kg":18.,
+			"rating":"18 kg payload","interface":"160 mm square · 16 mm land",
+			"center_of_mass":Vector3(-.234*hand,.09,.098),
+			"bounds":AABB(Vector3(-.64 if hand>0 else -.08,0,-.08),size),
+			"description":title+" · six axes · fingered hand · side mount · +Z forward"},true)
+		result.append(entry)
+	return result
+
+const WAYFARER := [
+	preload("res://scenes/character/upper_arm.tscn"),
+	preload("res://scenes/character/forearm.tscn"),
+	preload("res://scenes/character/hand.tscn")]
+
+static func _wayfarer_skin(link: Node3D,index: int,hand: int) -> void:
+	# Retarget the stock shoulder, elbow and hand scenes to +Y spars.
+	# Only the axial span changes between Otis and the service bearings.
+	var shell := WAYFARER[index].instantiate() as Node3D
+	shell.set("side",hand)
+	shell.basis = Basis(Vector3.FORWARD,Vector3.DOWN,Vector3.LEFT)
+	shell.scale.y = [.30/.275,.264/.31,1.][index]
+	link.add_child(shell)
+	if index==1: return
+	var s := Formed.new()
+	_cross_bearing(s,.049 if index==0 else .033)
+	s.rod(Vector3.UP*.007,Vector3.UP*.026,.033,&"machined",.003)
+	s.rod(Vector3.UP*.023,Vector3.UP*.029,.034,&"yellow",.001)
+	s.fit(link,"Trunnion","aw2_%d" % index)
+
+## Map the actual Wayfarer skins to local +Y along the link. Variant
+## silhouettes change across the side plates, rods, boot and toe guard.
+const BOOT := [
+	preload("res://scenes/character/thigh.tscn"),
+	preload("res://scenes/character/shin.tscn"),
+	preload("res://scenes/character/foot.tscn")]
+
+static func _leg_skin(link: Node3D,key: String,entry: Dictionary,index: int) -> void:
+	var shell := BOOT[index].instantiate() as Node3D
+	var variant := String(entry.leg_family)
+	var side: int = entry.handedness
+	var width := 1.0
+	if variant=="LW-1": width = .82
+	if variant=="LW-3": width = 1.15
+	shell.set("side",side)
+	shell.basis = Basis(Vector3.RIGHT,PI)
+	if index==2:
+		shell.scale = Vector3(entry.sole.x/.134,.086/.0895,entry.sole.y/.254)
+		shell.position.z = .035-.058*shell.scale.z
+	else:
+		shell.scale = Vector3(width,.410/(.43 if index==0 else .42),width)
+	link.add_child(shell)
+	if MachineSkin.cached(link,"LimbTrim",key): return
+	var s := Formed.new()
+	if index==2:
+		# Raised heel bridge carries the ankle above the offset tread.
+		s.round_box(Vector3(0,.017,-.011),Vector3(.078,.035,.056),&"machined",.006)
+		for face: float in [-1.,1.]:
+			var cap := Vector3.BACK*.046*face
+			s.rod(cap*.43,cap,.021,&"cast",.002)
+			s.rod(cap,cap*1.08,.014,&"yellow",.001,10)
+		if variant=="LW-3":
+			s.shell(Vector3(0,.044,.125),Vector3(.148,.089,.026),&"service_green",.018,.005,TOP)
+	else:
+		if index==0:
+			s.rod(Vector3.DOWN*.063,Vector3.DOWN*.039,.047*width,&"machined",.004)
+			s.rod(Vector3.DOWN*.048,Vector3.DOWN*.043,.049*width,&"yellow",.001)
+			for face: float in [-1.,1.]:
+				var cap := Vector3.BACK*.065*face*width
+				s.rod(cap*.55,cap,.031*width,&"slate",.002)
+				s.rod(cap,cap*1.06,.023*width,&"machined",.002)
+				s.rod(cap*1.06,cap*1.12,.012*width,&"yellow",.001,8)
+		if variant=="LW-3":
+			s.shell(Vector3(side*.056,.196,0),Vector3(.087,.238,.032),&"service_green",.024,.005,SIDE)
+			for edge: float in [-1.,1.]:
+				var offset := Vector3(edge*.044,0,-.058)
+				s.rod(offset+Vector3.UP*.105,offset+Vector3.UP*.331,.012,&"machined",.002)
+				s.rod(offset+Vector3.UP*.080,offset+Vector3.UP*.224,.019,&"cast",.003)
+		else:
+			var base := Vector3(side*.050*width,.178,.012)
+			s.shell(base,Vector3(.054,.124,.013),&"machined",.012,.003,SIDE)
+			var marks := 1 if variant=="LW-1" else 2
+			for j in marks:
+				s.block(base+Vector3(side*.008,j*.014-.007,0),Vector3(.004,.008,.039),&"yellow")
+	s.fit(link,"LimbTrim",key)
+
+static func wayfarer_legs() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for spec: Array in [
+		[2,"Wayfarer",22.,360.,165.,Vector2(.154,.260),510.,3.4],
+		[1,"Scout",14.,210.,85.,Vector2(.116,.211),290.,4.],
+		[3,"Shop",32.,540.,245.,Vector2(.186,.315),810.,2.5]]:
+		for hand: int in [1,-1]:
+			var side := "right" if hand>0 else "left"
+			var family := "LW-%d" % spec[0]
+			var title := "%s-%s %s leg" % [family,side.left(1).to_upper(),spec[1]]
+			var size := Vector3(maxf(.16,spec[5].x),1.05,.42)
+			var entry := VehicleCatalog.item("oem_leg_lw%d_%s" % [spec[0],side],"leg",title,spec[2],size)
+			entry.merge({"stage":2,"handedness":hand,"power_w":spec[3],"load_kg":spec[4],
+				"rating":"%d kg support" % spec[4],"interface":"160 mm square · 16 mm land",
+				"center_of_mass":Vector3(0,.46,.015),"bounds":AABB(Vector3(-size.x*.5,0,-.21),size),
+				"description":title+" · three-axis hip · knee · two-axis ankle",
+				"leg_family":family,"sole":spec[5],"torque_nm":spec[6],"speed_rad":spec[7]},true)
+			result.append(entry)
+	return result
+
+const LEG_LIMIT := Vector3(25.,35.,30.)
+
+static func leg_stops(family: String) -> Vector3:
+	if family=="LW-3": return Vector3(18.,23.,20.)
+	if family=="LW-2": return Vector3(22.,30.,25.)
+	return LEG_LIMIT
+
+static func leg_angles(leg: VehicleModule,angles: Vector3) -> void:
+	var rig: Dictionary = leg.get_meta(&"oem_rig")
+	if not rig.has("leg_angles"):
+		if angles.is_zero_approx(): return
+		for i in [0,rig.joints.size()-1]:
+			var link: Link = rig.joints[i]
+			if link.hinge.is_valid(): link.bind_spatial()
+	var travel := leg_stops(rig.family)
+	rig.leg_angles = angles.clamp(-travel,travel)
+
 static func _chain(arm: bool,tier: int) -> Dictionary:
 	# Nominal angle and signed travel to the extremes of the pose control.
 	if arm:
@@ -72,6 +202,10 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 	body.collider(Vector3.UP*(rise+depth)*.5,Vector3(1.65*r,rise-depth,1.65*r))
 	_base(body,tier,width,depth,rise)
 	var chain := _chain(arm,tier)
+	var wayfarer := String(entry.recipe).begins_with("oem_arm_wayfarer_")
+	if wayfarer:
+		chain.neutral = [-75.,28.,20.]
+		chain.travel = [5.,24.,-20.]
 	var joints: Array[Node3D] = []
 	var weights := masses(tier,arm,entry.mass)
 	if body.definition != null:
@@ -92,7 +226,10 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 		var key: String = "%s_%d" % [entry.recipe,i]
 		if i < chain.lengths.size():
 			var length: float = chain.lengths[i]
-			_spar(joint,key,tier,hand,r,length,i,arm)
+			if wayfarer: _wayfarer_skin(joint,i,hand)
+			elif entry.has("leg_family"):
+				_leg_skin(joint,key,entry,i)
+			else: _spar(joint,key,tier,hand,r,length,i,arm)
 			# Keep both bearing caps in the contact envelope but expose only
 			# the structural yoke between them to bolts and seam discovery.
 			var guard := .8*r
@@ -100,11 +237,13 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 			for station in [guard*.5,length-guard*.5]:
 				_shape(joint,Vector3.UP*station,Vector3(r*1.84,guard,r*1.66),false)
 		elif arm:
-			_gripper(joint,key,r,hand)
+			if wayfarer: _wayfarer_skin(joint,i,hand)
+			else: _gripper(joint,key,r,hand)
 			joint.set_meta(&"no_fasteners",true)
 			_shape(joint,Vector3.UP*1.45*r,Vector3(2*r,2.9*r,2*r),false)
 		else:
-			_foot(joint,key,tier,r)
+			if entry.has("leg_family"): _leg_skin(joint,key,entry,i)
+			else: _foot(joint,key,tier,r)
 	var datum := Marker3D.new()
 	datum.name = "GripCenter" if arm else "SoleCenter"
 	datum.position = Vector3.UP*2.55*r if arm else Vector3(0,[.056,.086,.123][tier-1],[0.0,.035,.050][tier-1])
@@ -112,10 +251,22 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 	tip.add_child(datum)
 	if not arm:
 		var pad: Vector3 = [Vector3(.064,.028,.064),Vector3(.136,.050,.245),Vector3(.278,.080,.410)][tier-1]
+		if entry.has("sole"):
+			pad.x = entry.sole.x
+			pad.z = entry.sole.y
 		_shape(tip,datum.position-Vector3.UP*pad.y*.5,pad)
 		tip.set_meta(&"sole",true)
 	body.set_meta(&"oem_rig",{"chain":chain,"joints":joints,"arm":arm,"hand":hand,"datum":datum,
 		"targets":[],"angles":chain.neutral.duplicate(),"error_deg":0.0,"contacts":0})
+	if not arm:
+		var rig: Dictionary = body.get_meta(&"oem_rig")
+		rig.family = entry.get("leg_family",["LR-1","LS-2","LD-3"][tier-1])
+		rig.sole = entry.get("sole",[Vector2(.064,.064),Vector2(.136,.245),Vector2(.278,.410)][tier-1])
+		rig.torque_nm = entry.get("torque_nm",[86.,420.,2300.][tier-1])
+		rig.speed_rad = entry.get("speed_rad",3.)
+	if wayfarer:
+		body.set_meta(&"wayfarer_arm",true)
+		_enable(body.get_meta(&"oem_rig"))
 	pose(body,0.0)
 
 static func masses(tier: int,arm: bool,total: float) -> Array[float]:
@@ -166,7 +317,9 @@ static func rebind(body: VehicleModule,graph: FasteningSystem) -> void:
 			if rig.has("swing"): _rotor(child,body.stage,graph)
 		# Reflected gearbox inertia keeps small, light links stable under load.
 		if not rig.arm:
-			child.inertia = Vector3.ONE * [0.065,0.5,3.5][body.stage-1] + child.attachment_inertia(graph)
+			var inertia: float = [0.065,0.5,3.5][body.stage-1]
+			if rig.family=="LW-1": inertia = .29
+			child.inertia = Vector3.ONE*inertia + child.attachment_inertia(graph)
 		var root := graph.physics_root(previous) if graph else previous
 		var relative := root.global_transform.affine_inverse()*previous.global_transform
 		child.mount = anchor(body.stage,rig.arm,i)
@@ -174,6 +327,7 @@ static func rebind(body: VehicleModule,graph: FasteningSystem) -> void:
 		child.range_deg = span(rig,body.stage,i)
 		child.bind_hinge(root,relative*child.mount)
 		if rig.has("swing") and i != 1: child.bind_spatial()
+		if rig.has("leg_angles") and (i==0 or i==rig.joints.size()-1): child.bind_spatial()
 		previous = child
 
 # The original three IDs also serve as the bodies for the spatial chain.
@@ -256,7 +410,7 @@ static func direct(arm: VehicleModule,goal: Transform3D,orientation := 1.) -> fl
 static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 	var rig: Dictionary = body.get_meta(&"oem_rig")
 	var previous: PhysicsBody3D = body
-	var rated: float = [86.,420.,2300.][body.stage-1]
+	var rated: float = rig.get("torque_nm",0.)
 	if rig.arm: rated = 260. if body.stage==2 else 1500.
 	rig.error_deg = 0.
 	rig.contacts = 0
@@ -270,7 +424,36 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 			target = clampf(rig.targets[i],link.range_deg.x,link.range_deg.y)
 			rig.targets[i] = target
 		var watts: float = available * [.48,.36,.16][i] if rig.arm and scale > 0. else INF
-		if rig.has("swing") and i != 1:
+		if not rig.arm:
+			link.rate = rig.speed_rad
+			# Reserve torque to carry the chassis while supporting weight.
+			# Unloaded swing can trade that torque for a higher rate.
+			var fraction: float = clampf(rig.get("load_fraction",0.),0.,1.)
+			var floor_nm: float = [6.,52.,165.][body.stage-1]
+			var stance_nm: float = [61.,350.,1380.][body.stage-1]
+			if rig.family=="LW-1":
+				stance_nm = 270.
+				floor_nm = 24.
+			link.hold_nm = lerpf(floor_nm,stance_nm,fraction)
+			if rig.has("leg_angles") or rig.family.begins_with("LW-"):
+				watts = available * ([.36,.33,.16,.15][i] if body.stage==3 else [.41,.39,.20][i])
+				if body.stage==1:
+					watts = available * [.70,.24,.06][i]
+					# A radial hip at full extension carries a long lever.
+					# Reserve stall torque until the sole actually unloads.
+					if fraction>0.: link.hold_nm = [86.,50.,7.][i]
+		if rig.has("leg_angles") and (i==0 or i==rig.joints.size()-1):
+			var joint_goal := Vector3(target,rig.leg_angles.y,rig.leg_angles.x) if i==0 else Vector3(target,0,rig.leg_angles.z)
+			# The radial hip carries weight in pitch. Spend less torque
+			# on yaw and roll to sweep a planted foot at the same watts.
+			var ratio := Vector3.ONE
+			if i==0 and rig.get("radial_swing",false) and rig.load_fraction>0. and watts>0.:
+				ratio = Vector3(1.,.065,.25)
+			var measured := link.leg_servo(Basis.from_euler(joint_goal*PI/180.,EULER_ORDER_YZX),rated,scale,watts,ratio)
+			rig.angles[i] = measured.x
+			var error := (joint_goal-measured).abs()
+			rig.error_deg = maxf(rig.error_deg,maxf(error.y,error.z))
+		elif rig.has("swing") and i != 1:
 			var actual := link.spatial_servo(_bearing(rig,i,target),rated,scale,watts)
 			rig.angles[i] = -actual.z*rig.hand
 			if i==0: rig.actual_swing.x = actual.x
@@ -280,6 +463,12 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 				for j in 3:
 					rig.error_deg = maxf(rig.error_deg,absf(rig.swing[j]-rig.actual_swing[j]))
 		else:
+			# The elbow of a side-mounted arm raises the entire distal
+			# chain against gravity. Slow its hinge under limited power
+			# rather than outrunning the minimum available lift torque.
+			if rig.arm and i==1:
+				var load := absf(body.global_basis.x.y)
+				link.hold_nm = load*(124. if body.stage==3 else 48.)
 			rig.angles[i] = link.servo(previous,target,rated,delta,scale,watts)
 		rig.error_deg = maxf(rig.error_deg,absf(target-rig.angles[i]))
 		rig.contacts += link.get_contact_count()
@@ -342,6 +531,7 @@ static func _spar(joint: Node3D,key: String,tier: int,hand: int,r: float,length:
 		var s := Formed.new()
 		_pivot(s,r,axis,handed)
 		if arm and index==0: _cross_bearing(s,r)
+		if not arm and index==0: _roll_hub(s,r)
 		# Open yoke, necked between the pivot bosses. One cheek carries
 		# the geared cylinder, the other exposes replaceable coolant lines.
 		var gap := length-r*1.28
@@ -385,6 +575,13 @@ static func _spar(joint: Node3D,key: String,tier: int,hand: int,r: float,length:
 	plate.position = m + axis*r*.966*handed
 	joint.add_child(plate)
 
+static func _roll_hub(s: Formed,r: float) -> void:
+	for side: float in [-1.,1.]:
+		var axis := Vector3.BACK*side*r
+		s.rod(axis*.66,axis*.95,.47*r,&"slate",.035*r)
+		s.rod(axis*.95,axis,.36*r,&"machined",.018*r)
+		s.rod(axis,axis*1.035,.21*r,&"yellow",.012*r,8)
+
 static func _cross_bearing(s: Formed,r: float) -> void:
 	for sign_x in [-1.,1.]:
 		var x: Vector3 = Vector3.RIGHT*r*sign_x
@@ -416,6 +613,7 @@ static func _foot(joint: Node3D,key: String,tier: int,r: float) -> void:
 		return
 	var s := Formed.new()
 	_pivot(s,.79*r,Vector3.RIGHT,1)
+	_roll_hub(s,.79*r)
 	if tier==1:
 		s.rod(Vector3.UP*.012,Vector3.UP*.032,.021,&"stainless",.002)
 		s.rod(Vector3.UP*.025,Vector3.UP*.046,.038,&"yellow",.005,28)

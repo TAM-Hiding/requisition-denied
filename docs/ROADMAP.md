@@ -1,5 +1,7 @@
 # Requisition Denied development roadmap
 
+2026-12-20 · [B.7.3 walking work bay and verification](rd030b73/README.md) · [B.7.4 through E follow-ups](rd030b73/backlog.md)
+
 This is the operator-approved development sequence. Reference it in future work orders. Major changes to scope or sequence require explicit operator approval. Minor corrective passes may address demonstrated problems within a milestone.
 
 | Milestone | Objective |

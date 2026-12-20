@@ -112,7 +112,13 @@ func measure() -> void:
 	await settle(15)
 	for kind in ["onboard","chase","offset"]:
 		if kind=="chase":
-			tap(KEY_C)
+			var shoulder := InputEventKey.new()
+			shoulder.physical_keycode = KEY_C
+			shoulder.shift_pressed = true
+			shoulder.pressed = true
+			root.push_input(shoulder,true)
+			shoulder.pressed = false
+			root.push_input(shoulder,true)
 			mouse(MOUSE_BUTTON_WHEEL_UP,true)
 			mouse(MOUSE_BUTTON_WHEEL_UP,false)
 			await settle(30)

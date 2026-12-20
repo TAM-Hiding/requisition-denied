@@ -306,7 +306,7 @@ func _physics_process(delta: float) -> void:
 		if optics.pilot.control:
 			var pilot := optics.pilot
 			mounted.present(pilot)
-			help.text = "WASD Move · Shift Boost · ←/→ Turn · C View · Y Heading · Ctrl+1–0/Tab Optics · M Joints · Esc Exit"
+			help.text = "WASD Move · Shift Boost · ←/→ Turn · C View · Shift+C Shoulder · Y Heading · Ctrl+1–0/Tab Optics · M Joints · Esc Exit"
 			if pilot.engineering:
 				help.text += "\nEngineering · Tab Arm · F Aim · J/L I/K U/O Joints · Shift Link · E Use · G Grip · Shift+G Clear"
 			else:

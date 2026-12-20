@@ -15,6 +15,8 @@ static func validate(data: Dictionary) -> String:
 			return "Missing OEM hardware record for " + id
 		var state: Dictionary = row.oem
 		var split: bool = data.entities.has("articulation_version") and recipe.role in [&"arm",&"leg"]
+		if state.has("leg_angles") and not (split and recipe.role==&"leg"):
+			return "Unexpected leg bearing command on " + id
 		if state.has("swing") and not (split and recipe.role == &"arm"):
 			return "Unexpected arm bearing command on " + id
 		if state.has("targets") != (split and recipe.role == &"arm"):
@@ -47,6 +49,14 @@ static func validate_links(records: Dictionary) -> String:
 			return "Invalid arm target count on " + id
 		# B.7.1 and earlier chains have only the three original hinge
 		# commands. Preserve their narrower limits and validation unchanged.
+		var stance: bool = not arm and row.get("oem") is Dictionary and row.oem.has("leg_angles")
+		if stance:
+			var bearings: Variant = row.oem.leg_angles
+			if not bearings is Array or bearings.size()!=3: return "Invalid leg bearings on " + id
+			for j in 3:
+				var stop := OemLimbs.leg_stops(recipe.get("leg_family",""))[j]
+				if not WorldPersistence.number(bearings[j],-stop,stop):
+					return "Invalid leg bearing command on " + id
 		var spatial: bool = arm and row.oem.has("swing")
 		if spatial:
 			if not row.oem.swing is Array or row.oem.swing.size()!=3: return "Invalid arm bearings on " + id
@@ -70,6 +80,11 @@ static func validate_links(records: Dictionary) -> String:
 			var angle := rad_to_deg(frame.basis.y.signed_angle_to(pose.basis.y,frame.basis*axis))
 			# Allow bounded solver compliance under contact and load.
 			var invalid := (pose.basis*axis).angle_to(frame.basis*axis)>deg_to_rad(10.) or angle<limits.x-10. or angle>limits.y+10.
+			if stance and (i==0 or i==masses.size()-2):
+				var angles := (frame.basis.inverse()*pose.basis).get_euler(EULER_ORDER_YZX)*180./PI
+				var roll := OemLimbs.LEG_LIMIT.x if i==0 else OemLimbs.LEG_LIMIT.z
+				var yaw := OemLimbs.LEG_LIMIT.y if i==0 else 0.
+				invalid = absf(angles.y)>yaw+10. or absf(angles.z)>roll+10. or angles.x<limits.x-10. or angles.x>limits.y+10.
 			if spatial and i!=1:
 				# Wrist has all three axes. A motor can be deflected past
 				# its requested travel under load. Check the physical yoke.

@@ -11,6 +11,8 @@ static func entries() -> Array[Dictionary]:
 	articles.append_array(OemLimbs.entries())
 	articles.append_array(OemOptics.entries())
 	articles.append_array(OemPlatform.entries())
+	articles.append_array(OemLimbs.wayfarer_arms())
+	articles.append_array(OemLimbs.wayfarer_legs())
 	return articles
 
 static func build(body: VehicleModule, entry: Dictionary) -> void:

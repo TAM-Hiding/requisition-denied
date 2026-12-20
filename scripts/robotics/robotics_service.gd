@@ -200,6 +200,8 @@ func begin_balance(islands: Dictionary) -> void:
 			var data: Dictionary = islands.get(graph.physics_root(vc),{})
 			if vc != pilot.control and data.get("cluster") == vc and stance.matches(data.roles.get(&"leg",[])):
 				continue
+		if vc == pilot.control and is_instance_valid(vc) and stance._height > .015:
+			gait.inherit_contacts(stance)
 		stance.reset()
 		_stances.erase(vc)
 
@@ -240,6 +242,7 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(pilot.control):
 			var intent = world.optics.motion_intent(active)
 			gait.tick(world,active,intent.move,intent.turn,intent.boost,intent.crouch,intent.jump,active.oem_scale,delta)
+			pilot.leg_jog(active.oem_scale,delta)
 			pilot.jump = false
 			for leg in active.roles.get(&"leg",[]):
 				if leg.functional(): powered[leg] = active.oem_scale

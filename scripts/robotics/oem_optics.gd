@@ -28,6 +28,7 @@ var _orbit_pitch := .35
 var _orbit_yaw := 0.0
 var _aim_look := Vector2.ZERO
 var _external_ready := false
+var shoulder_view := false
 var zoom := 1.0
 var camera_relative := false
 var _travel_heading := Vector3.ZERO
@@ -219,39 +220,64 @@ func aim_hit(max_distance: float,exclude: Array[RID]=[]) -> Dictionary:
 		pupil.global_position,max_distance,1|2,exclude,external,false,selected)
 	return hit
 
+## Stable mounting points define the framing, independent of the solver
+## root, carried stock, battery placement and articulated link positions.
+func _chase_frame(machine: Dictionary) -> Vector4:
+	var roles: Dictionary = machine.roles
+	var mounts: Array = [control]
+	for kind in [&"leg",&"wheel",&"frame",&"deck",&"arm"]:
+		if roles.has(kind):
+			mounts = roles[kind]
+			break
+	var bounds := AABB(mounts[0].global_position,Vector3.ZERO)
+	var span := 0.
+	var depth := 0.
+	for part in mounts:
+		bounds = bounds.expand(part.global_position)
+		if part.module_kind==&"leg" and part.has_meta(&"oem_rig"):
+			var rig: Dictionary = part.get_meta(&"oem_rig")
+			var reach: float = rig.datum.position.length()
+			for length in rig.chain.lengths: reach += length
+			depth = maxf(depth,reach)
+	var center := bounds.get_center()
+	for part in mounts: span = maxf(span,part.global_position.distance_to(center))
+	# Fit the nominal sole and the top of the actual fixed mast at the
+	# default pitch. Shoulder travel is covered without following a jaw.
+	var height := .24
+	for kind in [&"camera",&"head",&"arm",&"cluster"]:
+		for part in roles.get(kind,[]):
+			var offset: Vector3 = part.global_position-center
+			height = maxf(height,offset.y+.20)
+			span = maxf(span,offset.slide(Vector3.UP).length())
+	var boom := maxf(1.35,maxf(2.4*span+.62,(height+depth+.15)*1.18))
+	if roles.has(&"arm"): boom = maxf(boom,1.95)
+	center.y += .5*(height-depth)
+	return Vector4(center.x,center.y,center.z,boom)
+
 ## A transient chase view, not an additional optical module or operator.
 func _follow_external(machine: Dictionary, delta: float) -> void:
 	_hide_uv()
-	var bounds := AABB()
-	var first := true
 	var exclusions: Array[RID] = []
 	for island in machine.roots:
 		if island is PhysicsBody3D: exclusions.append(island.get_rid())
-	for member in machine.members:
-		if not member is InteractableObject: continue
-		var box: AABB = member.global_transform * ContainerPacking.local_bounds(member)
-		bounds = box if first else bounds.merge(box)
-		first = false
-	if first: return
-	# Filter bounding-box changes as arms swing. Use a sphere for
-	# the near plane, then immediately retract even during recovery.
+	var frame := _chase_frame(machine)
 	var blend := 1. - exp(-10. * delta) if _external_ready else 1.
-	_focus = _focus.lerp(bounds.get_center(),blend)
-	_radius = lerpf(_radius, maxf(.48, bounds.size.length() * 1.06),blend)
+	_focus = _focus.lerp(Vector3(frame.x,frame.y,frame.z),blend)
+	_radius = lerpf(_radius,frame.w,blend)
 	var forward: Vector3 = machine.forward.slide(Vector3.UP).normalized()
 	if forward.length_squared() < .1: forward = Vector3.FORWARD
 	var back := -forward.rotated(Vector3.UP,_orbit_yaw)
 	var distance := maxf(.24,_radius * zoom)
 	var offset := (back*cos(_orbit_pitch)+Vector3.UP*sin(_orbit_pitch))*distance
+	# Shift+C deliberately clears the reticle for manipulation. Filter
+	# the whole boom together, then retract immediately on obstruction.
+	var shoulder := Vector3.UP.cross(back)*_radius*.545 if shoulder_view else Vector3.ZERO
+	offset += shoulder
 	if _external_ready:
 		offset = (camera.global_position-_focus).lerp(offset,blend)
-	# A centered chase reticle would always land on the machine. Offset
-	# the sightline in normal mode so front stock stays selectable.
-	var right := Vector3.UP.cross(back)
-	var shoulder := right*_radius*.52 if not pilot.engineering else Vector3.ZERO
-	var safe := _clear_boom(_focus,offset+shoulder*blend,exclusions)
+	var safe := _clear_boom(_focus,offset,exclusions)
 	camera.global_position = _focus + safe
-	var target := _focus+shoulder*clampf(safe.length()/maxf(.001,(offset+shoulder*blend).length()),0.,1.)
+	var target := _focus+shoulder*clampf(safe.length()/maxf(.001,offset.length()),0.,1.)
 	var ray := camera.global_position-target
 	if ray.length_squared() > .000001 and absf(ray.normalized().y) < .9999:
 		camera.look_at(target,Vector3.UP)
@@ -345,6 +371,7 @@ func finish() -> void:
 	_travel_keys = Vector2.ZERO
 	_travel_heading = Vector3.ZERO
 	zoom = 1.
+	shoulder_view = false
 	camera_relative = false
 	_connected = false
 	external = false
@@ -393,12 +420,13 @@ func route(event: InputEvent) -> bool:
 			camera_relative = not camera_relative
 			return true
 		if key == KEY_C and pilot.control and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
-			external = not external
+			shoulder_view = event.shift_pressed and not (external and shoulder_view)
+			external = event.shift_pressed or not external
 			_external_ready = false
 			if external:
 				_orbit_yaw = 0.
 				_aim_look = Vector2.ZERO
-				_orbit_pitch = .35
+				_orbit_pitch = .35 if shoulder_view else .58
 				_follow_external(world.machines.describe(control),0.)
 			else:
 				_follow()

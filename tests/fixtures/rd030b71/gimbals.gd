@@ -122,7 +122,10 @@ func trial(entry: Dictionary,mobile: bool) -> void:
 	for i in 4: await physics_frame
 
 func chase_ray(eye: VehicleModule,label: String) -> void:
-	key(KEY_C)
+	var shoulder := press(KEY_C,false,true)
+	view.route(shoulder)
+	shoulder.pressed = false
+	view.route(shoulder)
 	look(0,rad_to_deg(.35))
 	for i in 40: await physics_frame
 	var camera := view.camera
