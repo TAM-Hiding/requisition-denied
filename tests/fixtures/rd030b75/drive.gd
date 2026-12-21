@@ -30,11 +30,11 @@ func run() -> void:
 			root.add_child(world)
 			current_scene = world
 			while not world.world_ready: await physics_frame
-			var plan := Bay.layout(world.get("scrap_supply"))
+			var plan := build_plan(world.get("scrap_supply"))
 			plan.resize(8)
 			if label=="mixed":
 				plan[3].entry = OemPlatform.preview(10)[3].entry
-			var kit := OemPlatform.assemble(world.get("scrap_supply"),11) if label=="heavy" else OemPlatform.assemble_plan(world.get("scrap_supply"),plan,AABB(Vector3(-.575,0,-.75),Vector3(1.15,2.1,1.31)))
+			var kit := OemPlatform.assemble(world.get("scrap_supply"),11) if label=="heavy" else OemPlatform.assemble_plan(world.get("scrap_supply"),plan,AABB(Vector3(-.575,0,-.75),Vector3(1.15,2.1,1.31)),delivery_headings())
 			check(kit.ok,"Build "+label+" "+kit.error)
 			if not kit.ok:
 				quit(1)
@@ -157,3 +157,9 @@ func corner() -> void:
 		compare("camera yaw",optic)
 		if label=="paired" and view.steering.label()=="Locked":
 			check(intent==1 and absi(body-45)<=4 and absi(optic-45)<=4,"First-tick yaw and matched turn")
+
+func build_plan(source: ScrapSupply) -> Array[Dictionary]:
+	return Bay.layout(source)
+
+func delivery_headings() -> Array:
+	return [0.0]

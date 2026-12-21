@@ -254,3 +254,10 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/pe
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/pedestal.gd -- 0
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/pedestal.gd -- 0 mate
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/pedestal.gd -- 0 mate
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_legs.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_power.gd
+PARITY_STRICT=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0 mate
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0 mate

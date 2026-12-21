@@ -7,7 +7,8 @@ func run() -> void:
 	current_scene = world
 	while not world.world_ready: await physics_frame
 	view = world.optics
-	await _walk()
+	await _walk(false)
+	await _walk(true)
 	for stage in 3:
 		await _bench(stage)
 	print("RD-030B.1 head pitch · %d checks, %d failures" % [checks,failures])
@@ -15,18 +16,29 @@ func run() -> void:
 	await process_frame
 	quit(int(failures>0))
 
-func _mouse(x: float,y: float) -> void:
+func _mouse(x: float,y: float,physical := false) -> void:
 	var event := InputEventMouseMotion.new()
 	event.relative = Vector2(x,y)
+	if physical: event.screen_relative = event.relative
 	root.push_input(event)
 
-func _walk() -> void:
+func _walk(locked: bool) -> void:
 	var kit := OemPlatform.assemble(world.scrap_supply,15)
 	check(kit.ok,kit.error)
 	if not kit.ok: return
 	var eye: VehicleModule = kit.parts.back()
 	check(eye.module_kind == &"head" and view.pilot.start(eye).is_empty(),"Pilot survey walker")
 	if not view.active(): return
+	check(view.steering.label()=="Locked","Default walking head")
+	if not locked:
+		# Reproduce B.7.4 Follow with the same viewport-scaled events.
+		# Headless stretches the 60 px delta to 1,200 px (172 degrees).
+		# Locked redirects held W with the view, so its forward-travel
+		# test supplies the actual 60 px hardware delta instead.
+		for i in 2:
+			key(KEY_Z)
+			key(KEY_Z,false)
+		check(view.steering.label()=="Follow","Follow walking head")
 	var machine: Dictionary = world.machines.describe(eye)
 	var vc: VehicleModule = machine.cluster
 	var forward: Vector3 = machine.forward
@@ -37,9 +49,9 @@ func _walk() -> void:
 	var peak_yaw := 0.
 	key(KEY_W)
 	for tick in 100:
-		if tick == 10: _mouse(60,-260)
+		if tick == 10: _mouse(60,-260,locked)
 		if tick == 50:
-			_mouse(0,520)
+			_mouse(0,520,locked)
 			key(KEY_R)
 		if tick == 58: key(KEY_R,false)
 		await physics_frame
@@ -50,7 +62,7 @@ func _walk() -> void:
 	key(KEY_W,false)
 	var travel := forward.dot(vc.global_position-start)
 	var turn := forward.angle_to(-vc.global_basis.z)
-	print("Walk %.3f m · turn %.3f rad · pitch %.1f to %.1f°" % [travel,turn,rad_to_deg(lowest),rad_to_deg(peak)])
+	print(view.steering.label()," · Walk %.3f m · turn %.3f rad · pitch %.1f to %.1f°" % [travel,turn,rad_to_deg(lowest),rad_to_deg(peak)])
 	check(peak>.5 and peak<=OemOptics.PITCH+.0001 and lowest<-.5 and lowest>=-OemOptics.PITCH-.0001 and peak_yaw>.1 and turn>.02 and travel>.20,"Steer and walk while looking up and down")
 	check(view.active() and vc.global_basis.y.y>.90,"Remain in command and upright")
 	key(KEY_ESCAPE)

@@ -3,7 +3,7 @@ extends "res://tests/fixtures/rd030a/catalog.gd"
 ## signals as a click when scrolled offscreen. Click every OEM order button.
 var ui: ScrapPanel
 var seen := {}
-var shots := ["oem_arm_wayfarer_left","oem_arm_wayfarer_right","oem_leg_lw2_left","oem_leg_lw2_right","equip_tool"]
+var shots := ["oem_arm_wayfarer_left","oem_arm_wayfarer_right","oem_leg_lw2_left","oem_leg_lw2_right","oem_leg_lw2h_left","oem_leg_lw2h_right","equip_tool"]
 var directory := OS.get_environment("OEM_CAPTURE")
 
 func run() -> void:

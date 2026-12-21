@@ -26,7 +26,7 @@ func run() -> void:
 	var panel: ScrapPanel = facility.scrap_session.scrap_panel
 	check(panel.stock.item_count == 31, "Original structural stock tab keeps its stable indices")
 	panel.show_vehicle_catalog(true)
-	check(panel.stock.item_count == 13 and panel.reference_button.visible, "Every module can be ordered at the rack")
+	check(panel.stock.item_count == 14 and panel.reference_button.visible, "Every module can be ordered at the rack")
 	for index in supply.vehicle_catalog.size():
 		var entry := supply.vehicle_catalog[index]
 		panel.select_stock(index)

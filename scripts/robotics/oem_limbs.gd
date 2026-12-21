@@ -111,6 +111,11 @@ static func _leg_skin(link: Node3D,key: String,entry: Dictionary,index: int) -> 
 			var cap := Vector3.BACK*.046*face
 			s.rod(cap*.43,cap,.021,&"cast",.002)
 			s.rod(cap,cap*1.08,.014,&"yellow",.001,10)
+		if variant=="LW-2H":
+			# Reinforced cuff and high-visibility heel on the standard pad.
+			s.shell(Vector3(0,.036,-.056),Vector3(.106,.034,.039),&"yellow",.011,.003,TOP)
+			s.rod(Vector3.RIGHT*side*.039,Vector3.RIGHT*side*.066,.027,&"graphite",.002)
+			s.rod(Vector3.RIGHT*side*.064,Vector3.RIGHT*side*.070,.019,&"yellow",.002,12)
 		if variant=="LW-3":
 			s.shell(Vector3(0,.044,.125),Vector3(.148,.089,.026),&"service_green",.018,.005,TOP)
 	else:
@@ -122,7 +127,9 @@ static func _leg_skin(link: Node3D,key: String,entry: Dictionary,index: int) -> 
 				s.rod(cap*.55,cap,.031*width,&"slate",.002)
 				s.rod(cap,cap*1.06,.023*width,&"machined",.002)
 				s.rod(cap*1.06,cap*1.12,.012*width,&"yellow",.001,8)
-		if variant=="LW-3":
+		if variant=="LW-2H":
+			_sprint_drive(s,side,index)
+		elif variant=="LW-3":
 			s.shell(Vector3(side*.056,.196,0),Vector3(.087,.238,.032),&"service_green",.024,.005,SIDE)
 			for edge: float in [-1.,1.]:
 				var offset := Vector3(edge*.044,0,-.058)
@@ -136,23 +143,50 @@ static func _leg_skin(link: Node3D,key: String,entry: Dictionary,index: int) -> 
 				s.block(base+Vector3(side*.008,j*.014-.007,0),Vector3(.004,.008,.039),&"yellow")
 	s.fit(link,"LimbTrim",key)
 
+# Outboard reduction housing and finned oil cooler. All detail stays
+# inside the same 160 mm flange width, with no added contact proxies.
+static func _sprint_drive(s: Formed,side: int,index: int) -> void:
+	var outboard := Vector3.RIGHT*side
+	var end := outboard*.067
+	s.rod(outboard*.050,end,.051,&"graphite",.004,24)
+	s.rod(end,outboard*.075,.047,&"yellow",.002,24)
+	s.rod(outboard*.074,outboard*.078,.027,&"machined",.001,12)
+	for i in 6:
+		var screw := outboard*.075+Vector3.UP.rotated(Vector3.RIGHT,TAU*i/6.)*.037
+		s.rod(screw,screw+outboard*.003,.004,&"graphite",.0005,6)
+	var plate := outboard*(.064 if index==0 else .049)+Vector3(0,.184,.009)
+	s.shell(plate,Vector3(.082,.216,.024),&"slate",.020,.004,SIDE)
+	var fins := plate+outboard*.012
+	for i in 7:
+		s.block(fins+Vector3.UP*(i*.015-.055),Vector3(.005,.006,.068),&"machined")
+	for sign_z: float in [-1.,1.]:
+		var rail := plate+Vector3.BACK*sign_z*.046
+		s.rod(rail-Vector3.UP*.089,rail+Vector3.UP*.089,.009,&"yellow",.002,12)
+		for sign_y: float in [-1.,1.]:
+			var cap := rail+Vector3.UP*sign_y*.078
+			s.rod(cap,cap+Vector3.UP*sign_y*.016,.012,&"graphite",.001,12)
+	s.block(fins+Vector3.UP*.069,Vector3(.006,.014,.054),&"yellow")
+
 static func wayfarer_legs() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for spec: Array in [
 		[2,"Wayfarer",22.,360.,165.,Vector2(.154,.260),510.,3.4],
 		[1,"Scout",14.,210.,85.,Vector2(.116,.211),290.,4.],
-		[3,"Shop",32.,540.,245.,Vector2(.186,.315),810.,2.5]]:
+		[3,"Shop",32.,540.,245.,Vector2(.186,.315),810.,2.5],
+		["2H","Wayfarer Sprint",24.,3000.,180.,Vector2(.154,.260),720.,24.]]:
 		for hand: int in [1,-1]:
 			var side := "right" if hand>0 else "left"
-			var family := "LW-%d" % spec[0]
+			var family := "LW-%s" % spec[0]
 			var title := "%s-%s %s leg" % [family,side.left(1).to_upper(),spec[1]]
 			var size := Vector3(maxf(.16,spec[5].x),1.05,.42)
-			var entry := VehicleCatalog.item("oem_leg_lw%d_%s" % [spec[0],side],"leg",title,spec[2],size)
+			var entry := VehicleCatalog.item("oem_leg_lw%s_%s" % [str(spec[0]).to_lower(),side],"leg",title,spec[2],size)
 			entry.merge({"stage":2,"handedness":hand,"power_w":spec[3],"load_kg":spec[4],
 				"rating":"%d kg support" % spec[4],"interface":"160 mm square · 16 mm land",
 				"center_of_mass":Vector3(0,.46,.015),"bounds":AABB(Vector3(-size.x*.5,0,-.21),size),
 				"description":title+" · three-axis hip · knee · two-axis ankle",
 				"leg_family":family,"sole":spec[5],"torque_nm":spec[6],"speed_rad":spec[7]},true)
+			if family=="LW-2H":
+				entry.description += " · high-speed reduction · 24 rad/s · 720 Nm · 3 kW per leg"
 			result.append(entry)
 	return result
 
@@ -160,7 +194,7 @@ const LEG_LIMIT := Vector3(25.,35.,30.)
 
 static func leg_stops(family: String) -> Vector3:
 	if family=="LW-3": return Vector3(18.,23.,20.)
-	if family=="LW-2": return Vector3(22.,30.,25.)
+	if family in ["LW-2","LW-2H"]: return Vector3(22.,30.,25.)
 	return LEG_LIMIT
 
 static func leg_angles(leg: VehicleModule,angles: Vector3) -> void:
@@ -431,6 +465,13 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 	# A tool servo reserves part of this tick's cartridge allocation.
 	var available := maxf(0.,body.power_w-float(rig.get("tool_w",0.)))
 	if rig.arm: rig.tool_w = 0.
+	# The sprint transmission has a low range for fitting and extraction.
+	# Retain the installed weight, plate inertia, supply scale and support.
+	var sprint: bool = rig.get("family","")=="LW-2H"
+	var precision := sprint and bool(rig.get("precision_walk",false))
+	if precision:
+		available = minf(available,360.)
+		rated = minf(rated,510.)
 	for i in rig.joints.size():
 		var link: Link = rig.joints[i]
 		var target: float = rig.chain.neutral[i] + body.oem_pose*rig.chain.travel[i]
@@ -439,7 +480,8 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 			rig.targets[i] = target
 		var watts: float = available * [.48,.36,.16][i] if rig.arm and scale > 0. else INF
 		if not rig.arm:
-			link.rate = rig.speed_rad
+			link.rate = 3.4 if precision else rig.speed_rad
+			link.response = 24. if sprint and not precision else 6.
 			# Reserve torque to carry the chassis while supporting weight.
 			# Unloaded swing can trade that torque for a higher rate.
 			var fraction: float = clampf(rig.get("load_fraction",0.),0.,1.)
@@ -448,6 +490,9 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 			if rig.family=="LW-1":
 				stance_nm = 270.
 				floor_nm = 24.
+			elif sprint and not precision:
+				stance_nm = 600.
+				floor_nm = [36.,32.,20.][i]
 			link.hold_nm = lerpf(floor_nm,stance_nm,fraction)
 			if rig.has("leg_angles") or rig.family.begins_with("LW-"):
 				watts = available * ([.36,.33,.16,.15][i] if body.stage==3 else [.41,.39,.20][i])

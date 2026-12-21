@@ -2,6 +2,12 @@
 
 2026-12-20 • Branch `feature/rd-030b75-frame-parity` from [#53](https://github.com/TAM-Hiding/requisition-denied/pull/53) at `08e93c342f98c149b1d4bff04134f3f930108908`. No merge. The PR records its tested head and CI run.
 
+## High-output option
+
+Order **Hall Jigs → O · Wayfarer Sprint** on a clear pad. Pilot the survey head and face the open aisle. Hold W for a second, release, turn 90° and try D. Allow at least half a metre to brake. Shift+Y downshifts for close work. The long aisle ends at equipment. Leave room for a real fall when crossing seams or striking loose parts.
+
+This separate 133 kg assembly has [LW-2H cartridges](sprint-legs.md) and the [BP-II S pack](sprint-power.md). The [matched Sprint trial](sprint-drive.md) enforces the 10% travel, stop and yaw targets in CI. It still accelerates more slowly than Otis. The feet skim the floor at speed and the controller can slide several metres per second on contact. The stock-pattern LW-2 remains available. Hall N still supplies the original work bay. [Sprint work-bay checks](sprint-pedestal.md) use the heavier equipped variant.
+
 ## What to play
 
 1. Order Hall N at the scrap terminal. Check the AW-2 and LW-2 pairs under **OEM Parts** with the Arms and Legs filters. Inspect both sides, rotate the preview, then order a single component. [Browser results](browse.md)
@@ -11,7 +17,7 @@
 
 ## Engineering status
 
-The matched movement trial issues the same W, 90° mouse sweep and D inputs. Both cameras reached 89° in 45 ticks. The 129 kg assembly started turning on tick one and reached it in 47. Forward and lateral travel and stopping distance missed the 10% target. Do not treat a green regression suite as a linear parity result. Run the same drive fixture with `PARITY_STRICT=1` for the additional acceptance assertions. Otis retains his speed and acceleration. A discarded distributed-thrust experiment approached 4 m/s but the feet slid over 3 m/s and the knees collapsed during sustained travel.
+The original LW-2 movement trial issues the same W, 90° mouse sweep and D inputs. Both cameras reached 89° in 45 ticks. The 129 kg assembly started turning on tick one and reached it in 47. Forward and lateral travel and stopping distance missed the 10% target. Do not treat a green regression suite as a linear parity result. Run the same drive fixture with `PARITY_STRICT=1` for the additional acceptance assertions. Otis retains his speed and acceleration. A discarded distributed-thrust experiment approached 4 m/s but the feet slid over 3 m/s and the knees collapsed during sustained travel.
 
 The separate Hall N trials use the physical workpiece and backing, with different approach and tool inputs. Headless tests can verify collision, ordering, ownership and endpoints. They cannot establish identical end-to-end manual operation or native feel. The opposite-hand build has scripted part placement and real drilled connections. The old long and delayed-turn routes explicitly select Independent and precision walk to isolate the original approach. The delayed replay retained 1,809 upward contacts, no inverted contacts and a 1.24 mm peak loaded tread projection.
 

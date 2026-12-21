@@ -4,6 +4,7 @@ extends RefCounted
 ## the original stock catalog and its stable terminal indices.
 const BATTERY_WH := [180.0, 720.0, 2400.0]
 const BATTERY_W := [400.0, 1200.0, 4500.0]
+const SPRINT := "battery_sprint"
 const MOTOR_W := [300.0, 800.0, 2000.0]
 const MOTOR_FORCE := [125.0, 350.0, 900.0]
 const RADII := [0.17, 0.23, 0.29]
@@ -22,6 +23,7 @@ static func entries() -> Array[Dictionary]:
 		item("veh_caster","caster","CS-1 · Passive caster",3.5,Vector3(0.18,0.24,0.18)),
 	]
 	result[3].wheel_radius = 0.10
+	var sprint: Dictionary
 	for i in 3:
 		var scale_factor: float = [1.0,1.35,1.7][i]
 		var tag: String = STAGES[i]
@@ -29,6 +31,13 @@ static func entries() -> Array[Dictionary]:
 			[8.0,24.0,74.0][i],Vector3(0.29,0.19,0.25)*scale_factor)
 		battery.merge({"stage":i+1,"capacity_wh":BATTERY_WH[i],"power_w":BATTERY_W[i]},true)
 		result.append(battery)
+		if i==1:
+			# BP-II electrical variant, same tray and mass distribution.
+			sprint = battery.duplicate()
+			sprint.recipe = SPRINT
+			sprint.title = "BP-II S · Sprint battery"
+			sprint.power_w = 7000.0
+			sprint.description = "High discharge · BS-II tray · 720 Wh · 7 kW continuous."
 		for hand: int in [1,-1]:
 			var side := "left" if hand == 1 else "right"
 			var wheel := item("veh_wheel_%d_%s" % [i+1,side],"wheel","MW-%s · %s-hand Mecanum" % [tag,side.capitalize()],
@@ -36,6 +45,8 @@ static func entries() -> Array[Dictionary]:
 			wheel.merge({"stage":i+1,"handedness":hand,"wheel_radius":RADII[i],
 				"power_w":MOTOR_W[i],"motor_force_n":MOTOR_FORCE[i]},true)
 			result.append(wheel)
+	# Append after the original 13 entries to preserve every terminal index.
+	result.append(sprint)
 	for entry in result:
 		match entry.kind:
 			"battery":

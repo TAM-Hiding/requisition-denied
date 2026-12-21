@@ -10,6 +10,7 @@ On parent `08e93c3`, the turntable constructed a temporary part outside the scen
 | LW-1 Scout leg | 4 | 27 | +Y down, +Z forward |
 | LW-2 Wayfarer leg | 4 | 27 | +Y down, +Z forward |
 | LW-3 Shop leg | 4 | 27 | +Y down, +Z forward |
+| LW-2H Wayfarer Sprint leg | — | 27 | +Y down, +Z forward |
 
 A single geometry builder now runs once per shell, including off-tree previews. The camera fits individual projected mesh bounds and resizes with the preview control. Assemblies retain their own transforms. The catalog keeps original recipe keys, model names and order. Filters carry the original catalog index through selection, activation and delivery. Individual limb views rotate to the installed pose. Delivery still uses the ordinary loose-stock pose. Equipment previews use the physical stock decoration and the same Uni-Bolt II visual builder as the live tool without loading a magazine or spending serials.
 
@@ -21,6 +22,6 @@ A single geometry builder now runs once per shell, including off-tree previews. 
 
 ## Automated evidence
 
-Godot 4.8 stable, headless at 60 Hz on the development checkout. The B.7.5 fixture passed 304 checks and the existing RD-030A catalog test passed 132. The former selected 31 structural, 13 vehicle, 5 equipment, 14 Hall jig, 12 prototype and 32 individual OEM rows. It sent pointer clicks to the Hall screen viewport for the OEM tab, part filters, on-screen rows and all 32 delivery buttons. It used list signals for off-screen rows and other catalogs. It verified the recipe, handedness and display name of each delivered article and compared the transforms and mesh bounds of all visible Wayfarer shell pieces at the mounted orientation. It removed each test delivery before continuing. The fixture does not walk Otis to the kiosk or commission every prototype.
+Godot 4.8 stable, headless at 60 Hz on the development checkout. The B.7.5 fixture passed 322 checks and the existing RD-030A catalog test passed 138. The former selected 31 structural, 14 vehicle, 5 equipment, 15 Hall jig, 12 prototype and 34 individual OEM rows. It sent pointer clicks to the Hall screen viewport for the OEM tab, part filters, on-screen rows and all 34 delivery buttons. It used list signals for off-screen rows and other catalogs. It verified the recipe, handedness and display name of each delivered article and compared the transforms and mesh bounds of all visible Wayfarer shell pieces at the mounted orientation. It removed each test delivery before continuing. The fixture does not walk Otis to the kiosk or commission every prototype.
 
 Run `tests/fixtures/rd030b75/browse.gd` as a Godot script in an imported checkout with an isolated user data directory. Optionally set `OEM_CAPTURE` to an existing writable directory. With a rendering display, it exports the terminal viewport as PNGs. Headless runs export measured control text and rectangles, preview camera, transforms, triangles and colors as JSON. The offline contact sheet uses these measurements with approximate typography, sorting and lighting. Native kiosk readability, pointer feel and on-screen shading remain for playtest.
