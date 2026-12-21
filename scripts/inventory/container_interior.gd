@@ -262,7 +262,10 @@ func _physics_process(delta: float) -> void:
 			var contact_state := PhysicsServer3D.body_get_direct_state(body.get_rid())
 			if contact_state != null and contact_state.get_contact_count() > 0:
 				rummage(body.linear_velocity.length())
-		var change := (desired - body.linear_velocity).limit_length(12.0 * delta)
+		# Give a held item extra lift to break friction in a tight pile.
+		# Keep the travel speed cap and passive return response unchanged.
+		var acceleration := 24.0 if not returning and desired.y > 0.0 else 12.0
+		var change := (desired - body.linear_velocity).limit_length(acceleration * delta)
 		body.apply_central_impulse((change + Vector3.UP * 9.8 * delta) * body.mass)
 	if plowing:
 		var radius := 0.025
