@@ -57,7 +57,11 @@ func build_shell() -> void:
 	# Give Jolt room for its convex margin below the unchanged y=0 datum.
 	# Keep one finite shape without tile edges or a second support plane.
 	const SLAB_DEPTH := 0.90
-	var slab := box($Shell, "SlabCollider", Vector3(width, SLAB_DEPTH, depth), Vector3(0, -SLAB_DEPTH / 2, depth / 2), null, true)
+	var slab := box($Shell, "SlabCollider", Vector3(width, SLAB_DEPTH, depth), Vector3(0, -0.15, depth / 2), null, true)
+	# The body origin is a v1 save anchor (0,-150,12192). Offset only
+	# the child shape so existing local fastener coordinates still resolve.
+	var slab_shape := slab.get_child(0) as CollisionShape3D
+	slab_shape.position.y = -SLAB_DEPTH / 2.0 - slab.position.y
 	slab.set_meta(&"layout_support", true)
 	slab.set_meta(PhysicalContactSound.MATERIAL, &"concrete")
 	for index in BAYS:
