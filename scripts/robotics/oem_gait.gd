@@ -31,6 +31,13 @@ var _materials := {}
 var _treads := PhysicsMaterial.new()
 var _active: Array[VehicleModule] = []
 
+var _rearm := .40
+var _catch: VehicleModule
+var _elapsed := 0.
+var _direction := 0.
+var recovering: bool:
+	get: return is_instance_valid(_catch)
+
 func _init() -> void:
 	# Replace passive sticking with metered tangential traction during steps.
 	_treads.friction = .035
@@ -57,6 +64,8 @@ func inherit_contacts(source: OemGait) -> void:
 	_order.assign(source._order)
 
 func reset() -> void:
+	_catch = null
+	_rearm = .40
 	_release_treads()
 	for leg in _active:
 		if is_instance_valid(leg):
@@ -163,6 +172,52 @@ func _pose(leg: VehicleModule, angle: float, sweep: float, hock := 0., extension
 		if extension > 0.: stops = stops.lerp(rig.joints[i].range_deg,extension)
 		targets.append(clampf(desired,stops.x,stops.y))
 	rig.targets = targets
+
+# An idle LW-2 can place one unloaded foot under a short longitudinal
+# disturbance. No chassis force, yaw command or friction change. The same
+# servo limits apply as for an ordinary planted step.
+func _catch_step(world: Node,machine: Dictionary,allowed: bool,planted: Dictionary,
+		ignore: Array[RID],delta: float) -> void:
+	_rearm = move_toward(_rearm,0.,delta)
+	if not allowed or _active.size()!=2:
+		_rearm = .40
+		_catch = null
+		return
+	if _rearm>0.: return
+	if not recovering:
+		if planted.size()!=2: return
+		var delta_v: Vector3 = machine.root.linear_velocity-planted[_order[0]].velocity
+		if delta_v.slide(Vector3.UP).length_squared()<.38: return
+	var pilot = world.optics.pilot
+	if pilot.control==machine.cluster:
+		if pilot.steering_constrained() or machine.roles.get(&"arm",[]).any(func(a): return pilot.working(a)):
+			_catch = null
+			_rearm = .4
+			return
+	if recovering:
+		_elapsed += delta
+		if _elapsed>=.76 or not planted.has(_order[1]):
+			_rearm = .8
+			_catch = null
+		return
+	var leg := _order[0]
+	var velocity: Vector3 = (machine.root.linear_velocity-planted[leg].velocity).slide(Vector3.UP)
+	for part in _active:
+		if part.get_meta(&"oem_rig").family!="LW-2" or part.rated_capacity_kg<machine.mass_kg: return
+		if planted[part].normal.y<.97 or planted[part].foot.fastened: return
+	var pitch := velocity.dot(leg.global_basis.z)
+	if absf(pitch)<.85*velocity.length(): return
+	# Probe the bounded target before requesting clearance. Abort rather
+	# than transferring to missing floor or projecting past a ledge.
+	var sole: Vector3 = leg.get_meta(&"oem_rig").datum.global_position
+	var step := leg.global_basis.z.slide(Vector3.UP)*signf(pitch)*.135
+	var space := leg.get_world_3d().direct_space_state
+	for along in [0.,.10,-.10]:
+		var target: Vector3 = sole+step+leg.global_basis.z.slide(Vector3.UP)*along
+		if not _floor_near(space,target,ignore): return
+	_elapsed = 0.
+	_catch = leg
+	_direction = signf(pitch)
 
 func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,crouch: bool,jump: bool,scale: float,delta: float,idle := false) -> void:
 	last_torque = Vector3.ZERO
@@ -409,6 +464,8 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		var clock := delta*cadence*stride
 		var advance := lerpf(clock,minf(travel,clock*1.15),.24*absf(move.y))
 		_phase = TAU*Motion.advance_step(_phase/TAU,advance,stride)
+	_catch_step(world,machine,ready and not clash and not crouch and not jump and not winding
+		and _stride<.01 and _height<.01 and _landing==0. and supply>.85,planted,ignore,delta)
 	# A radial walker needs half its legs to carry the whole frame
 	# during a full yaw sweep. Heavier rigs keep a short shuffle.
 	var radial_swing := reach < .55 and rating >= m*2.
@@ -444,7 +501,13 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		# Use a shorter stance extension as soon as a real contact forms.
 		if leg.stage==3 and planted.has(leg) and lift<0.:
 			lift *= .60
-		_pose(leg,_height+flex*lift,sweep,hock,extension)
+		if leg==_catch:
+			var clear := sin(PI*clampf(_elapsed/.44,0.,1.))
+			var plant := smoothstep(.05,.33,_elapsed)*(1.-smoothstep(.49,.76,_elapsed))
+			rig.load_fraction *= 1.-.80*smoothstep(.02,.45,clear)
+			_pose(leg,clear*1.25,_direction*plant*11.,0.,1.)
+		else:
+			_pose(leg,_height+flex*lift,sweep,hock,extension)
 		# Represent the desired footprint in each cartridge frame. Lateral
 		# reach is asymmetric so opposing shoes do not sweep through one
 		# another. Yaw leads the turn, returning during stance.
@@ -499,6 +562,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		_compression = maxf(0.,_compression-delta)
 	_assist(root,supports,m,reach,radius,upright,desired,yaw,efficiency,reserve,watts*supply-charge,boost,crouch,idle or step < .01,error,delta)
 	status = "No safe landing" if blocked else "%d/%d feet · %.0f kg support" % [supported,legs.size(),capacity_kg]
+	if recovering: status = "Recovery step"
 	if _notice>0.: status = "Jump needs ground and spare thrust"
 	if ceiling: status = "Ceiling blocks standing or jumping"
 	if clash: status = "Feet touching · offset shoes outward or use narrower plates"

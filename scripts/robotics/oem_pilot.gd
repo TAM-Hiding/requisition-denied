@@ -13,6 +13,7 @@ var crouch := false
 var jump := false
 const Grip := preload("res://scripts/robotics/manipulator_grip.gd")
 var grips := {}
+var owners := preload("res://scripts/character/limb_requests.gd").new()
 const Gun := preload("res://scripts/robotics/equipped_gun.gd")
 const EXTRA := [[KEY_7,KEY_8],[KEY_9,KEY_0],[KEY_MINUS,KEY_EQUAL]]
 var guns := {}
@@ -71,6 +72,7 @@ func start(part: VehicleModule) -> String:
 	var issue: String = optics.start(primary)
 	if not issue.is_empty(): return issue
 	control = machine.cluster
+	optics.steering.begin(machine)
 	_refresh(machine)
 	return ""
 
@@ -110,7 +112,17 @@ func _select(index: int) -> void:
 	_pending_g = -1
 	_rotating = false
 
+func steering_constrained() -> bool:
+	if engineering or _climbing or _pull>0. or _pending_g>=0 or _rotating: return true
+	if tool.aiming or not tool._queue.is_empty() or tool.wrench.operating(): return true
+	if _axis(KEY_Q,KEY_R)!=0. or _axis(KEY_LEFT,KEY_RIGHT)!=0.: return true
+	if optics.world.get_node("InteractionUI").inventory.construct_pilot==self: return true
+	for part in grips:
+		if not is_instance_valid(part) or grips[part].active() or loadout.working(part) or guns[part].returning(): return true
+	return false
+
 func pause_input() -> void:
+	optics.steering.cancel()
 	_keys.clear()
 	move = Vector2.ZERO
 	yaw = 0.
@@ -127,6 +139,7 @@ func pause_input() -> void:
 		if not is_instance_valid(grip.held): grip.release()
 
 func clear() -> void:
+	owners.begin()
 	var ui = optics.world.get_node_or_null("InteractionUI") if is_instance_valid(optics.world) else null
 	if ui and ui.inventory and ui.inventory.construct_pilot==self: ui.inventory.hide_inventory()
 	for hand in guns.values(): hand.release()
@@ -198,6 +211,7 @@ func _release_all() -> void:
 	_climbing = false
 
 func _toggle() -> void:
+	optics.steering.cancel()
 	loadout._cancel()
 	tool.clear()
 	_leg = null
@@ -318,6 +332,8 @@ func route(event: InputEvent) -> void:
 			var ui = optics.world.get_node("InteractionUI")
 			ui.inventory.show_construct(self,ui.hud)
 			return
+		if key in [KEY_E,KEY_G,KEY_X] and loadout.working(arm):
+			loadout._cancel("Socket reach cancelled")
 		if key==KEY_X and equipped:
 			tool.clear()
 			var issue := gun.drop()
@@ -472,6 +488,9 @@ func readout() -> String:
 	if engineering and _has_legs:
 		detail = "P Cycle legs · "+detail if not _leg else "Leg %d · P Next · J/L Hip · I/K Knee · U/O Ankle · 7/8 Roll · 9/0 Yaw · -/= Ankle roll" % [_leg_list.find(_leg)+1]
 	if not detail.is_empty(): text += "\n"+detail
+	var steer = optics.steering
+	if not steer.reason.is_empty() or absf(steer.command)>.001:
+		text += "\n%s · heading %+.1f° %s" % [steer.label(),rad_to_deg(steer.residual),steer.reason]
 	if _notice_s>0.: text += "\n"+_notice
 	return text
 
@@ -488,6 +507,9 @@ func tick(machine: Dictionary,scale: float,delta: float) -> void:
 	yaw = clampf(_axis(KEY_Q,KEY_R)+_axis(KEY_LEFT,KEY_RIGHT),-1.,1.)
 	_refresh(machine)
 	if _pending_g>=0 and Actions.hold_ready(_pending_g): _grab()
+	owners.begin()
+	if loadout.working(arm) and (engineering or _climbing):
+		loadout._cancel("Mount reach interrupted")
 	loadout.tick(machine,delta)
 	_transfer(machine,delta)
 	for part in _arms:
@@ -497,7 +519,26 @@ func tick(machine: Dictionary,scale: float,delta: float) -> void:
 			if part==arm: tool.clear()
 			notify(issue)
 		var axes := _extra(part)
-		if not axes.is_zero_approx(): OemLimbs.extra(part,axes,delta*scale)
-		if not guns[part].item or engineering:
-			grip.tick(machine,scale,delta,_jog(part),part==arm)
-	tool.tick(self,machine,delta)
+		var jog := _jog(part)
+		var palm: Node3D = part.get_meta(&"oem_rig").datum
+		owners.request(part,&"idle",palm.global_position)
+		if grip.active() and is_instance_valid(grip._aim_body):
+			owners.request(part,&"reach",grip._aim_body.to_global(grip._aim_point))
+		if is_instance_valid(grip.held) and not loadout.working(part):
+			owners.request(part,&"climb" if _support(grip) else &"grip",grip.held.to_global(grip._anchor))
+		if guns[part].item:
+			owners.request(part,&"equipment",guns[part].grip_pose().origin)
+		if engineering and (not axes.is_zero_approx() or not jog.is_zero_approx()):
+			owners.request(part,&"manual",palm.global_position)
+		var action := owners.owner(part)
+		if action==&"manual" and not axes.is_zero_approx():
+			OemLimbs.extra(part,axes,delta*scale)
+		# During insertion retain the spring constraint without writing a
+		# second reach target over the mounted storage controller.
+		if action==&"draw":
+			if is_instance_valid(grip.held): grip.tick(machine,scale,delta,Vector3.ZERO,false)
+		elif action!=&"equipment":
+			grip.tick(machine,scale,delta,jog,part==arm)
+	# Never carry a queued trigger across a socket handoff.
+	if loadout._socket or owners.owner(arm)==&"draw": tool.clear()
+	else: tool.tick(self,machine,delta)

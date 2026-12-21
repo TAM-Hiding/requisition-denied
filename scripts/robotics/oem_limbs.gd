@@ -378,12 +378,12 @@ static func _bearing(rig: Dictionary,i: int,target: float) -> Basis:
 # Global GripCenter goal. The shoulder-local spar runs along Y, with
 # mirrored Z yaw and an X trunnion. At fixed elbow flexion the wrist
 # center traces a circle about shoulder X, then about shoulder Z.
-static func direct(arm: VehicleModule,goal: Transform3D,orientation := 1.) -> float:
+static func direct(arm: VehicleModule,goal: Transform3D,orientation := 1.,probe := false) -> float:
 	var rig: Dictionary = arm.get_meta(&"oem_rig")
 	var frame := arm.global_transform*anchor(arm.stage,true,0)
 	var local := frame.affine_inverse()*goal
 	if not local.is_finite(): return INF
-	_enable(rig)
+	if not probe: _enable(rig)
 	var a: float = rig.chain.lengths[0]
 	var b: float = rig.chain.lengths[1]
 	var tip: float = rig.datum.position.y
@@ -402,10 +402,20 @@ static func direct(arm: VehicleModule,goal: Transform3D,orientation := 1.) -> fl
 	var wrist := Vector3.ZERO
 	if orientation>0.:
 		wrist = (lower.inverse()*local.basis).orthonormalized().get_euler(EULER_ORDER_ZXY)*180./PI
-	rig.swing = Vector3(rad_to_deg(pitch),wrist.x,wrist.y).clamp(-EXTRA_STOPS,EXTRA_STOPS)
-	rig.targets = [rad_to_deg(yaw),clampf(rad_to_deg(elbow),2.,82.),clampf(-h*wrist.z,-125.,125.)]
-	var predicted := upper.y*a + lower.y*float(rig.chain.lengths[1]) + (lower*_bearing(rig,2,rig.targets[2])).y*tip
+	var swing := Vector3(rad_to_deg(pitch),wrist.x,wrist.y).clamp(-EXTRA_STOPS,EXTRA_STOPS)
+	var roll := clampf(-h*wrist.z,-125.,125.)
+	var bearing := Basis.from_euler(Vector3(swing.y,swing.z,-roll*h)*PI/180.,EULER_ORDER_ZXY)
+	var predicted := upper.y*a + lower.y*float(rig.chain.lengths[1]) + (lower*bearing).y*tip
+	if probe:
+		# A dock requires an oriented grip, even when two solutions
+		# coincide at the wrist. Never wake a bearing in a dry run.
+		if (lower*bearing).get_rotation_quaternion().angle_to(local.basis.get_rotation_quaternion()) > .08: return INF
+	else:
+		rig.swing = swing
+		rig.targets = [rad_to_deg(yaw),clampf(rad_to_deg(elbow),2.,82.),roll]
 	return predicted.distance_to(local.origin)
+
+const Tread := preload("res://scripts/robotics/oem_tread.gd")
 
 static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 	var rig: Dictionary = body.get_meta(&"oem_rig")
@@ -414,6 +424,10 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 	if rig.arm: rated = 260. if body.stage==2 else 1500.
 	rig.error_deg = 0.
 	rig.contacts = 0
+	if not rig.arm:
+		var foot: RigidBody3D = rig.joints.back()
+		if not rig.has("rubber"): rig.rubber = Tread.new(foot)
+		rig.rubber.update(foot)
 	# A tool servo reserves part of this tick's cartridge allocation.
 	var available := maxf(0.,body.power_w-float(rig.get("tool_w",0.)))
 	if rig.arm: rig.tool_w = 0.
@@ -610,16 +624,18 @@ static func _gripper(joint: Node3D,key: String,r: float,hand: int) -> void:
 
 static func _foot(joint: Node3D,key: String,tier: int,r: float) -> void:
 	if MachineSkin.cached(joint,"Terminal",key):
+		MachineSkin.cached(joint,"Tread",key+"_tread")
 		return
+	var pad := Formed.new()
 	var s := Formed.new()
 	_pivot(s,.79*r,Vector3.RIGHT,1)
 	_roll_hub(s,.79*r)
 	if tier==1:
 		s.rod(Vector3.UP*.012,Vector3.UP*.032,.021,&"stainless",.002)
 		s.rod(Vector3.UP*.025,Vector3.UP*.046,.038,&"yellow",.005,28)
-		s.rod(Vector3.UP*.045,Vector3.UP*.056,.040,&"rubber",.002,32)
+		pad.rod(Vector3.UP*.045,Vector3.UP*.056,.040,&"rubber",.002,32)
 		for i in 3:
-			s.ring(Vector3.UP*.055,Vector3.UP,.009+i*.012,.001,&"machined",32)
+			pad.ring(Vector3.UP*.055,Vector3.UP,.009+i*.012,.001,&"machined",32)
 	else:
 		var heavy := tier==3
 		var w := .278 if heavy else .136
@@ -630,10 +646,11 @@ static func _foot(joint: Node3D,key: String,tier: int,r: float) -> void:
 		s.shell(center + Vector3.UP*height*.21,Vector3(w,depth,height*.13),&"yellow",w*.12,height*.03,TOP)
 		for i in 8:
 			var at := center+Vector3(0,height*.365,depth*(i-3.5)/8.0)
-			s.round_box(at,Vector3(w*.94,height*.25,depth*.103),&"rubber",height*.06)
+			pad.round_box(at,Vector3(w*.94,height*.25,depth*.103),&"rubber",height*.06)
 		for x: float in [-1,1]:
 			s.round_box(center+Vector3(w*.31*x,-height*.22,depth*.026),Vector3(.19*w,.50*height,.56*depth),&"service_green",.009)
 	s.fit(joint,"Terminal",key)
+	pad.fit(joint,"Tread",key+"_tread")
 
 static func neutral(arm: VehicleModule) -> Transform3D:
 	var rig: Dictionary = arm.get_meta(&"oem_rig")

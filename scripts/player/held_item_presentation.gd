@@ -112,6 +112,16 @@ func _process(delta: float) -> void:
 	# Runs after input and physics, before rendering: rotation is checked even
 	# on render frames between physics ticks, including sudden camera turns.
 	update_pose(delta)
+	var transfer := actor.equipment.holster
+	if transfer.active() and transfer.item==item and is_instance_valid(item) and item.visible and not station_active:
+		var rig := actor.equipment.rig()
+		var socket := actor.equipment.transfer_socket(rig)
+		var alignment := WorkshopEquipmentVisual.grip_basis(item)
+		var model := socket.global_transform * Transform3D(alignment,-(alignment*WorkshopEquipmentVisual.grip_center(item)))
+		var mix := smoothstep(transfer.PASS,transfer.FINISH,transfer.clock)
+		model = model.interpolate_with(item.global_transform,mix)
+		if prone_pose_clear(model): item.global_transform = model
+		else: item.hide()
 	update_first_person_hand()
 
 func update_first_person_hand() -> void:

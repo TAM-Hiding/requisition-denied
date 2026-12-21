@@ -95,6 +95,8 @@ static func validate(data: Dictionary) -> String:
 			return "Invalid entity definition: " + id
 		if row.has("forward_quarters") != (articulated and row.definition == "veh_cluster") or (row.has("forward_quarters") and not integer(row.forward_quarters,0,3)):
 			return "Invalid VC-1 forward assignment on " + id
+		if row.has("pilot_steering") and (row.definition != "veh_cluster" or not integer(row.pilot_steering,0,2)):
+			return "Invalid head steering mode on " + id
 		if row.has("park_after_stop") and (row.definition != "veh_cluster" or not row.park_after_stop is bool or not row.has("parking_brake") or (row.park_after_stop and row.parking_brake)):
 			return "Invalid pending Park request on " + id
 		if row.has("parking_brake") and (row.definition != "veh_cluster" or not row.parking_brake is bool):

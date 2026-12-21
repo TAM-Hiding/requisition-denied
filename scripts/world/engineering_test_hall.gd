@@ -48,6 +48,9 @@ func _ready() -> void:
 	build_storage_cells()
 	HallRenderBatches.install(self)
 	HallEnvelope.install(self)
+	var lab := preload("res://scripts/world/motion_lab.gd").new()
+	lab.name = "MotionLab"
+	add_child(lab)
 
 func build_shell() -> void:
 	# One continuous slab collider shares the chamber's floor datum.

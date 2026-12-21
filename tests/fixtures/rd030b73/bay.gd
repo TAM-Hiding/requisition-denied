@@ -2,6 +2,8 @@ extends "res://tests/fixtures/rd030b71/carrier.gd"
 const Bay := preload("res://scripts/scrap/walking_bay.gd")
 
 var reverse_hand := false
+# Repeat the #52 right turn with a chosen diagonal correction (physics ticks).
+var correction := 0
 var pilot: OemPilot
 var optic: OemOptics
 var panel_face: InteractableObject
@@ -12,7 +14,9 @@ func wait_ticks(count: int) -> void:
 	for i in count: await physics_frame
 
 func run() -> void:
-	reverse_hand = OS.get_environment("OPPOSITE")=="1"
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty(): correction = args[0].to_int()
+	reverse_hand = correction>0 or OS.get_environment("OPPOSITE")=="1"
 	await trial()
 	print("B.7.3 bay · %d checks · %d failures" % [checks,failures])
 	quit(int(failures>0))
@@ -51,7 +55,8 @@ func assemble_alternate() -> void:
 	for i in plan.size():
 		var row: Dictionary = plan[i]
 		var pose: Transform3D = row.pose
-		if i<10: pose = pose.rotated(Vector3.UP,.14)
+		if i<10:
+			pose = pose.rotated(Vector3.UP,.14) if not correction else pose.rotated(Vector3.UP,PI/2).translated(Vector3(5.,0,5.))
 		if i in [15,Bay.GUN]: pose.origin.x *= -1.
 		if i==15: row.bolt.x *= -1.
 		var body := source.create_article(row.entry,source.next_id,site.pose*pose)
@@ -67,7 +72,7 @@ func assemble_alternate() -> void:
 
 func approach(to: float) -> void:
 	press(KEY_W,true)
-	for i in 500:
+	for i in 1250:
 		await physics_frame
 		if -parts[0].to_local(panel_face.global_position).z < to: break
 	press(KEY_W,false)
@@ -85,11 +90,24 @@ func work() -> void:
 	await wait_ticks(35)
 	var launch: Vector3 = parts[0].global_position
 	if not await pilot_from_menu(machine): return
+	# Follow permits glances. Work across the panel with a free gimbal.
+	check(optic.steering.label()=="Follow","Walker defaults to Follow")
+	tap(KEY_Z)
+	tap(KEY_Z)
+	check(optic.steering.label()=="Independent","Select independent fabrication")
 	if reverse_hand:
+		if correction:
+			press(KEY_W,true)
+			for i in 900:
+				await physics_frame
+				if -parts[0].to_local(panel_face.global_position).z < .13: break
+			press(KEY_W,false)
+			await wait_ticks(45)
+			print("Corner ",parts[0].global_position," local ",parts[0].to_local(panel_face.global_position))
 		press(KEY_RIGHT,true)
-		for i in 85:
+		for i in 260:
 			await physics_frame
-			if parts[0].global_basis.z.dot(panel_face.global_basis.z) < .055: break
+			if parts[0].global_basis.z.dot(panel_face.global_basis.z) < (.125 if correction else .055): break
 		press(KEY_RIGHT,false)
 		await wait_ticks(45)
 		print("After turn ",parts[0].to_local(panel_face.global_position))
@@ -106,7 +124,15 @@ func work() -> void:
 	await wait_ticks(50)
 	tap(KEY_TAB)
 	tap(KEY_Y)
-	await approach(.741 if reverse_hand else .728)
+	if correction:
+		press(KEY_A,true)
+		press(KEY_W,true)
+		await wait_ticks(correction)
+		press(KEY_A,false)
+		await approach(.725)
+		print("Correction ",correction," travel ",parts[0].global_position.distance_to(launch))
+	else:
+		await approach(.741 if reverse_hand else .728)
 	check(parts[0].global_position.distance_to(launch)>.8,"Walk up to the panel")
 	await grip_bar()
 	if pilot.held!=bracket: return

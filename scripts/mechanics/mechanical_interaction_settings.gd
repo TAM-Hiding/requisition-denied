@@ -6,6 +6,7 @@ signal changed
 const FILE_PATH := "user://mechanical_interaction_settings.json"
 const VERSION := 1
 const VISUAL_SCALE_KEY := "fastener_visual_scale_percent"
+const STEERING_KEYS := {"Z":KEY_Z,"Semicolon":KEY_SEMICOLON,"Backslash":KEY_BACKSLASH}
 const REMOVAL_OPTIONS := ["Toggle", "Timed", "Hold"]
 const CONTROL_LIMITS := {
 	"removal_seconds": Vector2(1, 30),
@@ -46,6 +47,7 @@ const DEFAULTS := {
 	"controls": {
 		"removal_behavior": "Timed",
 		"vehicle_mouse_yaw": true,
+		"pilot_steering_key": "Z",
 		"removal_seconds": 5.0,
 		"mouse_sensitivity": 0.0025,
 		"precision_rotation_sensitivity": 0.009,
@@ -169,6 +171,10 @@ func apply(candidate: Variant) -> String:
 	if mouse_yaw is not bool:
 		return "Vehicle mouse steering must be a boolean."
 	validated.controls.vehicle_mouse_yaw = mouse_yaw
+	var steering: Variant = controls.get("pilot_steering_key", DEFAULTS.controls.pilot_steering_key)
+	if steering is not String or not STEERING_KEYS.has(steering):
+		return "Unknown head steering key."
+	validated.controls.pilot_steering_key = steering
 	var behavior: Variant = controls.get("removal_behavior", DEFAULTS.controls.removal_behavior)
 	if behavior not in REMOVAL_OPTIONS:
 		return "Unknown Uni-Bolt removal behavior."

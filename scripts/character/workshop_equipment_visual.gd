@@ -34,6 +34,26 @@ static func copy_model(item: InteractableObject, parent: Node3D, reference := Ve
 		mesh.transform = inverse * source.global_transform
 		mesh.position -= reference
 
+## Both the mounted display and draw path use these unscaled model frames.
+## A reversed pocket flips the handle in yaw, keeping the opening above it.
+static func dock(module: WorkshopWearable, item: InteractableObject, reversed: bool) -> Transform3D:
+	var upright := Basis(Vector3.RIGHT,-PI/2)
+	if module.integrated:
+		return Transform3D(upright,Vector3(.074,-.02,.005))
+	if module.pendant_clip and item is CraneRemote:
+		return Transform3D(Basis(Vector3.BACK,PI)*upright,Vector3(.037,.018,-.052))
+	# Keep the recessed pistol grip outboard while the barrel sits in
+	# the pocket. Reversing the pouch swaps which side clears the latch.
+	if item is FasteningTool:
+		var yaw := PI+(.42 if reversed else -.42)
+		return Transform3D(Basis(Vector3.UP,yaw)*upright,Vector3(0,.045,-.031))
+	return Transform3D(Basis(Vector3.UP,PI if reversed else 0.)*upright,Vector3(0,.045,-.035))
+
+static func retention(module: WorkshopWearable, item: InteractableObject) -> Vector3:
+	if module.integrated: return Vector3(.075,.085,0.)
+	if module.pendant_clip and item is CraneRemote: return Vector3(0,.078,-.04)
+	return Vector3.UP*(.19 if item is FasteningTool else .145)
+
 static func build_belt(parent: Node3D, belt: WorkshopWearable) -> void:
 	for child in parent.get_children():
 		parent.remove_child(child)
@@ -45,7 +65,7 @@ static func build_belt(parent: Node3D, belt: WorkshopWearable) -> void:
 	for module: WorkshopWearable in belt.mounts:
 		var mount := belt.mounts[module]
 		var center := (float(mount.x) + module.footprint * 0.5) / belt.mounting_cells
-		var angle := lerpf(-1.84, 1.84, center)
+		var angle := lerpf(-2.12, 2.12, center)
 		var socket := Node3D.new()
 		socket.name = String(module.definition.object_id)
 		parent.add_child(socket)
@@ -59,13 +79,7 @@ static func build_belt(parent: Node3D, belt: WorkshopWearable) -> void:
 			var display := Node3D.new()
 			display.name = String(item.definition.object_id)
 			socket.add_child(display)
-			display.position = Vector3(0, 0.045, -0.011)
-			display.basis = Basis(Vector3.RIGHT, (1.0 if mount.y == 0 else -1.0) * PI / 2)
-			display.scale = Vector3.ONE * 0.90
-			if module.pendant_clip and item is CraneRemote:
-				# Keypad faces the aisle, with the antenna above the spring jaws.
-				display.position = Vector3(0.037, 0.018, -0.052)
-				display.basis = Basis(Vector3.BACK, PI) * Basis(Vector3.RIGHT, -PI / 2)
+			display.transform = dock(module,item,mount.y != 0)
 			copy_model(item, display)
 
 static func build_pendant_clip(parent: Node3D, at: Vector3) -> void:
@@ -90,8 +104,7 @@ static func build_thigh(parent: Node3D, socket: WorkshopWearable) -> void:
 		var display := Node3D.new()
 		display.name = String(tool.definition.object_id)
 		parent.add_child(display)
-		display.position = Vector3(0.074, -0.02, 0.005)
-		display.rotation.x = -PI / 2
+		display.transform = dock(socket,tool,false)
 		copy_model(tool, display)
 
 static func box(parent: Node3D, size: Vector3, offset: Vector3, material: Material) -> MeshInstance3D:

@@ -84,6 +84,7 @@ func run() -> void:
 			"Dedicated holsters retain their tool-specific fit")
 		check(wk.store_in(remote,deep).is_empty(), "The physical pendant packs into the utility pouch")
 		tap(KEY_7)
+		await frames(60)
 		tap(KEY_V)
 		check(eq.held_item() == remote and wk.hand_origin == deep.storage and ui.crane_control.active(),"Draw and connect through actual input")
 		fan.toggle_machine()
@@ -104,6 +105,7 @@ func run() -> void:
 		tap(KEY_7)
 		check(speed > 0.01 and not ui.crane_control.active() and is_zero_approx(remote.crane._trolley_demand) and absf(remote.crane.trolley.velocity) > 0.01,
 			"The assigned key releases input immediately while crane motion brakes naturally")
+		await frames(60)
 		check(eq.held_item() == null and deep.storage.contains(remote) and remote.storage_owner == deep.storage, "Connected hotkey stows in the configured pouch")
 		fan.toggle_machine()
 		check(WorldPersistence.save(f,path).ok,"Save the belt-stored pendant and stopped extractor command")
@@ -111,6 +113,7 @@ func run() -> void:
 		check(not fan.commanded and fan.speed == 0 and rotor.blades.collision_layer == 1,"The off command restores a solid stopped rotor")
 		check(f.world_ready and deep.storage.contains(remote) and eq.held_item() == null and not ui.crane_control.active(),"Second cold restart restores clip ownership")
 		tap(KEY_7)
+		await frames(60)
 		check(eq.held_item() == remote and remote.crane == f.overhead_crane and wk.hand_origin == deep.storage,"Configured hotkey draws the same paired device")
 	f.queue_free()
 	await process_frame

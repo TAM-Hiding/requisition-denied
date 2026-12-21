@@ -26,6 +26,7 @@ var lighting_choice := OptionButton.new()
 var aurora_profile := OptionButton.new()
 var aurora_frequency := OptionButton.new()
 var aurora_voice := OptionButton.new()
+var steering_choice := OptionButton.new()
 var removal_choice := OptionButton.new()
 var cleanup_pending := false
 var pages: Array[ScrollContainer] = []
@@ -66,6 +67,16 @@ func _ready() -> void:
 	add_number(controls, "controls", "probe_roll_sensitivity", "OP/01 roll sensitivity", MechanicalInteractionSettings.CONTROL_LIMITS.probe_roll_sensitivity, 0.05)
 	add_toggle(controls, "rotation", "invert_horizontal", "Invert horizontal rotation")
 	add_toggle(controls, "rotation", "invert_vertical", "Invert vertical rotation")
+	var steering_row := HBoxContainer.new()
+	controls.add_child(steering_row)
+	var steering_label := Label.new()
+	steering_label.text = "Pilot · cycle head steering"
+	steering_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	steering_row.add_child(steering_label)
+	for key in MechanicalInteractionSettings.STEERING_KEYS: steering_choice.add_item(key)
+	steering_row.add_child(steering_choice)
+	steering_choice.item_selected.connect(func(index: int) -> void:
+		update_field("controls", "pilot_steering_key", steering_choice.get_item_text(index)))
 	var removal_row := HBoxContainer.new()
 	controls.add_child(removal_row)
 	var removal_label := Label.new()
@@ -260,6 +271,7 @@ func refresh() -> void:
 	aurora_voice.select(MechanicalInteractionSettings.AURORA_VOICES.find(settings.values.aurora.voice_profile))
 	aurora_profile.select(MechanicalInteractionSettings.AURORA_PROFILES.find(settings.values.aurora.profile))
 	lighting_choice.select(FacilityLighting.MODES.find(settings.values.lighting))
+	steering_choice.select(MechanicalInteractionSettings.STEERING_KEYS.keys().find(settings.values.controls.pilot_steering_key))
 	removal_choice.select(MechanicalInteractionSettings.REMOVAL_OPTIONS.find(settings.values.controls.removal_behavior))
 	for key: String in fields:
 		var entry: Array = fields[key]

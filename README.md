@@ -1,5 +1,7 @@
 # Requisition Denied
 
+[Try the motion stations, relocated holsters and pilot steering](docs/rd030b74/README.md)
+
 [Pilot the Hall N walker and fit a loose angle](docs/rd030b73/README.md) · [Playtest steps](docs/rd030b73/bay.md)
 
 **Development baseline · Godot 4.8 stable** (`6b1d9928d`), Jolt and GL Compatibility. See the [RD-027C handoff](docs/rd027c/handoff.md) for checkout, launcher, rollback and integration instructions.

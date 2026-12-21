@@ -35,9 +35,11 @@ func access(fresh: Node,dock: PhysicalContainer,tool: FasteningTool) -> void:
 	var charge := cell.charge_wh
 	cell.charge_wh = 9.0/3600./Engine.physics_ticks_per_second
 	tap(KEY_2)
-	check(not pilot.held and dock.storage.contains(tool),"Standby without motor budget preserves socket")
+	check(not pilot.loadout.working(pilot.arm) and not pilot.held and dock.storage.contains(tool),"Standby without motor budget preserves socket")
 	cell.charge_wh = charge
 	tap(KEY_2)
+	check(pilot.loadout.working(pilot.arm) and dock.storage.contains(tool),"Reach precedes transfer")
+	await complete_reach(pilot,tool,dock)
 	for i in 6: await physics_frame
 	print("Legacy draw ",pilot.readout())
 	check(pilot.equipped==tool and dock.storage.items().is_empty(),"Draw from restored socket")
@@ -48,8 +50,10 @@ func access(fresh: Node,dock: PhysicalContainer,tool: FasteningTool) -> void:
 	for i in 5: await physics_frame
 	check(tool.removing and tool.grade_index==1,"Mode and grade input")
 	tap(KEY_1)
+	await complete_reach(pilot,tool,dock)
 	check(dock.storage.contains(tool) and not pilot.held,"Stow in migrated socket")
 	tap(KEY_2)
+	await complete_reach(pilot,tool,dock)
 	check(pilot.equipped==tool and tool.removing and tool.grade_index==1,"Draw preserves state")
 	var snapshot := WorldPersistence.capture(fresh)
 	var issue := WorldPersistence.validate(snapshot.data) if snapshot.ok else String(snapshot.error)
@@ -78,3 +82,19 @@ func resume_equipped() -> void:
 		check(loose.recovered.size()==count and loose.recovered.any(func(b): return b.id==recovered_id),"Recovered serial")
 	restored.queue_free()
 	await process_frame
+
+func complete_reach(pilot: OemPilot,tool: FasteningTool,dock: PhysicalContainer) -> void:
+	var began := Engine.get_physics_frames()
+	var previous := dock.storage.contains(tool)
+	var changes := 0
+	var unique := true
+	for i in 155:
+		if not pilot.loadout.working(pilot.arm): break
+		await physics_frame
+		var stored := dock.storage.contains(tool)
+		unique = unique and stored != (pilot.equipped==tool)
+		if stored!=previous:
+			changes += 1
+			previous = stored
+	print("Socket ready ticks ",Engine.get_physics_frames()-began)
+	check(unique and changes==1 and not pilot.loadout.working(pilot.arm),"Single transfer at the reachable socket")

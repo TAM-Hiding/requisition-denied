@@ -448,6 +448,10 @@ func repeated_construction() -> void:
 		var reverse := cycle % 2 == 0
 		if tool.removing:
 			ui.handle_fastening_input(action(&"tool_mode_toggle"))
+		if reverse:
+			ui.use_equipment_hotkey(1)
+			await frames(60)
+			check(actor.equipped_tool()==null,"Finish stowing before positioning the loose panel")
 		var at := Vector3(3.3 + 0.025 * (cycle % 3), 1.40, 4.52)
 		var initial := Transform3D(Basis(Vector3.BACK, -0.22 + 0.02 * cycle), at)
 		panel.global_transform = initial
@@ -457,8 +461,6 @@ func repeated_construction() -> void:
 			body.linear_velocity = Vector3.ZERO
 			body.angular_velocity = Vector3.ZERO
 		await frames(2)
-		if reverse:
-			ui.use_equipment_hotkey(1)
 		actor.camera.look_at(panel.global_position)
 		placement.press_drop(1000000)
 		placement.release_drop(1300000)

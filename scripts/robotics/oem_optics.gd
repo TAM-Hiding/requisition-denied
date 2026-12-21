@@ -12,6 +12,8 @@ const PITCH_RATE := PI*1.5
 const PAN := [70.0,85.0,55.0]
 const UV_RANGE := 3.0
 const Pilot := preload("res://scripts/robotics/oem_pilot.gd")
+const Steering := preload("res://scripts/robotics/pilot_steering.gd")
+var steering := Steering.new()
 var pilot := Pilot.new(self)
 var _inputs := preload("res://scripts/actions/remote_input.gd").new()
 var world: Node
@@ -181,6 +183,7 @@ func _select(part: VehicleModule,machine: Dictionary) -> void:
 	if not is_instance_valid(part) or not part.functional():
 		status = "View unavailable · Ctrl+Tab Primary"
 		return
+	steering.cancel()
 	selected = part
 	external = false
 	_external_ready = false
@@ -333,7 +336,9 @@ func motion_intent(machine: Dictionary):
 		var fwd: Vector3 = machine.forward.slide(Vector3.UP).normalized()
 		var wish := _travel_heading * axis.y + _travel_heading.cross(Vector3.UP) * axis.x
 		axis = Vector2(wish.dot(fwd.cross(Vector3.UP)),wish.dot(fwd))
-	_intent.sample(axis,pilot.yaw,pilot.boost,pilot.crouch,pilot.jump)
+	var yaw := pilot.yaw
+	if is_zero_approx(yaw) and not pilot.steering_constrained(): yaw = steering.command
+	_intent.sample(axis,yaw,pilot.boost,pilot.crouch,pilot.jump)
 	return _intent
 
 func _hide_uv() -> void:
@@ -354,6 +359,7 @@ func _physics_process(delta: float) -> void:
 	if machine.cluster != control or not machine.controlled or not machine.oem_powered or (pilot.control and machine.owner != "Remote pilot"):
 		finish()
 		return
+	if pilot.control: steering.update(self,machine,delta)
 	if external:
 		_follow_external(machine,delta)
 		return
@@ -365,6 +371,7 @@ func _physics_process(delta: float) -> void:
 
 func finish() -> void:
 	if not active(): return
+	steering.cancel()
 	_inputs.end_input()
 	pilot.clear()
 	_intent.stop()
@@ -392,7 +399,11 @@ func route(event: InputEvent) -> bool:
 	if not is_instance_valid(selected) or not selected.functional() or not is_instance_valid(control):
 		finish()
 		return true
+	if pilot.control and event.is_action(Steering.ACTION,true):
+		if event.is_action_pressed(Steering.ACTION): steering.cycle(pilot)
+		return true
 	if event is InputEventMouseMotion:
+		if DisplayServer.get_name()!="headless" and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED: return true
 		var relative: Vector2 = event.screen_relative if not event.screen_relative.is_zero_approx() else event.relative
 		if pilot.control and pilot.look(relative): return true
 		relative *= _aim_scale()
@@ -401,6 +412,7 @@ func route(event: InputEvent) -> bool:
 		else:
 			_yaw_target = wrapf(_yaw_target-relative.x*actor.mouse_sensitivity,-PI,PI)
 			tilt(relative.y)
+			if pilot.control: steering.look(self,relative*actor.mouse_sensitivity)
 		return true
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -420,6 +432,7 @@ func route(event: InputEvent) -> bool:
 			camera_relative = not camera_relative
 			return true
 		if key == KEY_C and pilot.control and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+			steering.cancel()
 			shoulder_view = event.shift_pressed and not (external and shoulder_view)
 			external = event.shift_pressed or not external
 			_external_ready = false

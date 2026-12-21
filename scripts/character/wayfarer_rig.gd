@@ -25,6 +25,11 @@ var satchel_visual := preload("res://scripts/character/industrial_satchel.gd").n
 var head: Node3D
 var limbs: Array[Dictionary] = []
 var _pre_grip_bases := {}
+var _waist_mounts := {}
+var owners := preload("res://scripts/character/limb_requests.gd").new()
+var passive := preload("res://scripts/character/passive_palm.gd").new()
+var _leaving_rest := 0.
+var posture_path := preload("res://scripts/character/wayfarer_posture.gd").new()
 var gait_phase := 0.0
 var _steps := preload("res://scripts/character/wayfarer_steps.gd").new()
 var time_alive := 0.0
@@ -64,7 +69,7 @@ func _ready() -> void:
 		if side > 0:
 			thigh_visual.name = "RightThighSocket"
 			thigh.add_child(thigh_visual)
-			thigh_visual.position = Vector3(0.083, -0.34, 0.05)
+			thigh_visual.position = Vector3(0.113, -0.10, 0.04)
 		var shin := mount(thigh.get_node("KneeConnection"), label + "Shin", MODULES[&"shin"], side)
 		var foot := mount(shin.get_node("AnkleConnection"), label + "Foot", MODULES[&"foot"], side)
 		limbs.append({"side": side, "label": label, "shoulder": shoulder, "forearm": forearm,
@@ -120,13 +125,17 @@ func _process(delta: float) -> void:
 	for joint: Node3D in _pre_grip_bases:
 		if is_instance_valid(joint): joint.basis = _pre_grip_bases[joint]
 	_pre_grip_bases.clear()
+	for hip: Node3D in _waist_mounts:
+		hip.transform = _waist_mounts[hip]
+	_waist_mounts.clear()
 	var held := actor.equipment.held_item()
 	var holding := is_instance_valid(held) and not actor.equipment.placing
-	animate(delta, holding, actor.placement.is_active())
+	animate(delta, holding and not actor.equipment.holster.left_carry(), actor.placement.is_active())
 	var prone_tool := holding and actor.locomotion.posture == OtisLocomotion.Posture.PRONE
 	var show_aim_arm := prone_tool and actor.camera.is_current() and actor.controls_enabled and held is FasteningTool \
 		and (actor.tool_aiming or actor.equipment.presentation.aim_blend > 0.0)
 	var gripping := actor.physical_grip.active
+	resolve_arms(holding,gripping,delta)
 	if gripping:
 		# Looking around while hanging must not cross the two rigid arms.
 		# Keep shoulder order fixed to the member until release.
@@ -232,6 +241,7 @@ func seated_pose() -> void:
 
 func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	if actor.vehicle_seated:
+		posture_path.advance(0,1.)
 		seated_pose()
 		return
 	time_alive += delta
@@ -243,6 +253,7 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	var prone := actor.locomotion != null and actor.locomotion.posture == OtisLocomotion.Posture.PRONE
 	var climbing := actor.locomotion != null and actor.locomotion.climbing
 	var standing := not (climbing or prone or crouched)
+	var clear_tool := passive.clear_worktop(actor,holding and standing and not actor.tool_aiming,delta)
 	var compression := 0.0
 	var leg_lift := 0.0
 	var free_arm_lift := 0.0
@@ -288,14 +299,18 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	var turning := clampf(yaw_delta / maxf(delta, 0.001), -2.0, 2.0)
 	# Articulate the same joints and collision capsule. Counter-rotate the
 	# trunk over the supporting leg and lead the heel into the next step.
-	position = position.lerp(Vector3(0, 0.145, 0.85) if prone else Vector3.ZERO, blend)
-	rotation.x = lerp_angle(rotation.x, -PI / 2 + 0.10 if prone else 0.0, blend)
+	var unrestrained := not climbing and not actor.physical_grip.active
+	var returning := standing and posture_path.phase>0. and jump_age<0. and unrestrained
+	posture_path.advance(actor.locomotion.posture if unrestrained else 0,delta if unrestrained and jump_age<0. else 1.)
+	var low_pose := returning or posture_path.phase>0.
+	position = Vector3.ZERO
+	rotation.x = 0.
 	var prone_aim := 0.0
 	if prone and holding:
 		prone_aim = actor.equipment.presentation.aim_blend
 	var aim_transition := sin(PI * prone_aim)
 	var stepping := false
-	if standing and actor.is_on_floor() and not actor.physical_grip.active and landing_age < 0. and jump_age < 0. and absf(rotation.x) < .01:
+	if standing and not low_pose and actor.is_on_floor() and not actor.physical_grip.active and landing_age < 0. and jump_age < 0. and absf(rotation.x) < .01:
 		stepping = _steps.advance(actor, delta)
 	else:
 		_steps.reset()
@@ -333,6 +348,11 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 	var shift := .021 * _steps.shift if stepping else 0.
 	core.position = core.position.lerp(Vector3(shift, core_height, -core_forward), blend)
 	core.rotation = core.rotation.lerp(core_angles, blend)
+	var low_stride := crawl_stride if prone else stride
+	if low_pose:
+		posture_path.pose(self,core,low_stride,sin(gait_phase),aim_transition)
+	elif standing and resting_idle(movement,holding,manipulating):
+		core.rotation.z += .0016*sin(time_alive*1.25)*blend
 	var gaze := clampf(actor.camera.rotation.x, -0.32, 0.38)
 	var prone_head_pitch := -rotation.x - core.rotation.x + 0.06 if prone else 0.0
 	head.rotation.x = lerpf(head.rotation.x, gaze + prone_head_pitch + sin(time_alive * 1.8) * 0.018, blend)
@@ -380,8 +400,8 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		if prone:
 			foot_goal = -0.25 - rotation.x - core.rotation.x - thigh.rotation.x - shin.rotation.x
 		foot.rotation = foot.rotation.lerp(Vector3(foot_goal, 0, 0), blend)
-		if prone or (crouched and rotation.x < -0.10):
-			keep_crawl_sole_clear(shin, foot)
+		if low_pose:
+			posture_path.leg(actor,limb,wave,low_stride,local_velocity.normalized())
 		if stepping:
 			leg_swing = _steps.reach[0 if limb.side < 0 else 1]
 		var tool_hand: bool = limb.side > 0 and holding
@@ -400,7 +420,7 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			arm_goal += free_arm_lift * (0.18 * forward_jump + (0.22 if holding else 0.0))
 		if tool_hand and not prone:
 			var angles := actor.equipment.presentation.hammer_angles(true)
-			arm_goal += angles.x
+			arm_goal += angles.x + clear_tool
 			elbow_goal += angles.y
 		if crouched and not reaching:
 			arm_goal += 0.48
@@ -429,6 +449,10 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			# thigh passes under the hand. Raised climbing arms retain their plant.
 			var clearance := 1.0 if climbing else smoothstep(0.0, 0.4, stride)
 			elbow_goal += 0.20 * clearance * (1.0 - smoothstep(0.25, 0.8, arm_goal))
+		if low_pose and not reaching:
+			var kneel := posture_path.knees-posture_path.prone
+			arm_goal = lerpf(arm_goal,1.38,kneel)
+			elbow_goal = lerpf(elbow_goal,.67,kneel)
 		# Track the short contact frame without filtering the elbow's downstroke away.
 		var arm_blend := 1.0 if tool_hand and actor.equipment.presentation.strike_time > 0.0 and not prone else blend
 		shoulder.rotation.x = lerpf(shoulder.rotation.x, arm_goal, arm_blend)
@@ -444,6 +468,16 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 		else:
 			shoulder.rotation.z = lerpf(shoulder.rotation.z, arm_roll, blend)
 			forearm.rotation.x = lerpf(forearm.rotation.x, elbow_goal, arm_blend)
+		if low_pose and posture_path.knees>.0 and not reaching:
+			# At the low point the open wrist settles on the deck. Alternate
+			# a short unloaded return on the opposite arm during crawl.
+			var y := .046+.069*maxf(0.,-wave)*low_stride
+			var length: float = hand.get_parent().position.length()
+			var hinge: Basis = forearm.get_parent().global_basis
+			var axis := Vector2(hinge.y.y,hinge.z.y)
+			var drop := actor.to_local(forearm.global_position).y-y
+			var bend := acos(clampf(drop/maxf(.001,length*axis.length()),-1.,1.)) + axis.angle()
+			forearm.rotation.x = lerpf(forearm.rotation.x,maxf(.1,bend),posture_path.knees)
 		var wrist_goal := standing_wrist(limb.side) if resting else resting_wrist(limb.side)
 		if prone:
 			wrist_goal = Basis(Vector3.RIGHT, -0.08) * Basis(Vector3.UP, PI)
@@ -456,8 +490,13 @@ func animate(delta: float, holding: bool, manipulating: bool) -> void:
 			if reaching:
 				wrist_goal = Basis(Vector3.RIGHT, actor.equipment.presentation.hammer_angles(true).z) * occupied_wrist() if tool_hand else Basis.IDENTITY
 		hand.quaternion = hand.quaternion.slerp(wrist_goal.get_rotation_quaternion(), arm_blend)
+		if low_pose and not reaching and posture_path.knees>0.:
+			var palm := actor.global_basis*Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP)
+			hand.global_basis = hand.global_basis.orthonormalized().slerp(palm,smoothstep(.2,.82,posture_path.knees))
 		var item := actor.equipment.held_item()
 		EquipmentGrip.pose_hand(hand, item.definition.grip if tool_hand and item != null else null)
+		if low_pose and not reaching:
+			rest_thumb(hand,posture_path.knees)
 
 	if stepping:
 		_steps.place(self, core, limbs)
@@ -483,18 +522,8 @@ func prone_tool_basis(aim_blend: float) -> Basis:
 	var aim_basis := Basis.looking_at(direction, actor.global_basis.x.cross(direction))
 	return carry_basis.slerp(aim_basis, aim_blend)
 
-func keep_crawl_sole_clear(shin: Node3D, foot: Node3D) -> void:
-	# Account for the heel and toe of the Wayfarer sole while the body
-	# rotates between crouch and prone. Flex the knee without shifting the
-	# entire rig or altering the foot's current angle relative to the floor.
-	var bottom := minf(foot.to_global(Vector3(0, -0.09, -0.187)).y,
-		foot.to_global(Vector3(0, -0.09, 0.071)).y)
-	var deficit := actor.global_position.y - bottom
-	if deficit > 0.0:
-		var leverage := maxf(0.15, shin.global_basis.z.y * (foot.get_parent() as Node3D).position.length())
-		var bend := minf(0.30, deficit / leverage)
-		shin.rotation.x -= bend
-		foot.rotation.x += bend
+func resting_idle(movement: float,holding: bool,manipulating: bool) -> bool:
+	return actor.is_on_floor() and movement<.02 and not actor.physical_grip.active and not holding and not manipulating
 
 func short_ledge_arm_pose(shoulder: Node3D, forearm: Node3D, side: float) -> Vector2:
 	# Fit the shoulder/elbow hinges in their shared pitch plane. The pose track
@@ -515,7 +544,7 @@ func update_display_item(item: InteractableObject) -> void:
 		clear_display_item()
 		displayed_item = item
 		if is_instance_valid(item):
-			var socket := right_grip()
+			var socket := actor.equipment.transfer_socket(self)
 			for child in WorkshopEquipmentVisual.model_meshes(item):
 				var source := child as MeshInstance3D
 				original_layers[source] = source.layers
@@ -528,11 +557,13 @@ func update_display_item(item: InteractableObject) -> void:
 				display_meshes[source] = display
 	if not is_instance_valid(item):
 		return
+	var active_socket := actor.equipment.transfer_socket(self)
 	var handle := WorkshopEquipmentVisual.grip_center(item)
 	for source: MeshInstance3D in display_meshes:
 		if not is_instance_valid(source):
 			continue
 		var display: MeshInstance3D = display_meshes[source]
+		if display.get_parent()!=active_socket: display.reparent(active_socket,false)
 		var alignment := WorkshopEquipmentVisual.grip_basis(item)
 		var model_pose := item.global_transform.affine_inverse() * source.global_transform
 		model_pose.origin -= handle
@@ -605,3 +636,88 @@ func aim_link(link: Node3D, child: Node3D, destination: Vector3) -> void:
 	var to := link.global_position.direction_to(destination)
 	if not from.is_zero_approx() and not to.is_zero_approx():
 		link.global_basis = Basis(Quaternion(from, to)) * link.global_basis
+
+func resolve_arms(holding: bool,gripping: bool,delta: float) -> void:
+	owners.begin()
+	var upright := actor.locomotion.posture==OtisLocomotion.Posture.STANDING
+	var carrying := actor.placement.is_active()
+	var climbing := actor.locomotion.climbing
+	var resting := actor.velocity.length()<.06
+	for limb in limbs:
+		var joint: Node3D = limb.hand
+		owners.request(joint,&"idle" if resting else &"swing")
+		if actor.locomotion.posture==OtisLocomotion.Posture.PRONE:
+			owners.request(joint,&"crawl",joint.global_position)
+		if carrying: owners.request(joint,&"reach",joint.global_position)
+		if limb.side>0 and holding: owners.request(joint,&"equipment",joint.global_position)
+		if gripping: owners.request(joint,&"grip",actor.physical_grip.hand_point(limb.side))
+		if climbing: owners.request(joint,&"climb",joint.global_position)
+	var available := not (gripping or carrying or climbing or actor.vehicle_seated)
+	var draw: Dictionary = {}
+	if available:
+		draw = actor.equipment.transfer_pose(self)
+	var free := available and upright and not holding and not actor.tool_aiming
+	if draw.is_empty() or draw.index!=passive.index:
+		_leaving_rest = passive.weight if free else 0.
+	passive.update(actor,limbs[passive.index],free and draw.is_empty(),delta)
+	if draw.is_empty():
+		if free and passive.weight>0. and owners.request(limbs[passive.index].hand,&"contact",passive.target):
+			reach_arm(limbs[passive.index],passive.wrist,smoothstep(0.,1.,passive.weight))
+			rest_thumb(limbs[passive.index].hand,passive.weight)
+		return
+	var twist := clampf(draw.get("twist",0.),-.38,.38)*float(draw.weight)
+	if not is_zero_approx(twist):
+		# Rotate the upper body around the waist. Both hip datums and the
+		# thigh holster stay on the lower side of that joint.
+		_pre_grip_bases[core] = core.basis
+		core.rotation.y += twist
+		var counter: Basis = core.basis.inverse()*_pre_grip_bases[core]
+		for limb in limbs:
+			var hip: Node3D = limb.thigh.get_parent()
+			_waist_mounts[hip] = hip.transform
+			hip.transform = Transform3D(counter,Vector3.ZERO)*hip.transform
+		draw = actor.equipment.transfer_pose(self)
+	for request: Dictionary in [draw,draw.get("second",{})]:
+		if request.is_empty(): continue
+		var limb := limbs[request.index]
+		var alignment: Node3D = limb.hand.get_node("ToolAlignment")
+		var target: Transform3D = request.target * alignment.transform.affine_inverse()
+		if owners.request(limb.hand,&"draw",request.target.origin):
+			var blend: float = request.weight
+			if request.index==passive.index and _leaving_rest>0.:
+				target = passive.wrist.interpolate_with(target,blend)
+				blend = lerpf(_leaving_rest,1.,blend)
+				if request.weight>=.99: _leaving_rest = 0.
+			reach_arm(limb,target,blend)
+			if request.has("grip"): EquipmentGrip.pose_hand(limb.hand,request.grip)
+
+func reach_arm(limb: Dictionary,wrist: Transform3D,weight: float) -> void:
+	var upper: Node3D = limb.shoulder
+	var lower: Node3D = limb.forearm
+	var hand: Node3D = limb.hand
+	var origin := upper.global_position
+	var axis := origin.direction_to(wrist.origin)
+	if axis.is_zero_approx() or weight<=0.: return
+	var first := origin.distance_to(lower.global_position)
+	var second := lower.global_position.distance_to(hand.global_position)
+	var distance := clampf(origin.distance_to(wrist.origin),absf(first-second)+.001,first+second-.0001)
+	var along := (first*first+distance*distance-second*second)/(2.*distance)
+	var bend := actor.global_basis * Vector3(limb.side*.8,-.64,.68)
+	var pole := bend.slide(axis)
+	if pole.length_squared()<.001: pole = actor.global_basis.z.slide(axis)
+	var elbow := origin + axis*along + pole.normalized()*sqrt(maxf(0,first*first-along*along))
+	for node: Node3D in [upper,lower,hand]: _pre_grip_bases[node] = node.basis
+	aim_link(upper,lower,elbow)
+	aim_link(lower,hand,origin+axis*distance)
+	hand.global_basis = wrist.basis.orthonormalized()
+	if weight<1.:
+		for node: Node3D in [upper,lower,hand]:
+			var base: Basis = _pre_grip_bases[node]
+			node.basis = base.orthonormalized().slerp(node.basis.orthonormalized(),weight).orthonormalized()
+
+func rest_thumb(hand: Node3D,amount: float) -> void:
+	# Open the thumb beside the fingers instead of putting the entire
+	# weight of the visual contact on the folded thumb tip.
+	var tip: Node3D = hand.get_node("ThumbTip")
+	tip.position.z += amount*.013
+	tip.rotation.x -= amount*.32

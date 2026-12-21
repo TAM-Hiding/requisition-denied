@@ -8,6 +8,7 @@ var oem_pose := 0.0
 var pose_goal := 0.0
 var handedness := 0
 ## Mechanical selector on a control cluster. Propulsion requests never persist.
+var pilot_steering := -1 # Unset chooses the default for the current build.
 var parking_brake := false
 var park_on_commission := true
 var wheel_radius := 0.0
