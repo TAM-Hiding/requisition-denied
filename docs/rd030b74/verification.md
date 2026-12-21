@@ -32,7 +32,7 @@ The old carrier checkpoint completed its first draw in 40 physics ticks, stow in
 
 ## Three-machine headless profile
 
-The profile and rendered samples predate the [slab depth correction](floor.md). The short jobs, timing table and floor matrix include the correction.
+The profile and rendered samples predate the [slab depth correction](floor.md). The timing table and floor matrix include the initial 0.80 m correction. Both short jobs and the complete 23-tick route also passed at 0.90 m.
 
 Run `tests/fixtures/rd030b74/profile.gd` by absolute path against both imported checkouts with the same executable, separate temporary XDG_DATA_HOME and `--headless --fixed-fps` set to 30, 60 or 120. Three catalog builds (10, 4, 15) share the hall. One machine drives and brakes twice while the others are parked. The observer is off. After warmup the fixture measures 240 physics intervals at 60 Hz. No other pilot or independent remote actor is simulated.
 

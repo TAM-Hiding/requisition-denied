@@ -56,7 +56,7 @@ func build_shell() -> void:
 	# A thin, hall-sized box can return the underside for a loaded sole.
 	# Give Jolt room for its convex margin below the unchanged y=0 datum.
 	# Keep one finite shape without tile edges or a second support plane.
-	const SLAB_DEPTH := 0.80
+	const SLAB_DEPTH := 0.90
 	var slab := box($Shell, "SlabCollider", Vector3(width, SLAB_DEPTH, depth), Vector3(0, -SLAB_DEPTH / 2, depth / 2), null, true)
 	slab.set_meta(&"layout_support", true)
 	slab.set_meta(PhysicalContactSound.MATERIAL, &"concrete")
