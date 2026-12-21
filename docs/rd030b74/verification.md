@@ -11,12 +11,12 @@ The matched long replay uses the test-only patch in [PR #52](https://github.com/
 | W+A ticks | Parent | Candidate | Candidate net displacement | J gap | Reverse |
 |---:|---|---|---:|---:|---:|
 | 5 | Missed grip | Missed grip | — | — | — |
-| 8 | Missed grip | Missed grip | — | — | — |
+| 8 | Missed grip | No bolt | — | — | — |
 | 11 | No bolt | No bolt | — | — | — |
 | 16 | No bolt | No bolt | — | — | — |
-| 20 | Passed | Passed | 7.700 m | 13.2 mm | 284 mm |
-| 23 | Passed | Passed | 7.713 m | 8.3 mm | 272 mm |
-| 25 | Passed | Passed | 7.725 m | 14.2 mm | 261 mm |
+| 20 | Passed | Passed | 7.701 m | 13.7 mm | 284 mm |
+| 23 | Passed | Passed | 7.713 m | 8.4 mm | 272 mm |
+| 25 | Passed | Passed | 7.725 m | 14.3 mm | 261 mm |
 
 All three successful routes retained the support grip until the shot. A blocked second trigger left 19 rounds. Both endpoints, the same fastener after release and reverse, then removal and return of the original round were checked. The angle can rest on the shelf even after removal. The long approach remains sensitive to the lateral correction. The 23-tick positive regression is in CI. To repeat another duration in an imported checkout, substitute its tick count below. The four failed timing probes deliberately return a failing exit code.
 
@@ -31,6 +31,8 @@ A hotkey first checks the current mount and the loaded motor budget. The dry run
 The old carrier checkpoint completed its first draw in 40 physics ticks, stow in 10 and redraw in 35. The original checkpoint used immediate socket transfer. All three new reaches observed one ownership change and exclusive custody throughout. Insufficient standby power rejected the first request. The restored magazine, removal mode and grade survived. The one-arm test built a 119 kg machine, jogged the installed arm and walked 449 mm horizontally in 1.5 s. Removing supply cleared the pilot and all outstanding arm claims.
 
 ## Three-machine headless profile
+
+The profile and rendered samples predate the [slab depth correction](floor.md). The short jobs, timing table and floor matrix include the correction.
 
 Run `tests/fixtures/rd030b74/profile.gd` by absolute path against both imported checkouts with the same executable, separate temporary XDG_DATA_HOME and `--headless --fixed-fps` set to 30, 60 or 120. Three catalog builds (10, 4, 15) share the hall. One machine drives and brakes twice while the others are parked. The observer is off. After warmup the fixture measures 240 physics intervals at 60 Hz. No other pilot or independent remote actor is simulated.
 

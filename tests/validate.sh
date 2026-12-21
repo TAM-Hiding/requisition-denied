@@ -243,3 +243,4 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/st
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/hall.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/floor.gd -- bay-level bay-kick70 bay-kick120
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd -- 23
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd -- 23 delayed-contact
