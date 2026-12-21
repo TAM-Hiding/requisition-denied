@@ -483,7 +483,9 @@ func readout() -> String:
 				text += " · #%d %s" % [i+1, "%.0f N" % other.load_n if other.held else "reach"]
 	text += " · %.0f W" % _draw_w
 	if _supply < .999: text += " · Limited %.0f%%" % (100. * _supply)
-	if _has_legs: text += "\n"+optics.world.robotics.gait.status
+	if _has_legs:
+		text += "\n"+optics.world.robotics.gait.status
+		if optics.precision_walk: text += " · Precision walk (Shift+Y)"
 	var detail := "7/8 Shoulder swing · 9/0 Wrist swing · -/= Roll" if engineering else tool.readout(self)
 	if engineering and _has_legs:
 		detail = "P Cycle legs · "+detail if not _leg else "Leg %d · P Next · J/L Hip · I/K Knee · U/O Ankle · 7/8 Roll · 9/0 Yaw · -/= Ankle roll" % [_leg_list.find(_leg)+1]

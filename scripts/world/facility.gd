@@ -711,9 +711,6 @@ func build_ram_pillar(dark: Material, amber: Material) -> void:
 	ram_session.active_changed.connect($InteractionUI.set_terminal_active)
 
 func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector3, revision_ii := false) -> FasteningTool:
-	var dark := FacilityPalette.get_surface("graphite")
-	var amber := FacilityPalette.get_surface("yellow")
-	var steel := FacilityPalette.get_surface("machined")
 	var tool := FasteningTool.new()
 	tool.name = node_name
 	tool.system = fastening
@@ -726,23 +723,8 @@ func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector
 	tool.definition.description = "An industrial two-mode fastening tool. R controls removal mode. Hold RMB for sighting."
 	tool.position = at
 	parent.add_child(tool)
-	var housing := box(tool, "Housing", Vector3(0.15, 0.115, 0.23), Vector3(0, 0.04, 0.045),
-		material(Color("#b51e3b")) if revision_ii else dark)
-	if revision_ii:
-		var model := housing.get_child(0) as MeshInstance3D
-		model.mesh = revision_housing()
-		for mark in [-0.008, 0.008]:
-			box(tool, "RevisionInlay", Vector3(0.006, 0.002, 0.029),
-				Vector3(mark, 0.098, 0.086), material(Color("#eed3aa")))
-	box(tool, "Barrel", Vector3(0.069, 0.070, 0.14), Vector3(0, 0.042, -0.12), steel)
-	box(tool, "Grip", Vector3(0.038, 0.145, 0.044), Vector3(0, -0.035, 0.10), dark)
-	box(tool, "TriggerPaddle", Vector3(0.014, 0.026, 0.016), Vector3(0, -0.028, 0.071), steel)
-	box(tool, "Magazine", Vector3(0.11, 0.073, 0.12), Vector3(0, -0.055, -0.005), steel)
-	box(tool, "Identification", Vector3(0.152, 0.026, 0.08), Vector3(0, 0.041, 0.042), amber)
-	tool.indicator = material(Color("83d6a8"), true)
-	box(tool, "Status", Vector3(0.020, 0.010, 0.034), Vector3(0.043, 0.101, 0.085), tool.indicator)
-	build_uni_bolt_sights(tool, dark, steel)
-	add_shape(tool, Vector3(0.155, 0.236, 0.39), Vector3(0, 0.008, -0.015))
+	build_uni_visuals(tool,revision_ii)
+	add_shape(tool,FasteningTool.ENVELOPE,FasteningTool.CENTER)
 	var tool_shape := tool.get_child(tool.get_child_count() - 1) as CollisionShape3D
 	tool_shape.name = "CollisionShape3D"
 	var tool_profile := HeldItemProfile.new()
@@ -756,6 +738,28 @@ func make_uni_bolt(id: StringName, node_name: String, parent: Node3D, at: Vector
 	tool.configure_removal(controls.removal_behavior, controls.removal_seconds)
 	tool.replenish()
 	return tool
+
+# The assembly and catalog turntable share the same model. Previewing
+# never enters a physics space or creates live rounds.
+func build_uni_visuals(tool: FasteningTool,revision_ii: bool) -> void:
+	var dark := FacilityPalette.get_surface("graphite")
+	var amber := FacilityPalette.get_surface("yellow")
+	var steel := FacilityPalette.get_surface("machined")
+	var housing := box(tool,"Housing",Vector3(.119,.087,.181),Vector3(0,.020,.062),
+		material(Color("#b51e3b")) if revision_ii else dark)
+	var shell := housing.get_child(0) as MeshInstance3D
+	shell.mesh = revision_housing()
+	shell.scale = Vector3(.793,.756,.787)
+	if revision_ii:
+		for mark in [-.006,.006]:
+			box(tool,"RevisionInlay",Vector3(.004,.002,.024),Vector3(mark,.064,.086),material(Color("eed3aa")))
+	box(tool,"Grip",Vector3(.038,.099,.044),Vector3(0,-.057,.10),dark)
+	box(tool,"TriggerPaddle",Vector3(.014,.018,.013),Vector3(0,-.034,.071),steel)
+	box(tool,"Identification",Vector3(.120,.016,.065),Vector3(0,.029,.059),amber)
+	tool.indicator = material(Color("83d6a8"),true)
+	box(tool,"Status",Vector3(.016,.005,.023),Vector3(.035,.065,.085),tool.indicator)
+	tool.fit_driver()
+	build_uni_bolt_sights(tool,dark,steel)
 
 func revision_housing() -> ArrayMesh:
 	# Chamfered cross section with an inset edge band at both ends.
@@ -788,10 +792,10 @@ func revision_housing() -> ArrayMesh:
 func build_uni_bolt_sights(tool: FasteningTool, dark: Material, steel: Material) -> void:
 	var insert := material(Color("78be8e"), true)
 	insert.emission_energy_multiplier = 0.40
-	box(tool, "ForkBase", Vector3(0.064, 0.012, 0.035), Vector3(0, 0.081, -0.161), steel)
+	box(tool, "ForkBase", Vector3(.050,.006,.023), Vector3(0,.064,-.064), steel)
 	for side in [-1, 1]:
-		box(tool, "ForkEar", Vector3(0.016, 0.038, 0.033), Vector3(side * 0.024, 0.101, -0.161), dark)
-		box(tool, "ForkInsert", Vector3(0.003, 0.008, 0.018), Vector3(side * 0.015, 0.111, -0.161), insert)
+		box(tool, "ForkEar", Vector3(.011,.015,.023), Vector3(side*.018,.070,-.064), dark)
+		box(tool, "ForkInsert", Vector3(.003,.006,.014), Vector3(side*.012,.073,-.064), insert)
 	var tip := FasteningTool.REAR_SIGHT_TIP
 	box(tool, "RearProng", Vector3(0.009, 0.010, 0.017), tip - Vector3.UP * 0.008, dark)
 	box(tool, "RearProngTip", Vector3(0.007, 0.004, 0.012), tip - Vector3.UP * 0.002, insert)

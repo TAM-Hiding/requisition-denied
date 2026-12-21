@@ -11,6 +11,7 @@ var residual := 0. # right-positive, radians
 var command := 0.
 var reason := ""
 var _pending := 0.
+var _mouse_rate := 0.
 var _turning := false
 var _coast := 0.
 var _forward := Vector3.ZERO
@@ -25,6 +26,9 @@ static func bind_key(key: Key) -> void:
 	InputMap.action_erase_events(ACTION)
 	InputMap.action_add_event(ACTION,binding)
 
+func is_locked() -> bool:
+	return mode==LOCKED
+
 func label() -> String:
 	return MODES[mode]
 
@@ -33,7 +37,12 @@ func begin(machine: Dictionary) -> void:
 	_quarters = machine.cluster.forward_quarters
 	mode = machine.cluster.pilot_steering
 	if mode<0:
-		mode = FOLLOW if machine.wheels.is_empty() and _walker(machine) else INDEPENDENT
+		mode = LOCKED if machine.wheels.is_empty() and _walker(machine) else INDEPENDENT
+
+func reset(pilot: OemPilot) -> void:
+	pilot.control.pilot_steering = -1
+	begin(pilot.optics.world.machines.describe(pilot.control))
+	pilot.notify("Default steering · "+label())
 
 func cycle(pilot: OemPilot) -> void:
 	cancel()
@@ -45,6 +54,7 @@ func cancel() -> void:
 	command = 0.
 	residual = 0.
 	_pending = 0.
+	_mouse_rate = 0.
 	_turning = false
 	_coast = 0.
 	_forward = Vector3.ZERO
@@ -116,12 +126,20 @@ func update(view: OemOptics,machine: Dictionary,delta: float) -> void:
 	if _turning or _coast>0.:
 		residual -= change
 	var fresh := not is_zero_approx(_pending)
+	var direct: bool = is_locked() and machine.wheels.is_empty() and not view.precision_walk
+	# Actual mouse velocity helps track a continuous drag while the frame
+	# is still accelerating. Decay it on release, never queue a turn.
+	var rate := clampf(_pending / delta,-4.,4.) if delta>0. else 0.
+	_mouse_rate = lerpf(_mouse_rate,rate,minf(1.,delta*30.))
 	residual = wrapf(residual+_pending,-PI,PI)
 	if is_equal_approx(absf(residual),PI) and _pending>0.: residual = PI
 	_pending = 0.
 	if fresh:
 		reason = ""
 		_turning = _turning or absf(residual) >= (ENTER if mode==FOLLOW else .002)
+	# Reacquire a coasting frame only outside the settling band, so the
+	# feedback loop cannot chatter against static friction at rest.
+	if direct and _coast>0. and absf(residual)>.012: _turning = true
 	if _turning:
 		reason = _blocked(view,machine)
 		if not reason.is_empty():
@@ -131,6 +149,7 @@ func update(view: OemOptics,machine: Dictionary,delta: float) -> void:
 			_sight = Vector3.ZERO
 			return
 		var tolerance := EXIT if mode==FOLLOW else .002
+		if direct and not fresh: tolerance = .005
 		_turning = absf(residual)>tolerance
 		_coast = .6
 	if not _turning and _coast<=0.:
@@ -145,7 +164,13 @@ func update(view: OemOptics,machine: Dictionary,delta: float) -> void:
 	view._yaw_target = atan2(-local.x,-local.z)
 	view._pitch_target = clampf(asin(clampf(local.y,-1.,1.)),-view.PITCH,view.PITCH)
 	var goal := clampf(residual*2.5,-.85,.85) if _turning else 0.
-	command = move_toward(command,goal,3.*delta)
+	if direct:
+		# Feed the measured heading error and spin into the normal feet.
+		# Saturation leaves acceleration and traction limits to the gait.
+		var spin: float = -machine.root.angular_velocity.y
+		command = clampf(4.*residual+(_mouse_rate*1.45-spin)*.25,-1.,1.) if _turning else 0.
+	else:
+		command = move_toward(command,goal,3.*delta)
 	_coast = maxf(0.,_coast-delta)
 	if absf(command)>.005 and signf(command)*change < delta*minf(.012,absf(command)*.15):
 		_stalled += delta

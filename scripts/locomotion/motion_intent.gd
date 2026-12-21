@@ -25,3 +25,13 @@ static func approach(current: Vector2,target: Vector2,delta_speed: float) -> Vec
 
 static func advance_step(phase: float,travel: float,stride: float) -> float:
 	return fposmod(phase+travel/stride,1.) if stride>0. else phase
+
+static func speed(tuning: LocomotionTuning,base: float,sprinting: bool,low: bool,walk_load := 1.,sprint_load := 1.) -> float:
+	var multiplier := tuning.sprint_multiplier*sprint_load if sprinting else walk_load
+	return base * multiplier * (tuning.crouch_multiplier if low else 1.)
+
+static func stride_length(speed_mps: float,lateral: float) -> float:
+	return (lerpf(.82,1.88,smoothstep(0.,4.,speed_mps)) + .34*smoothstep(4.,6.4,speed_mps)) * (1.-.25*lateral)
+
+static func planar(velocity: Vector3,direction: Vector3,target_speed: float,change: float) -> Vector2:
+	return approach(Vector2(velocity.x,velocity.z),Vector2(direction.x,direction.z)*target_speed,change)

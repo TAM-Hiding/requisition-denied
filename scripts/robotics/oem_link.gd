@@ -10,6 +10,7 @@ var commanded_w := 0.
 var solver: PhysicsBody3D
 var socket: Transform3D
 var rate := 3.
+var response := 6.
 var hold_nm := 0.
 
 func _ready() -> void:
@@ -54,7 +55,7 @@ func servo(parent: PhysicsBody3D,target: float,torque: float,delta: float,scale:
 	var speed := rate*scale if scale>0 else 1.0
 	var error := deg_to_rad(clampf(target,range_deg.x,range_deg.y)-angle)
 	if hold_nm>0.: speed = minf(speed,watts/hold_nm)
-	var command := clampf(error*6.0,-speed,speed)
+	var command := clampf(error*response,-speed,speed)
 	# A braked leg is a passive, torque-limited stop. Chasing the
 	# remembered angle when the ground deflects a sole feeds work back
 	# into the standing linkage every frame, even with an empty pack.
@@ -152,7 +153,7 @@ func leg_servo(target: Basis,torque: float,scale: float,watts: float,ratio := Ve
 	var live := ((solver.global_basis*socket.basis).inverse()*global_basis).orthonormalized()
 	var q := (target.inverse()*live).get_rotation_quaternion()
 	if q.w<0.: q = -q
-	var omega := (Vector3(q.x,q.y,q.z)*12.).limit_length(rate*scale)
+	var omega := (Vector3(q.x,q.y,q.z)*(2.*response)).limit_length(rate*scale)
 	# Leg transmissions share the available power between the three
 	# rotating axes. At rest the motor becomes a limited passive brake.
 	if watts<=0.:

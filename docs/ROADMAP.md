@@ -1,5 +1,7 @@
 # Requisition Denied development roadmap
 
+2026-12-20 · [B.7.5 frame controls, OEM previews and measured parity gaps](rd030b75/README.md)
+
 2026-12-20 · [B.7.4 embodiment, contact traces and native checks](rd030b74/README.md)
 
 2026-12-20 · [B.7.3 walking work bay and verification](rd030b73/README.md) · [B.7.4 through E follow-ups](rd030b73/backlog.md)

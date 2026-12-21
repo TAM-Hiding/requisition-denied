@@ -4,8 +4,12 @@ extends InteractableObject
 const CAPACITY := 20
 const RANGE := 3.0
 const HANDLE_CENTER := Vector3(0, -0.054, 0.10)
-const MUZZLE := Vector3(0, 0.042, -0.19)
-const REAR_SIGHT_TIP := Vector3(0, 0.105, 0.115)
+# The handle and its UD-1 seating face stay put. The casing shortens
+# forward of the grip, keeping an unchanged centerline for the driver.
+const ENVELOPE := Vector3(.124,.189,.312)
+const CENTER := Vector3(0,-.0155,.024)
+const MUZZLE := Vector3(0,.042,-.126)
+const REAR_SIGHT_TIP := Vector3(0,.071,.115)
 const GRADES: Array[FastenerGrade] = [
 	preload("res://data/fasteners/standard.tres"),
 	preload("res://data/fasteners/grade_8.tres"),
@@ -54,6 +58,58 @@ var grade_index := 0
 var rounds: Array[InstalledFastener] = []
 var recovered: Array[InstalledFastener] = []
 var indicator: StandardMaterial3D
+var _sleeve: Node3D
+var _driver: Node3D
+var _spin := 0
+var _elapsed := 0.
+
+func refuse() -> void:
+	FacilitySound.play(self,&"denied")
+
+func fit_driver() -> void:
+	var model := preload("res://scripts/fastening/driver_skin.gd").new()
+	_sleeve = model.sleeve(self)
+	_driver = model.driver(self)
+	model.shell(self)
+	set_physics_process(false)
+
+func _cycle(direction: int,point: Vector3,anchored := false) -> void:
+	var cue := &"uni_remove" if direction<0 else (&"uni_anchor" if anchored else &"uni_install")
+	FacilitySound.play(self,cue,.82,point)
+	if not _sleeve: return
+	_spin = direction
+	_elapsed = 0.
+	set_physics_process(true)
+
+func _notification(what: int) -> void:
+	# Inventory takes the body out of processing before rebuilding its
+	# display copy. A partial stroke must not reappear on a later draw.
+	if what==NOTIFICATION_DISABLED and _spin:
+		_rest()
+
+func _rest() -> void:
+	_spin = 0
+	_driver.rotation.z = 0.
+	_sleeve.position = MUZZLE
+	set_physics_process(false)
+
+func _physics_process(delta: float) -> void:
+	if not _spin: return
+	var previous := _elapsed
+	_elapsed += delta
+	# One stroke per physical driver. A subsequent accepted action replaces
+	# the tail of the previous one. No timers, independent shots or tweens.
+	var squeeze := smoothstep(0.,.045,_elapsed)
+	var release := smoothstep(.176,.28,_elapsed)
+	var chatter := sin(TAU*21.*_elapsed)*.0016 if _elapsed>.045 and _elapsed<.176 else 0.
+	_sleeve.position = MUZZLE+Vector3.BACK*(.012*squeeze*(1.-release)+chatter)
+	_driver.rotation.z = _spin*TAU*3.*smoothstep(.024,.21,_elapsed)
+	for hit in [.055,.102,.149]:
+		if previous<hit and _elapsed>=hit:
+			FacilitySound.play(self,&"wrench_engage" if hit==.102 else &"wrench_tick",.44)
+	if previous<.176 and _elapsed>=.176:
+		FacilitySound.play(self,&"bolt_out" if _spin<0 else &"wrench_snap",.48)
+	if _elapsed>=.28: _rest()
 
 ## Both operators resolve the same input map. A physical jaw queues the
 ## command for the next physics tick, where it rechecks the grip and ray.
@@ -151,6 +207,8 @@ func feedback_ray(origin: Vector3, direction: Vector3, actor: PhysicsBody3D) -> 
 			"a":bolt.a,"b":bolt.b,"issue":"","bolt":bolt,"point":bolt.head(),
 		}
 	var feedback := system.probe(origin,direction,RANGE,actor)
+	if feedback.has("gap") and feedback.gap > FasteningSystem.MAX_GAP:
+		feedback.issue = "GAP %.1f mm / %.0f mm max · mate faces first" % [feedback.gap*1000.,FasteningSystem.MAX_GAP*1000.]
 	if feedback.issue.is_empty():
 		feedback.structural = system.anchored(system.physics_root(feedback.a)) or system.anchored(system.physics_root(feedback.b))
 	return feedback
@@ -158,7 +216,7 @@ func feedback_ray(origin: Vector3, direction: Vector3, actor: PhysicsBody3D) -> 
 func use(camera: Camera3D, actor: PhysicsBody3D) -> String:
 	var ray := aim_ray(camera, actor)
 	if not ray.issue.is_empty():
-		FacilitySound.play(self,&"denied")
+		refuse()
 		return ray.issue
 	return fire_ray(ray.origin,ray.direction,actor)
 
@@ -169,10 +227,11 @@ func fire_ray(origin: Vector3, direction: Vector3, actor: PhysicsBody3D) -> Stri
 		system.reconcile()
 		var target := system.target_bolt(origin, direction, RANGE, actor)
 		if target != null and not system.assembly_available(target.a):
-			FacilitySound.play(self,&"denied")
+			refuse()
 			return "PLACE ASSEMBLY BEFORE REMOVING FASTENERS"
+		var point := target.head() if target else global_position
 		if not system.remove(target):
-			FacilitySound.play(self,&"denied")
+			refuse()
 			return "NO INTACT FASTENER TARGETED"
 		if target.grade == GRADES[grade_index] and rounds.size() < CAPACITY:
 			rounds.append(target)
@@ -180,7 +239,7 @@ func fire_ray(origin: Vector3, direction: Vector3, actor: PhysicsBody3D) -> Stri
 			recovered.append(target)
 		if removal_behavior == "Timed":
 			removal_remaining = removal_seconds
-		FacilitySound.play(self,&"uni_remove")
+		_cycle(-1,point)
 		return "RECOVERED %s #%d" % [target.grade.title, target.id]
 	if rounds.is_empty():
 		FacilitySound.play(self,&"uni_empty")
@@ -188,14 +247,14 @@ func fire_ray(origin: Vector3, direction: Vector3, actor: PhysicsBody3D) -> Stri
 	var bolt := rounds.back() as InstalledFastener
 	var issue := system.install(bolt, origin, direction, RANGE, actor)
 	if not issue.is_empty():
-		FacilitySound.play(self,&"denied")
+		refuse()
 		return issue
 	rounds.pop_back()
 	var message := "INSTALLED %s #%d" % [bolt.grade.title, bolt.id]
 	if system.last_seating_mm > 0.0 or system.last_seating_degrees > 0.0:
 		message += " · SEATED"
 	var anchored := system.structural_anchor(bolt.a) != null
-	FacilitySound.play(self,&"uni_anchor" if anchored else &"uni_install",1.0,bolt.head())
+	_cycle(1,bolt.head(),anchored)
 	return message + " · STRUCTURALLY ANCHORED" if anchored else message
 
 func hud_text() -> String:

@@ -45,6 +45,21 @@ static func layout(source: ScrapSupply) -> Array[Dictionary]:
 static func bounds() -> AABB:
 	return AABB(Vector3(-.68,0,-STANDOFF-.218),Vector3(1.36,2.1,.828+STANDOFF))
 
+static func sprint_layout(source: ScrapSupply) -> Array[Dictionary]:
+	var plan := layout(source)
+	plan.resize(8)
+	var stock := {}
+	for article in source.oem_catalog + source.vehicle_catalog:
+		stock[article.recipe] = article
+	plan[1].entry = stock.oem_leg_lw2h_left
+	plan[3].entry = stock.oem_leg_lw2h_right
+	plan[5].entry = stock.battery_sprint
+	return plan
+
+static func sprint_order(source: ScrapSupply) -> Dictionary:
+	var bounds_box := AABB(Vector3(-.575,0,-.75),Vector3(1.15,2.1,1.31))
+	return OemPlatform.assemble_plan(source,sprint_layout(source),bounds_box,[PI])
+
 func order(source: ScrapSupply) -> Dictionary:
 	var result := OemPlatform.assemble_plan(source,layout(source),bounds(),[PI/2,-PI/2])
 	if result.ok:

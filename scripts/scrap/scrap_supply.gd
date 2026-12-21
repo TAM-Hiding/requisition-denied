@@ -166,7 +166,7 @@ func plan_pallet(finder: DeliverySearch, entry: Dictionary, quantity: int) -> Ar
 
 func contact_profile(entry: Dictionary) -> Dictionary:
 	if not entry.has("module_kind"):
-		var offset := Vector3(0,.008,-.015) if entry.recipe=="equip_tool" else Vector3.ZERO
+		var offset := FasteningTool.CENTER if entry.recipe=="equip_tool" else Vector3.ZERO
 		return {"bounds":AABB(offset-entry.size*0.5,entry.size),"shapes":entry.shapes}
 	if entry.has("bounds"):
 		return {"bounds":entry.bounds,"shapes":[]}

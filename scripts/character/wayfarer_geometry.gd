@@ -9,7 +9,15 @@ const ServicePrint := preload("res://scripts/character/chassis_service_print.gd"
 var side := 1.0
 static var palette: Dictionary
 
+var _built := false
+
 func _ready() -> void:
+	build_geometry()
+
+# The terminal builds the same shells off-tree, without activating bodies.
+func build_geometry() -> void:
+	if _built: return
+	_built = true
 	if palette.is_empty():
 		var keys := {"ivory": &"ivory", "cream": &"cream", "graphite": &"graphite", "gunmetal": &"slate",
 			"steel": &"machined", "visor": &"plastic", "cyan": &"sky_lens", "yellow": &"yellow", "cast": &"cast", "seal": &"rubber"}

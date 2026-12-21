@@ -3,6 +3,12 @@ extends RefCounted
 ## Contact-limited tread assistance on the actual sole bodies.
 ## The same stance solver handles opposed, radial and asymmetric layouts.
 const Motion := preload("res://scripts/locomotion/motion_intent.gd")
+const TUNING := preload("res://data/locomotion/wayfarer_movement.tres")
+var _transit := false
+var _fast := false
+var _braking := false
+var _brake_grip := 9.5
+var _locked := false
 var status := "Idle"
 var supported := 0
 var capacity_kg := 0.0
@@ -64,6 +70,8 @@ func inherit_contacts(source: OemGait) -> void:
 	_order.assign(source._order)
 
 func reset() -> void:
+	_fast = false
+	_braking = false
 	_catch = null
 	_rearm = .40
 	_release_treads()
@@ -254,6 +262,8 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	for leg: VehicleModule in machine.roles.get(&"leg",[]):
 		if not leg.functional() or leg.global_basis.y.y > -.65: continue
 		var rig: Dictionary = leg.get_meta(&"oem_rig")
+		if rig.family == "LW-2H":
+			rig.precision_walk = not idle and world.optics.pilot.control==machine.cluster and world.optics.precision_walk
 		var foot := world.fastening.physics_root(rig.joints.back()) as RigidBody3D
 		if not foot or foot.freeze or foot == root or foot in feet: continue
 		cadence_scale = minf(cadence_scale,clampf(rig.speed_rad/3.,.80,1.18))
@@ -378,6 +388,31 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		jump = false
 		crouch = false
 		_clear_launch()
+	# The matched pair has two active hip planes and a compatible
+	# gear range. Other cartridges retain their own footwork.
+	var family: String = legs[0].get_meta(&"oem_rig").family
+	# Keep the short release interval in high gear so the feet can brake
+	# the load before the standing controller takes over.
+	var slowing := _fast and _stride>.01
+	_transit = not idle and legs.size()==2 and scale>=.85 and not world.optics.precision_walk \
+		and not world.optics.pilot.steering_constrained() and family in ["LW-2", "LW-2H"] \
+		and (not move.is_zero_approx() or not is_zero_approx(yaw) or slowing)
+	if _transit:
+		for leg in legs:
+			if leg.get_meta(&"oem_rig").family!=family or leg.rated_capacity_kg<m \
+					or absf(forward.dot(leg.global_basis.z))<.85:
+				_transit = false
+				break
+	_fast = _transit and family=="LW-2H"
+	_locked = _transit and world.optics.steering.is_locked() and is_zero_approx(world.optics.pilot.yaw)
+	var release := _fast and move.is_zero_approx() and _stride>.01
+	if release and not _braking:
+		# A short tap can end before the first transfer of weight. A hard
+		# stop on the extended shoe would push the knee past its support.
+		var platform: Vector3 = supports[0].velocity if supported else Vector3.ZERO
+		var approach := (root.linear_velocity-platform).slide(Vector3.UP).length()
+		_brake_grip = lerpf(4.5,9.5,smoothstep(1.5,3.,approach)) if is_zero_approx(yaw) else 9.5
+	_braking = release
 	var step := maxf(move.length() if not blocked else 0.,absf(yaw))
 	var grounded := supported*2>=legs.size()
 	var ready := grounded and balanced and radius>.06
@@ -439,8 +474,10 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	var rate := clampf((low-_height)*7.,-1.9,1.9)
 	_height_rate = move_toward(_height_rate,rate,delta*14.)
 	_height = clampf(_height+_height_rate*delta,0.,.80)
+	if _braking: _drive = Vector2.ZERO
 	_drive = Motion.approach(_drive,move if ready and not blocked else Vector2.ZERO,delta*6.).limit_length()
 	_steer = move_toward(_steer,yaw if ready else 0.,delta*7.)
+	if _locked: _steer = yaw if ready else 0.
 	move = _drive
 	yaw = _steer
 	var desired := (forward*move.y+right*move.x).limit_length(1.)
@@ -463,6 +500,13 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		var travel := absf(progress)*delta
 		var clock := delta*cadence*stride
 		var advance := lerpf(clock,minf(travel,clock*1.15),.24*absf(move.y))
+		if _transit and not desired.is_zero_approx():
+			var speed: float = (root.linear_velocity-supports[0].velocity).slide(Vector3.UP).length()
+			stride = Motion.stride_length(speed,absf(move.x))
+			advance = clampf(speed*delta,cadence*1.1*stride*delta,cadence*1.35*stride*delta)
+			# The loaded high-range linkage cycles at 2.3 Hz. Advance on
+			# measured travel as soon as that exceeds the lead-step rate.
+			if _fast: advance = maxf(speed*delta,stride*delta*2.3)
 		_phase = TAU*Motion.advance_step(_phase/TAU,advance,stride)
 	_catch_step(world,machine,ready and not clash and not crouch and not jump and not winding
 		and _stride<.01 and _height<.01 and _landing==0. and supply>.85,planted,ignore,delta)
@@ -483,7 +527,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		var rig: Dictionary = leg.get_meta(&"oem_rig")
 		if planted.size()>=2 and planted.has(leg):
 			var unload := sin(phase+.20)
-			rig.load_fraction = 1.-(.68 if leg.stage==1 else .48)*_stride*smoothstep(.0,.36,unload)
+			rig.load_fraction = 1.-(.57 if _fast else (.68 if leg.stage==1 else .48))*_stride*smoothstep(.0,.36,unload)
 		# On a nearly horizontal LR-1 upper link, hip rotation produces
 		# clearance. On upright limbs the knee must fold instead.
 		# Long LS-2 steps need a clear fore-aft support lane. Keep
@@ -491,6 +535,9 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		var extension := absf(move.y)*(1.-absf(yaw))*(1.-_height) if leg.stage==2 else 0.
 		var excursion: float = [4. if radial_swing else 2.,19.+6.*extension,12.][leg.stage-1]
 		var flex: float = [.15 if radial_swing else .10,1.60,.55][leg.stage-1]
+		if _fast:
+			excursion = 15.
+			flex = 1.13
 		var sweep := -cos(phase)*stroke*_stride*excursion
 		if leg.stage==1: sweep += (12. if radial_swing else 10.)*lift
 		# Lead the LD-3 hock into swing, counter-rotating its ankle so
@@ -542,6 +589,8 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		# Meter tangential purchase at the sole during loaded travel.
 		var purchase := lerpf(.30,.18,smoothstep(1.,1.35,reach))
 		var friction := .035 + purchase*absf(move.y) if legs.size()==2 else .035
+		if _transit: friction = .035 + .28*absf(move.y)
+		if _fast: friction = .135 if _braking else .06
 		if radial_swing: friction = .06
 		if _treads.friction != friction: _treads.friction = friction
 		for foot in feet:
@@ -600,25 +649,54 @@ func _assist(root: RigidBody3D,supports: Array[Dictionary],m: float,reach: float
 	if _active[0].get_meta(&"oem_rig").get("radial_swing",false): target *= .65
 	var speed := (root.linear_velocity-ground_speed).slide(Vector3.UP)
 	var thrust := ((target-speed)*6. + target*1.5)*m
-	var traction := minf(m*6.5*reserve, watts/maxf(.4,speed.length()))
+	if _transit:
+		# The reach and slowest installed gearbox cap the stock request.
+		# A larger stroke under prolonged load collapsed the loaded knee.
+		var running := boost and _drive.y>.1 and not crouch
+		var base_speed: float = AndroidChassis.NOMINAL[AndroidChassis.Attribute.WALK_MPS]
+		var walk := Motion.speed(TUNING,base_speed,running,crouch)
+		var ceiling := reach*_stride_rate*(.95 if running else .85)
+		var travel := minf(walk,ceiling*(TUNING.crouch_multiplier if crouch else 1.))
+		# Keep headroom for loaded knee travel and touchdown corrections.
+		if _fast: travel = walk*.92
+		target = desired*travel*efficiency
+		var change: float = AndroidChassis.NOMINAL[AndroidChassis.Attribute.ACCELERATION_MPS2]*delta
+		var command := Motion.planar(speed,desired,travel*efficiency,change)
+		var velocity_error := Vector3(command.x,0.,command.y)-speed
+		thrust = ((velocity_error/delta if _fast else velocity_error*10.) + target*1.5)*m
+	var grip := 6.5
+	if _fast: grip = _brake_grip if _braking else 8.55
+	var traction := minf(m*grip*reserve, watts/maxf(.4,speed.length()))
 	# Guard against demanding a lateral impulse the hip gearbox cannot
 	# sustain through the full vertical lever of a single stance leg.
 	if _active.size()==2:
 		var hip := _active[0]
 		var side := hip.global_basis.x.slide(Vector3.UP).normalized()
 		var lateral := side.dot(thrust)
-		var limit := m*1.15*reserve
+		var limit := traction if _fast else m*(1.4 if _transit else 1.15)*reserve
 		thrust += side*(clampf(lateral,-limit,limit)-lateral)
+	# A swinging hip contributes neither traction nor a stabilizing
+	# couple. Budget each loaded drive at its installed torque rating.
+	var moment := 0.
+	if _fast:
+		for part in _active:
+			var rig: Dictionary = part.get_meta(&"oem_rig")
+			if rig.load_fraction>0.: moment += rig.torque_nm
+		traction = minf(traction,moment/maxf(reach,.9)*reserve)
 	thrust = thrust.limit_length(traction)
 	var spin := -yaw*efficiency*(1.4 if boost else 1.)
+	if _locked: spin = -yaw*4.*efficiency
 	if reach>1. and supported:
 		for point in supports:
 			if point.foot is InteractableObject and point.foot.fastened:
 				spin *= .63
 				break
 	var requested_yaw := (spin-root.angular_velocity.y)*m*radius*maxf(radius,.32)*7.
+	if _locked:
+		requested_yaw *= 2.2
 	var yaw_moment := clampf(requested_yaw,-traction*radius,traction*radius)
 	var lever := clampf(reach*.49,.12,.52)
+	if _fast: lever = moment/(m*9.81)
 	var tilt := upright.cross(Vector3.UP)
 	# Contact and hinge reactions can alternate sign every solver tick.
 	# Filter the derivative only at rest, retaining fast stumble recovery.

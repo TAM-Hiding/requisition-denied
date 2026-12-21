@@ -147,7 +147,8 @@ static func validate_latches(rows: Variant, records: Dictionary, joints: Array) 
 		var a: Dictionary = records[row.a]
 		var b: Dictionary = records[row.b]
 		var fits := {"oem_socket_vc":"veh_cluster","oem_socket_bp_1":"veh_battery_1","oem_socket_bp_2":"veh_battery_2","oem_socket_bp_3":"veh_battery_3"}
-		if fits.get(a.definition) != b.definition: return "Wrong module for " + row.a
+		var sprint: bool = a.definition=="oem_socket_bp_2" and b.definition==VehicleCatalog.SPRINT
+		if not sprint and fits.get(a.definition) != b.definition: return "Wrong module for " + row.a
 		var dock: Transform3D = InventoryItem.parse_pose(a.pose)
 		var pack: Transform3D = InventoryItem.parse_pose(b.pose)
 		if (dock * RoboticsService.SEAT).distance_to(pack.origin) > .001 or dock.basis.get_rotation_quaternion().angle_to(pack.basis.get_rotation_quaternion()) > .002:

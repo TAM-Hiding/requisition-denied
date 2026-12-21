@@ -70,7 +70,7 @@ func observe() -> void:
 		for sample in trace.frames: times.append(sample.sampling_us)
 		times.sort()
 		print("Motion sampling µs median ",times[180]," p95 ",times[342])
-	check(trace.latest.mode=="Pilot" and trace.latest.steering=="Follow","Pilot telemetry")
+	check(trace.latest.mode=="Pilot" and trace.latest.steering=="Locked","Pilot telemetry")
 	check(trace.latest.hands.size()==4 and trace.latest.feet.size()==2 and trace.latest.parts.size()>=10,"Real configuration")
 	check(trace.latest.hull.size()>=2 and trace.latest.has("com"),"Actual support hull and COM")
 	for foot in trace.latest.feet:

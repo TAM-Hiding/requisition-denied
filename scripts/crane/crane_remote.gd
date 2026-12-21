@@ -2,6 +2,7 @@ class_name CraneRemote
 extends InteractableObject
 ## A paired handheld device that uses the regular equipment slot and satchel.
 
+const SCALE := .74
 var crane: BridgeCrane
 var _indicator: StandardMaterial3D
 
@@ -15,14 +16,14 @@ func _ready() -> void:
 	definition.equipment_slots = [&"tool"]
 	definition.grip = EquipmentGrip.new()
 	definition.grip.pose = EquipmentGrip.Pose.CARRY
-	definition.grip.center = Vector3(.043,-.009,.040)
-	definition.grip.handle_radii = Vector2(.026,.020)
+	definition.grip.center = Vector3(.043,-.009,.040)*SCALE
+	definition.grip.handle_radii = Vector2(.026,.020)*SCALE
 
 	var envelope := BoxShape3D.new()
-	envelope.size = Vector3(0.125, 0.085, 0.242)
+	envelope.size = Vector3(0.125, 0.085, 0.242)*SCALE
 	var collider := CollisionShape3D.new()
 	collider.name = "CollisionShape3D"
-	collider.position.z = -0.021
+	collider.position.z = -0.021*SCALE
 	collider.shape = envelope
 	add_child(collider)
 	var profile := HeldItemProfile.new()
@@ -31,21 +32,38 @@ func _ready() -> void:
 	profile.anticipation_margin = 0.035
 	definition.held_profile = profile
 
-	var rubber := material(Color("252e34"))
-	var color_coded_case := material(Color("be9446"))
-	var keys := material(Color("3f5258"))
-	box_part("PendantHousing", Vector3(0.104, 0.064, 0.189), Vector3.ZERO, color_coded_case)
-	box_part("Face", Vector3(0.083, 0.007, 0.171), Vector3(0, 0.031, 0), rubber)
-	for side in [-1.0, 1.0]:
-		box_part("Bumper", Vector3(0.012, 0.071, 0.184), Vector3(side * 0.054, 0, 0), rubber)
-		for z in [-0.027, 0.004, 0.035]:
-			box_part("DriveKey", Vector3(0.022, 0.008, 0.019), Vector3(side * 0.018, 0.036, z), keys)
-	box_part("StopButton", Vector3(0.023, 0.012, 0.017), Vector3(0, 0.035, 0.067), material(Color("bc5445")))
-	box_part("Antenna", Vector3(0.016, 0.023, 0.048), Vector3(0.027, 0.008, -0.117), rubber)
-	_indicator = material(Color("71563c"))
-	box_part("LinkIndicator", Vector3(0.039, 0.004, 0.017), Vector3(0, 0.036, -0.064), _indicator)
-	set_link_status(false)
+	build_visuals()
 	super._ready()
+
+func build_visuals() -> void:
+	var keys := material(Color("68787a"))
+	var skin := preload("res://scripts/visual/formed.gd").new()
+	# Protective lips stand proud of the switch and recessed annunciator.
+	skin.round_box(Vector3.ZERO,Vector3(.104,.061,.189),&"yellow",.012)
+	skin.round_box(Vector3(0,0,-.002),Vector3(.106,.004,.187),&"graphite",.0016)
+	skin.round_box(Vector3(0,.030,0),Vector3(.083,.007,.171),&"rubber",.003)
+	for side in [-1.,1.]:
+		skin.round_box(Vector3(side*.054,0,0),Vector3(.013,.071,.184),&"rubber",.006)
+		skin.round_box(Vector3(side*.043,.036,-.060),Vector3(.008,.012,.066),&"machined",.003)
+		for i in 4:
+			skin.block(Vector3(side*.060,-.005,.012+i*.017),Vector3(.004,.046,.007),&"graphite")
+		for z in [-.027,.004,.035]:
+			box_part("DriveKey",Vector3(.023,.007,.019),Vector3(side*.018,.036,z),keys)
+			for angle in [-.6,.6]:
+				var tip := box_part("Direction",Vector3(.010,.001,.002),Vector3(side*.018+angle*.006,.040,z),material(Color("efede3")))
+				tip.rotation.y = side*angle
+	skin.round_box(Vector3(0,.035,-.062),Vector3(.063,.006,.029),&"machined",.002)
+	skin.round_box(Vector3(0,.037,-.062),Vector3(.057,.003,.023),&"graphite",.001)
+	skin.tube(Vector3(0,.033,.067),Vector3(0,.042,.067),.018,&"machined",16,.013)
+	skin.tube(Vector3(.027,.008,-.090),Vector3(.027,.008,-.141),.011,&"rubber",12)
+	skin.tube(Vector3(.027,.008,-.092),Vector3(.027,.008,-.105),.014,&"machined",12)
+	var shell := skin.fit(self,"PendantHousing","oc01_75")
+	shell.scale = Vector3.ONE*SCALE
+	box_part("StopButton",Vector3(.019,.009,.016),Vector3(0,.036,.067),material(Color("bc5445")))
+	_indicator = material(Color("71563c"))
+	for i in 4:
+		box_part("LinkIndicator",Vector3(.008,.002,.009+i*.002),Vector3(-.018+i*.012,.039,-.060-i*.001),_indicator)
+	set_link_status(false)
 
 func in_range(actor: OtisController) -> bool:
 	if not is_instance_valid(crane):
@@ -63,15 +81,16 @@ func set_link_status(linked: bool) -> void:
 	_indicator.emission_enabled = linked
 	_indicator.emission = _indicator.albedo_color
 
-func box_part(label: String, size: Vector3, at: Vector3, surface: Material) -> void:
+func box_part(label: String, size: Vector3, at: Vector3, surface: Material) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
-	mesh.size = size
+	mesh.size = size*SCALE
 	part.mesh = mesh
 	part.material_override = surface
 	part.name = label
-	part.position = at
+	part.position = at*SCALE
 	add_child(part)
+	return part
 
 func material(color: Color) -> StandardMaterial3D:
 	var surface := StandardMaterial3D.new()

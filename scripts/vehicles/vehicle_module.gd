@@ -83,12 +83,28 @@ func configure(entry: Dictionary) -> void:
 			var h := size.y - 0.026
 			var at := Vector3(0,h*0.5+0.008,0)
 			var shell := Vector3(size.x*0.77,h,size.z*0.82)
-			skin.casting(at,shell,&"olive",0.012)
+			var sprint: bool = entry.recipe==VehicleCatalog.SPRINT
+			skin.casting(at,shell,&"teal" if sprint else &"olive",0.012)
 			collider(at,shell)
 			for side: float in [-1,1]:
 				skin.block(Vector3(side*shell.x*0.33,h+0.012,0),Vector3(0.015,0.008,shell.z*0.95),&"graphite")
 				skin.tube(Vector3(side*shell.x*0.30,h+0.016,-shell.z*0.34),Vector3(side*shell.x*0.30,h+0.024,-shell.z*0.34),0.014,&"red" if side>0 else &"cast",12)
-			mark("BP-%s  /  %d Wh" % [VehicleCatalog.STAGES[stage-1],capacity_wh],Vector3(0,h+0.009,0),0.00032*stage)
+			if sprint:
+				# Keep cooling fins and the high-current bus markings inside
+				# the original plate footprint and below the terminal guards.
+				for sign_x: float in [-1.,1.]:
+					skin.block(Vector3(sign_x*shell.x*.507,at.y,0),Vector3(.005,h*.82,shell.z*.86),&"graphite")
+					for i in 12:
+						var vent := Vector3(sign_x*(shell.x*.5+.006),at.y,(i-5.5)*.018)
+						skin.block(vent,Vector3(.008,h*.74,.006),&"machined")
+					skin.block(Vector3(0,h+.009,sign_x*.036),Vector3(.145,.002,.006),&"yellow")
+					for i in 3:
+						var stripe := Vector3((i-1)*.031,at.y,sign_x*(shell.z*.5+.001))
+						skin.block(stripe,Vector3(.016,h*.48,.002),&"yellow",Basis(Vector3.BACK,-.33))
+				mark("BP-II S   7 kW",Vector3(0,h+.010,-.013),.00055)
+				mark("720 Wh",Vector3(0,h+.010,.013),.00059)
+			else:
+				mark("BP-%s  /  %d Wh" % [VehicleCatalog.STAGES[stage-1],capacity_wh],Vector3(0,h+0.009,0),0.00032*stage)
 		&"eye":
 			rated_capacity_kg = 1500.0
 			plate(skin,size.x,size.z)

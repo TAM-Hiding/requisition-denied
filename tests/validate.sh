@@ -244,3 +244,20 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/ha
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/floor.gd -- bay-level bay-kick70 bay-kick120
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd -- 23
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd -- 23 delayed-contact
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/presentation.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/tool.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/browse.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/locked.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/drive.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/pedestal.gd -- 0 stock
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/pedestal.gd -- 0
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/pedestal.gd -- 0
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/pedestal.gd -- 0 mate
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/pedestal.gd -- 0 mate
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_legs.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_power.gd
+PARITY_STRICT=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0 mate
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0 mate

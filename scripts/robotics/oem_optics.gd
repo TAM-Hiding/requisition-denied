@@ -33,6 +33,7 @@ var _external_ready := false
 var shoulder_view := false
 var zoom := 1.0
 var camera_relative := false
+var precision_walk := false
 var _travel_heading := Vector3.ZERO
 var _travel_keys := Vector2.ZERO
 var _intent := preload("res://scripts/locomotion/motion_intent.gd").new()
@@ -323,11 +324,12 @@ func orbit_motion(relative: Vector2) -> void:
 	_orbit_yaw = fposmod(_orbit_yaw-relative.x*actor.mouse_sensitivity,TAU)
 	_orbit_pitch = clampf(_orbit_pitch+relative.y*actor.mouse_sensitivity,-.18,1.2)
 
-## Capture the view heading only on a fresh movement command. Orbit,
-## aim and camera switching cannot redirect an existing held direction.
+## A free orbit, aim or optic switch cannot redirect a held movement.
+## Locked onboard yaw, like Otis, carries an active walk into a turn.
 func motion_intent(machine: Dictionary):
 	var axis := pilot.move
-	if axis != _travel_keys:
+	var follow_turn := steering.is_locked() and not external and absf(steering.command)>.001 and not pilot.steering_constrained()
+	if axis != _travel_keys or follow_turn:
 		_travel_keys = axis
 		_travel_heading = Vector3.ZERO
 		if camera_relative and not axis.is_zero_approx():
@@ -380,6 +382,7 @@ func finish() -> void:
 	zoom = 1.
 	shoulder_view = false
 	camera_relative = false
+	precision_walk = false
 	_connected = false
 	external = false
 	_external_ready = false
@@ -399,6 +402,10 @@ func route(event: InputEvent) -> bool:
 	if not is_instance_valid(selected) or not selected.functional() or not is_instance_valid(control):
 		finish()
 		return true
+	if pilot.control and event is InputEventKey and event.shift_pressed and event.is_action(Steering.ACTION):
+		if event.pressed and not event.echo and not (event.alt_pressed or event.ctrl_pressed or event.meta_pressed):
+			steering.reset(pilot)
+		return true
 	if pilot.control and event.is_action(Steering.ACTION,true):
 		if event.is_action_pressed(Steering.ACTION): steering.cycle(pilot)
 		return true
@@ -406,13 +413,13 @@ func route(event: InputEvent) -> bool:
 		if DisplayServer.get_name()!="headless" and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED: return true
 		var relative: Vector2 = event.screen_relative if not event.screen_relative.is_zero_approx() else event.relative
 		if pilot.control and pilot.look(relative): return true
-		relative *= _aim_scale()
 		if external:
-			orbit_motion(relative)
+			orbit_motion(relative*_aim_scale())
 		else:
-			_yaw_target = wrapf(_yaw_target-relative.x*actor.mouse_sensitivity,-PI,PI)
-			tilt(relative.y)
-			if pilot.control: steering.look(self,relative*actor.mouse_sensitivity)
+			var angles := actor.look_motion(event,_aim_scale())
+			_yaw_target = wrapf(_yaw_target-angles.x,-PI,PI)
+			_pitch_target = clampf(_pitch_target-angles.y,-PITCH,PITCH)
+			if pilot.control: steering.look(self,angles)
 		return true
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -429,7 +436,15 @@ func route(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 		if key == KEY_Y and pilot.control and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
-			camera_relative = not camera_relative
+			if event.shift_pressed:
+				if pilot._has_legs:
+					precision_walk = not precision_walk
+					pilot.notify("Precision walk" if precision_walk else "Normal walk")
+				else: pilot.notify("Precision walk needs legs")
+			else:
+				camera_relative = not camera_relative
+				_travel_keys = Vector2.ZERO
+				_travel_heading = Vector3.ZERO
 			return true
 		if key == KEY_C and pilot.control and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 			steering.cancel()

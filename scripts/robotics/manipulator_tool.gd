@@ -134,16 +134,24 @@ func _check(tool: FasteningTool,pilot,machine: Dictionary) -> String:
 	var direction := -tool.global_basis.z
 	var offset: Vector3 = _target.position-origin
 	if offset.length()>FasteningTool.RANGE or offset.dot(direction)<=0.: return "Target out of reach"
-	if offset.cross(direction).length()>SURFACE_TOLERANCE:
-		var rig: Dictionary = _arm.get_meta(&"oem_rig")
-		if rig.contacts>0: return "Arm blocked · clear wrist"
-		return "Aligning · check arm reach"
 	# Reject nearer bodies even if the first surface would itself
 	# accept a fastener. Never exclude the carrier or its operator.
 	var length := offset.dot(direction)-.012
 	if length>0. and not tool.system.cast(origin,origin+direction*length,[tool.get_rid()],true,3).is_empty():
 		return "Muzzle blocked"
+	if offset.cross(direction).length()>SURFACE_TOLERANCE:
+		var rig: Dictionary = _arm.get_meta(&"oem_rig")
+		if rig.contacts>0: return "Arm blocked · clear wrist"
+		return "Aligning · check arm reach"
 	var feedback := tool.feedback_ray(origin,direction,tool)
+	# A sidewall or adjacent body can pass within 10 mm of the reticle.
+	# Report that occlusion before interpreting its missing backing as a
+	# failure on the visible workpiece. Never fire through it.
+	if not tool.removing and feedback.has("a"):
+		if feedback.a != intended or feedback.point.distance_to(_target.position)>SURFACE_TOLERANCE:
+			return "Muzzle blocked or off target"
+		if feedback.normal.dot(_target.normal)<.98:
+			return "Muzzle on another face · adjust wrist"
 	var issue := muzzle_issue(tool,machine,feedback)
 	if not issue.is_empty(): return issue
 	if feedback.a != intended or feedback.point.distance_to(_target.position) > (.036 if tool.removing else SURFACE_TOLERANCE):
@@ -152,7 +160,9 @@ func _check(tool: FasteningTool,pilot,machine: Dictionary) -> String:
 
 func _trigger(tool: FasteningTool,pilot,machine: Dictionary) -> String:
 	var issue := _check(tool,pilot,machine)
-	if not issue.is_empty(): return issue
+	if not issue.is_empty():
+		tool.refuse()
+		return issue
 	# Either transaction can rebuild the compound collider synchronously.
 	# Never resolve a pre-transaction shape index on the changed assembly.
 	_target = {}
@@ -187,7 +197,7 @@ static func muzzle_issue(tool: FasteningTool,machine: Dictionary,target := {}) -
 	var system := tool.system
 	var origin := tool.to_global(FasteningTool.MUZZLE)
 	var forward := -tool.global_basis.z.normalized()
-	# Muzzle is 20 mm inside the bounding envelope. Check the real path
+	# The muzzle sits inside the envelope. Check the real path
 	# from trigger to muzzle, then the bore, without ignoring the carrier.
 	var trigger := tool.to_global(FasteningTool.HANDLE_CENTER)
 	if not system.cast(trigger,origin,[tool.get_rid()],true,3).is_empty():

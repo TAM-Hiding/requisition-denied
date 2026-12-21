@@ -84,9 +84,9 @@ static func build_belt(parent: Node3D, belt: WorkshopWearable) -> void:
 
 static func build_pendant_clip(parent: Node3D, at: Vector3) -> void:
 	var metal := FacilityPalette.get_surface(&"machined")
-	box(parent, Vector3(0.103, 0.010, 0.018), at + Vector3(0, -0.023, -0.015), metal)
+	box(parent, Vector3(0.089, 0.010, 0.018), at + Vector3(0, -0.023, -0.015), metal)
 	for side in [-1.0, 1.0]:
-		box(parent, Vector3(0.008, 0.037, 0.028), at + Vector3(side * 0.051, -0.009, -0.011), metal)
+		box(parent, Vector3(0.008, 0.037, 0.028), at + Vector3(side * 0.049, -0.009, -0.011), metal)
 
 static func build_thigh(parent: Node3D, socket: WorkshopWearable) -> void:
 	for child in parent.get_children():
