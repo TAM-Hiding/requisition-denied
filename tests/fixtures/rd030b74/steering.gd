@@ -43,7 +43,12 @@ func turn_from(start: Vector3) -> float:
 
 func exercise() -> void:
 	var steer = optic.steering
-	check(steer.label()=="Follow","Default steering on LW-2")
+	check(steer.label()=="Locked" and vc.pilot_steering==-1,"Default steering on LW-2")
+	tap(KEY_Z)
+	tap(KEY_Z)
+	check(steer.label()=="Follow","Glance mode selection")
+	shift_key(KEY_Y)
+	check(optic.precision_walk and optic.camera_relative,"Precision walk leaves movement reference unchanged")
 	await wait_ticks(30)
 	var start := heading()
 	look(27.,77.)
@@ -142,6 +147,10 @@ func exercise() -> void:
 	check(steer.label()=="Independent","Former binding is free")
 	tap(KEY_SEMICOLON)
 	check(steer.label()=="Follow","Updated binding")
+	shift_key(KEY_SEMICOLON)
+	check(steer.is_locked() and vc.pilot_steering==-1,"Shift with the remapped key clears preference")
+	tap(KEY_SEMICOLON)
+	tap(KEY_SEMICOLON)
 	config.controls.pilot_steering_key = "Z"
 	controls.apply(config)
 	# Reverse the requested translation and the head while walking.
@@ -191,6 +200,16 @@ func reload_mode() -> void:
 		optic = world.optics
 		check(optic.pilot.start(vc).is_empty() and optic.steering.label()=="Independent","Reload choice")
 		check(optic.steering.residual==0. and optic.steering.command==0.,"No turn request restored")
+		shift_key(KEY_Z)
+		check(vc.pilot_steering==-1 and optic.steering.is_locked(),"Reset saved choice to hardware default")
+		check(not optic.precision_walk,"Precision walk cleared on reentry")
+		var start := heading()
+		look(45.)
+		await physics_frame
+		check(optic.steering.command>0.,"Locked heading demand within first physics update")
+		await wait_ticks(130)
+		print("Normal walk Locked 45° ",turn_from(start)," residual ",rad_to_deg(optic.steering.residual))
+		check(absf(turn_from(start)-45.)<5.,"Normal walk follows mouse")
 		optic.finish()
 	world.queue_free()
 	await process_frame

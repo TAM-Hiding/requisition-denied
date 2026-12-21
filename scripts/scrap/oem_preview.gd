@@ -2,6 +2,8 @@ extends TextureRect
 ## Isolated product turntable. Copy geometry only, never a live physics article.
 ## Render on selection or drag so a closed terminal does not cost a scene pass.
 
+const WayfarerShell := preload("res://scripts/character/wayfarer_geometry.gd")
+
 var viewport := SubViewport.new()
 var model := Node3D.new()
 var camera := Camera3D.new()
@@ -19,6 +21,7 @@ func _ready() -> void:
 	texture = viewport.get_texture()
 	viewport.add_child(model)
 	viewport.add_child(camera)
+	resized.connect(_resize_view)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.environment = Environment.new()
 	camera.environment.background_mode = Environment.BG_COLOR
@@ -32,11 +35,31 @@ func _ready() -> void:
 		light.light_energy = 1.15
 		viewport.add_child(light)
 
+func _resize_view() -> void:
+	if size.x<1. or size.y<1.: return
+	viewport.size = Vector2i(size*2.)
+	if bounds.has_volume(): _frame()
+
 func clear() -> void:
 	for child in model.get_children():
 		child.free()
 	bounds = AABB()
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+func present_equipment(entry: Dictionary,facility: Node) -> void:
+	clear()
+	var body: InteractableObject
+	if entry.recipe=="equip_tool":
+		body = FasteningTool.new()
+		facility.build_uni_visuals(body,true)
+	else:
+		body = InteractableObject.new()
+		ScrapSupply.EquipmentStock.decorate(body,entry)
+	_copy_geometry(body,Transform3D.IDENTITY)
+	body.free()
+	model.position = -bounds.get_center()
+	camera.rotation_degrees = Vector3(-16,64,0)
+	_frame()
 
 func present(rows: Array) -> void:
 	clear()
@@ -55,15 +78,25 @@ func present(rows: Array) -> void:
 				_mesh(entry.mesh,row.pose)
 	model.position = -bounds.get_center()
 	camera.rotation_degrees = Vector3(-20,145,0)
+	if rows.size()==1 and rows[0].entry.kind in ["arm","leg"]:
+		var side: int = rows[0].entry.handedness
+		camera.rotation_degrees = Vector3(-10,135 if side>=0 else -135,0)
 	_frame()
 
 func _frame() -> void:
 	camera.position = camera.basis.z * (bounds.size.length() + 1.0)
-	var projected := camera.transform.affine_inverse() * AABB(-bounds.size * 0.5,bounds.size)
+	# Fit actual sections instead of the empty corners of one large box.
+	var inverse := camera.transform.affine_inverse()*model.transform
+	var projected := AABB()
+	for piece: MeshInstance3D in model.get_children():
+		var part := (inverse*piece.transform)*piece.mesh.get_aabb()
+		projected = projected.merge(part) if projected.has_volume() else part
+	camera.position += camera.basis * (projected.get_center()*Vector3(1,1,0))
 	camera.size = maxf(projected.size.y,projected.size.x * viewport.size.y / viewport.size.x) * 1.12
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _copy_geometry(node: Node, parent_pose: Transform3D) -> void:
+	if node is WayfarerShell: node.build_geometry()
 	for child in node.get_children():
 		if child is Node3D and child.visible:
 			var pose: Transform3D = parent_pose * child.transform

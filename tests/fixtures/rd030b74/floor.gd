@@ -245,6 +245,14 @@ func trial() -> void:
 	render_delta = 0.
 	await observe_floor("idle",90)
 	check(world.optics.pilot.start(vc).is_empty(),"Pilot")
+	# Match the pre-transit low-speed walk and the same floor features.
+	if mode=="bay" and not terrain.begins_with("kick") and "precision_walk" in world.optics:
+		var fine := InputEventKey.new()
+		fine.physical_keycode = KEY_Y
+		fine.shift_pressed = true
+		fine.pressed = true
+		world.optics.route(fine)
+		check(world.optics.precision_walk,"Use precision walk for matched terrain speed")
 	await observe_floor("enter",30)
 	if terrain.begins_with("kick"):
 		await recover(float(terrain.trim_prefix("kick"))/100.)

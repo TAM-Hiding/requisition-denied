@@ -81,6 +81,16 @@ func approach(to: float) -> void:
 	await wait_ticks(45)
 	print("Stopped ",parts[0].to_local(panel_face.global_position)," feet ",parts[0].global_basis.y)
 
+func shift_key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.shift_pressed = true
+	event.pressed = true
+	root.push_input(event,true)
+	event.pressed = false
+	root.push_input(event,true)
+
 func work() -> void:
 	optic = world.optics
 	pilot = optic.pilot
@@ -92,9 +102,10 @@ func work() -> void:
 	await wait_ticks(35)
 	var launch: Vector3 = parts[0].global_position
 	if not await pilot_from_menu(machine): return
-	# Follow permits glances. Work across the panel with a free gimbal.
-	check(optic.steering.label()=="Follow","Walker defaults to Follow")
-	tap(KEY_Z)
+	# Replay the original approach with a free gimbal and precision walk.
+	check(optic.steering.label()=="Locked","Walker defaults to Locked")
+	shift_key(KEY_Y)
+	check(optic.precision_walk and optic.camera_relative,"Precision travel independent of heading frame")
 	tap(KEY_Z)
 	check(optic.steering.label()=="Independent","Select independent fabrication")
 	if reverse_hand:
@@ -126,6 +137,9 @@ func work() -> void:
 	print("Equip ",pilot.readout())
 	check(pilot.equipped==gun,"Equip")
 	if not pilot.equipped: return
+	await mate_and_shoot(launch)
+
+func mate_and_shoot(launch: Vector3) -> void:
 	tap(KEY_1)
 	await wait_ticks(50)
 	tap(KEY_TAB)
@@ -164,10 +178,12 @@ func work() -> void:
 	tap(KEY_TAB)
 	tap(KEY_2)
 	await wait_ticks(15)
+	await frame_tool()
 	mouse(MOUSE_BUTTON_RIGHT,true)
 	await point_at(bracket.to_global(Vector3(0,.012,-.048)))
 	await wait_ticks(135)
 	print("Aim shot ",pilot.readout())
+	print("Mated bore ",gun.feedback_ray(gun.to_global(FasteningTool.MUZZLE),-gun.global_basis.z,gun))
 	check(support.held==bracket and support.load_n>0.,"Independent grip until shot")
 	var shot: InstalledFastener = gun.rounds.back()
 	mouse(MOUSE_BUTTON_LEFT,true)
@@ -209,6 +225,10 @@ func work() -> void:
 	print("Recover ",pilot.readout())
 	check(shot in gun.rounds and not world.fastening.between(panel_face,bracket),"Recover original round and separate")
 	mouse(MOUSE_BUTTON_RIGHT,false)
+
+# Other sight fixtures may select a chase view before shouldering.
+func frame_tool() -> void:
+	pass
 
 func grip_bar() -> void:
 	var mark := bracket.to_global(Vector3(.118 if reverse_hand else -.118,.024,-.048))

@@ -41,6 +41,7 @@ const PROTOTYPES := {
 	14: "Wheeled service arm",
 	15: "Service biped · articulated head",
 }
+var filters := HBoxContainer.new()
 var _tabs: Array[Button] = []
 var _presets := {}
 var _modes := {}
@@ -70,8 +71,8 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	column.add_child(tabs)
-	for title: String in ["STRUCTURAL STOCK", "VEHICLE PARTS", "OEM ROBOTICS", "HALL JIGS", "EQUIPMENT"]:
-		var callback := show_oem_catalog if title == "OEM ROBOTICS" else show_vehicle_catalog.bind(title == "VEHICLE PARTS")
+	for title: String in ["STRUCTURAL STOCK", "VEHICLE PARTS", "OEM PARTS", "HALL JIGS", "EQUIPMENT"]:
+		var callback := show_oem_catalog if title == "OEM PARTS" else show_vehicle_catalog.bind(title == "VEHICLE PARTS")
 		if title == "HALL JIGS": callback = _show_catalog.bind(3)
 		if title == "EQUIPMENT": callback = _show_catalog.bind(4)
 		var tab := choice(tabs, title, callback)
@@ -85,7 +86,15 @@ func _ready() -> void:
 	column.add_child(layout)
 	stock.custom_minimum_size.x = 366
 	stock.add_theme_font_size_override("font_size", 17)
-	layout.add_child(stock)
+	var products := VBoxContainer.new()
+	layout.add_child(products)
+	products.add_child(filters)
+	for title in ["ALL","ARMS","LEGS","OTHER","JIGS"]:
+		var button := choice(filters,title,_filter_oem.bind(title))
+		button.add_theme_font_size_override("font_size",14)
+		button.size_flags_horizontal = SIZE_EXPAND_FILL
+	stock.size_flags_vertical = SIZE_EXPAND_FILL
+	products.add_child(stock)
 	probe_links.custom_minimum_size.x = 366
 	probe_links.add_theme_font_size_override("font_size",17)
 	layout.add_child(probe_links)
@@ -102,7 +111,7 @@ func _ready() -> void:
 	right.add_child(specs)
 	product.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	product.size_flags_horizontal = SIZE_EXPAND_FILL
-	product.add_theme_font_size_override("font_size",15)
+	product.add_theme_font_size_override("font_size",14)
 	specs.add_child(product)
 	right.add_child(quantity_row)
 	quantity_row.add_child(quantity_label)
@@ -224,8 +233,10 @@ func _show_catalog(tab: int) -> void:
 		probe_button.hide()
 		deployed_probes.hide()
 		total.hide()
-	preview.visible = oem_mode
-	specs.visible = oem_mode
+	filters.visible = oem_mode
+	preview.visible = oem_mode or equipment_mode
+	specs.visible = oem_mode or equipment_mode
+	if equipment_mode: detail.hide()
 	feedback.add_theme_font_size_override("font_size",14 if oem_mode else 18)
 	exit_hint.text = "DRAG TO ROTATE   ·   VC-1 & BP PACKS IN VEHICLE PARTS   ·   ESC EXIT" if oem_mode else "ESC EXIT"
 	quantity = 1
@@ -241,10 +252,8 @@ func _show_catalog(tab: int) -> void:
 	elif oem_mode:
 		quantity_row.hide()
 		mode_row.hide()
-		for entry in supply.oem_catalog:
-			stock.add_item(entry.title)
-		for config in PROTOTYPES:
-			stock.add_item("JIG  /  " + PROTOTYPES[config])
+		_filter_oem("ALL")
+		return
 	else:
 		preview.clear()
 		for entry in (supply.vehicle_catalog if vehicle_mode else supply.catalog):
@@ -252,13 +261,35 @@ func _show_catalog(tab: int) -> void:
 	select_stock(0)
 	stock.ensure_current_is_visible()
 
+# Visible row numbers change on filtering. Keep the original catalog
+# index on the row so that display, activation and delivery agree.
+func _filter_oem(category: String) -> void:
+	if not oem_mode: return
+	for button: Button in filters.get_children():
+		button.set_pressed_no_signal(button.text==category)
+	stock.clear()
+	for i in supply.oem_catalog.size():
+		var entry := supply.oem_catalog[i]
+		var group := "ARMS" if entry.kind=="arm" else ("LEGS" if entry.kind=="leg" else "OTHER")
+		if category=="ALL" or category==group:
+			stock.set_item_metadata(stock.add_item(entry.title),i)
+	if category in ["ALL","JIGS"]:
+		for i in PROTOTYPES.size():
+			var title := "JIG  /  " + str(PROTOTYPES[PROTOTYPES.keys()[i]])
+			stock.set_item_metadata(stock.add_item(title),supply.oem_catalog.size()+i)
+	select_stock(0)
+	stock.ensure_current_is_visible()
+
 func select_stock(index: int) -> void:
-	selected = index
+	if index<0 or index>=stock.item_count: return
 	stock.select(index)
+	selected = int(stock.get_item_metadata(index)) if oem_mode else index
 	if equipment_mode:
 		var entry := supply.equipment_catalog[index]
 		feedback.text = ""
-		detail.text = "%s\n%s · %.2f kg\n%s" % [entry.title,ScrapSupply.dimensions(entry.size),entry.mass,entry.description]
+		preview.present_equipment(entry,supply.get_parent())
+		specs.scroll_vertical = 0
+		product.text = "%s\n%s · %.2f kg\n%s" % [entry.title,ScrapSupply.dimensions(entry.size),entry.mass,entry.description]
 		dispense_button.text = "DELIVER TO HALL"
 	elif jig_mode:
 		feedback.text = ""
@@ -280,7 +311,7 @@ func select_stock(index: int) -> void:
 		][index]
 		dispense_button.text = "RIG AND LIFT CART" if index == 0 else "DELIVER HALL JIG"
 	elif oem_mode:
-		_present_oem(index)
+		_present_oem(selected)
 	else:
 		set_quantity(quantity)
 
@@ -292,10 +323,22 @@ func _present_oem(index: int) -> void:
 	specs.scroll_vertical = 0
 	if index < supply.oem_catalog.size():
 		var entry := supply.oem_catalog[index]
-		preview.present([{"entry":entry,"pose":Transform3D.IDENTITY}])
-		product.text = "%s · %.2f kg · %.0f W\n%s\n%s\n%s\n%s" % [
-			ScrapSupply.dimensions(entry.size), entry.mass, entry.power_w,
-			entry.interface, entry.rating, entry.title, entry.description]
+		var mount := Basis.IDENTITY
+		var instructions: String = entry.description
+		if entry.kind in ["arm","leg"]:
+			var hand: int = entry.handedness
+			var side := ("LEFT" if hand<0 else "RIGHT") if hand else "RADIAL"
+			if entry.kind=="arm":
+				mount = Basis(Vector3.UP*hand,Vector3.RIGHT*hand,Vector3.FORWARD)
+				instructions = side+" · +Y outward · +Z forward"
+			else:
+				mount = Basis(Vector3.RIGHT,PI) if hand else Basis(Vector3.BACK,PI)
+				instructions = side+" · +Y down · +Z "+("forward" if hand else "outboard")
+			instructions += "\n"+entry.description.trim_prefix(entry.title+" · ").get_slice(" · side mount",0)
+		preview.present([{"entry":entry,"pose":Transform3D(mount,Vector3.ZERO)}])
+		product.text = "%s\n%s\n%s · %.2f kg · %.0f W\n%s · %s\n%s" % [
+			entry.title,entry.recipe,ScrapSupply.dimensions(entry.size),entry.mass,
+			entry.power_w,entry.interface,entry.rating,instructions]
 		dispense_button.text = "DELIVER COMPONENT TO HALL"
 	else:
 		var config := _prototype(index)
@@ -380,7 +423,8 @@ func dispense_selected() -> void:
 		return
 	if oem_mode:
 		var order := supply.request_oem(selected) if selected < supply.oem_catalog.size() else OemPlatform.assemble(supply,_prototype(selected))
-		feedback.text = "Delivered to Engineering Test Hall." if order.ok else order.error
+		var title: String = supply.oem_catalog[selected].title if selected<supply.oem_catalog.size() else PROTOTYPES[_prototype(selected)]
+		feedback.text = "Delivered to Hall · "+title if order.ok else order.error
 		return
 	var result := supply.request_delivery(selected, quantity, delivery_mode, vehicle_mode)
 	if not result.ok:

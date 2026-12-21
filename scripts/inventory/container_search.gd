@@ -105,12 +105,15 @@ func _accessible_opening(target: InteractableObject) -> bool:
 	if hit.is_empty() or FasteningSystem.logical_body(hit.collider,hit.shape)!=target or hit.normal.dot(target.global_basis.y)<.95:
 		return false
 	var clearance := BoxShape3D.new()
-	clearance.size = Vector3(.155,.236,.39) if target.get_meta(&"machine_module")=="equip_dock" else target.capacity
+	clearance.size = FasteningTool.ENVELOPE if target.get_meta(&"machine_module")=="equip_dock" else target.capacity
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.collision_mask = 7
 	query.exclude = [actor.get_rid()]
 	query.shape = clearance
-	query.transform = target.global_transform.translated_local(Vector3.UP*(top+.002+clearance.size.y*.5))
+	if target.get_meta(&"machine_module")=="equip_dock":
+		query.transform = target.global_transform * preload("res://scripts/inventory/machine_module.gd").DOCK_POSE.translated_local(FasteningTool.CENTER)
+	else:
+		query.transform = target.global_transform.translated_local(Vector3.UP*(top+.002+clearance.size.y*.5))
 	return space.intersect_shape(query,1).is_empty()
 
 func enter(target: InteractableObject, hud: Control) -> String:

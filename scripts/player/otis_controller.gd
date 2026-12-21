@@ -56,6 +56,12 @@ func carrying_loads() -> Dictionary:
 	return {"inventory": stored, "equipped": equipped, "external": external,
 		"dragged": 0.0, "total": stored + equipped + external}
 
+# Both pilot and stock use physical mouse travel, independent of viewport
+# stretch. Relative is also supplied by virtual inputs without screen delta.
+func look_motion(event: InputEventMouseMotion, gain: float) -> Vector2:
+	var pixels := event.screen_relative if not event.screen_relative.is_zero_approx() else event.relative
+	return pixels*(mouse_sensitivity*gain)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if vehicle_seated: return
 	if view_camera.route(event):
@@ -67,9 +73,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			placement.rotate_from_mouse(event.relative)
 			get_viewport().set_input_as_handled()
 			return
-		var sensitivity := mouse_sensitivity * (tool_aim_sensitivity if precision_aiming else 1.0)
-		locomotion.try_turn(-event.relative.x * sensitivity)
-		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * sensitivity, -1.5, 1.5)
+		var angles := look_motion(event,tool_aim_sensitivity if precision_aiming else 1.)
+		locomotion.try_turn(-angles.x)
+		camera.rotation.x = clampf(camera.rotation.x - angles.y, -1.5, 1.5)
 
 func equipped_tool() -> FasteningTool:
 	return equipment.held_item() as FasteningTool if not equipment.placing else null

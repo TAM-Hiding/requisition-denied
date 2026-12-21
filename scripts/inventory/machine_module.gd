@@ -14,10 +14,10 @@ static func entries() -> Array[Dictionary]:
 		["equip_dock","UD-1 · Uni-Bolt dock",Vector3(.180,.020,.445),2.25,"One Uni-Bolt, 3 kg. Bolt the flat base in reach of a jaw. Arrow points toward muzzle."],
 		["equip_bin","SB-4 · Secure bin",Vector3(.180,.100,.240),1.9,"4 kg max. Inside 164 × 84 × 224 mm. Access from the lid. E to search."],
 		["equip_rack","MR-3 · Magazine rack",Vector3(.180,.050,.230),2.4,"20 rounds per grade. Fit with the striped face toward the arm. B to reload."],
-		["equip_tool","Uni-Bolt II™",Vector3(.155,.236,.39),3.0,"Loaded installation tool. Secure in a UD-1 dock or pick up by its handle."]]:
+		["equip_tool","Uni-Bolt II™",FasteningTool.ENVELOPE,3.0,"Loaded installation tool. Secure in a UD-1 dock or pick up by its handle."]]:
 		var shape := BoxShape3D.new()
 		shape.size = spec[2]
-		var offset := Vector3(0,.008,-.015) if spec[0]=="equip_tool" else Vector3.ZERO
+		var offset := FasteningTool.CENTER if spec[0]=="equip_tool" else Vector3.ZERO
 		result.append({"recipe":spec[0],"title":spec[1],"size":shape.size,"mass":spec[3],"description":spec[4],
 			"icon":"EQ","category":"Equipment","industrial":true,"shapes":[[shape,null,Transform3D(Basis.IDENTITY,offset)]]})
 	return result

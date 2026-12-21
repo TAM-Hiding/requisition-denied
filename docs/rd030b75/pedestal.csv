@@ -1,0 +1,13 @@
+gun,steering,view,dry_miss_mm,dry_gap_mm,support_miss_mm,support_entry_to_back_mm,mated_gap_mm,recovered_round,dry_checks,mated_checks
+right,Locked,onboard,0.0131,39.9879,0.0242,129.9999,13.4633,134,15,16
+right,Locked,chase,0.0201,39.988,0.018,129.9998,13.1765,134,15,16
+right,Follow,onboard,0.0131,39.9879,0.0242,129.9999,13.4633,134,15,16
+right,Follow,chase,0.0201,39.988,0.018,129.9998,13.1765,134,15,16
+right,Independent,onboard,0.0131,39.9879,0.0242,129.9999,13.4633,134,15,16
+right,Independent,chase,0.0201,39.988,0.018,129.9998,13.1765,134,15,16
+left,Locked,onboard,0.0066,40.0193,0.0073,129.9999,9.9041,134,30,30
+left,Locked,chase,0.0114,40.0189,0.0237,129.9998,10.0711,134,30,30
+left,Follow,onboard,0.0066,40.0193,0.0073,129.9999,9.9041,134,30,30
+left,Follow,chase,0.0114,40.0189,0.0237,129.9998,10.0711,134,30,30
+left,Independent,onboard,0.0066,40.0193,0.0073,129.9999,9.9041,134,30,30
+left,Independent,chase,0.0114,40.0189,0.0237,129.9998,10.0711,134,30,30

@@ -231,10 +231,8 @@ func tick(delta: float) -> void:
 	var can_sprint := not towing and posture == Posture.STANDING and not actor.placement.is_active() and not actor.tool_aiming
 	sprinting = can_sprint and intent.boost and intent.move.y > 0.1
 	var base := minf(actor.movement_speed,1.35) if towing else actor.movement_speed
-	current_speed = base * (tuning.sprint_multiplier * load_modifiers.sprint if sprinting else load_modifiers.walk)
-	if posture == Posture.CROUCHING:
-		current_speed *= tuning.crouch_multiplier
-	elif posture == Posture.PRONE:
+	current_speed = intent.speed(tuning,base,sprinting,posture==Posture.CROUCHING,load_modifiers.walk,load_modifiers.sprint)
+	if posture == Posture.PRONE:
 		current_speed *= tuning.crawl_multiplier
 	var direction := actor.global_basis * intent.local_direction()
 	var change: float = actor.acceleration * load_modifiers.acceleration * delta
@@ -246,7 +244,7 @@ func tick(delta: float) -> void:
 		if not weightless:
 			actor.velocity += direction * minf(2.0, actor.acceleration) * delta
 	elif enabled:
-		var planar := intent.approach(Vector2(actor.velocity.x,actor.velocity.z),Vector2(direction.x,direction.z)*current_speed,change)
+		var planar := intent.planar(actor.velocity,direction,current_speed,change)
 		actor.velocity.x = planar.x
 		actor.velocity.z = planar.y
 	else:
@@ -289,7 +287,7 @@ func update_foot_audio(delta: float, moving: bool, platform_velocity: Vector3) -
 		return
 	if travel.is_zero_approx(): return
 	var lateral := absf(actor.global_basis.x.dot(travel.normalized()))
-	stride_length = (lerpf(.82, 1.88, smoothstep(0.,4.,speed)) + .34 * smoothstep(4.,6.4,speed)) * (1. - .25 * lateral)
+	stride_length = intent.stride_length(speed,lateral)
 	if posture == Posture.CROUCHING:
 		stride_length = TAU / 2.8
 	var previous := step_phase

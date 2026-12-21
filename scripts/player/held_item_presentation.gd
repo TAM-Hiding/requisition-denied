@@ -119,6 +119,17 @@ func _process(delta: float) -> void:
 		var alignment := WorkshopEquipmentVisual.grip_basis(item)
 		var model := socket.global_transform * Transform3D(alignment,-(alignment*WorkshopEquipmentVisual.grip_center(item)))
 		var mix := smoothstep(transfer.PASS,transfer.FINISH,transfer.clock)
+		if actor.camera.is_current() and not uses_prone_grip():
+			# Keep the grasp at the socket until the handle clears retention.
+			# The view hand then comes up below the sightline. The outside
+			# camera still sees the complete articulated wrist pass.
+			var ready := item.global_transform
+			var lower := ready
+			lower.origin += actor.camera.global_basis*Vector3(-.035,-.112,.107)
+			# A small cant keeps an inverted belt tool on one rotation arc.
+			lower.basis = Basis(actor.camera.global_basis.z,-.12)*ready.basis
+			var carry := smoothstep(transfer.CONTACT+.10,transfer.PASS-.09,transfer.clock)
+			model = model.interpolate_with(lower,carry)
 		model = model.interpolate_with(item.global_transform,mix)
 		if prone_pose_clear(model): item.global_transform = model
 		else: item.hide()

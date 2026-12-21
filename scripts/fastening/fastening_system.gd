@@ -156,6 +156,7 @@ func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody
 	var b := logical_body(backing.collider)
 	result.b = b
 	result.depth = entry.distance_to(backing.position)
+	result.backing = backing.position
 	if not is_instance_valid(b) or b == a or not compatible(b, actor) or not mounting_hit(b,backing):
 		result.issue = "FASTENER OBSTRUCTED"
 		return result
@@ -177,14 +178,19 @@ func probe(origin: Vector3, direction: Vector3, reach: float, actor: PhysicsBody
 	reverse_exclude.erase(first.get_rid())
 	reverse_exclude.append(backing.rid)
 	var exit := cast(backing.position, entry - inward * 0.005, reverse_exclude, true)
-	if exit.is_empty() or exit.rid != first.get_rid() or exit.position.distance_to(backing.position) > MAX_GAP:
+	# Preserve measured material boundaries on a failed contact too.
+	# Never quote an air gap if the reverse ray struck a different part.
+	if exit.is_empty() or exit.rid != first.get_rid():
 		result.issue = "NO SECONDARY MATERIAL IN CONTACT"
 		return result
 	result.exit = exit.position
+	result.gap = exit.position.distance_to(backing.position)
+	if result.gap > MAX_GAP:
+		result.issue = "NO SECONDARY MATERIAL IN CONTACT"
+		return result
 	result.exit_normal = exit.normal
 	result.back_normal = backing.normal
 	result.flat_faces = FastenerSeating.planar(exit) and FastenerSeating.planar(backing)
-	result.backing = backing.position
 	result.backing_rid = backing.rid
 	for body in [a, b]:
 		if body is InteractableObject and body.state == InteractableObject.State.CARRIED:
