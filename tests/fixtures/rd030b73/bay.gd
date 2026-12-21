@@ -2,6 +2,9 @@ extends "res://tests/fixtures/rd030b71/carrier.gd"
 const Bay := preload("res://scripts/scrap/walking_bay.gd")
 
 var reverse_hand := false
+# Repeat the #52 right turn with a chosen diagonal correction (physics ticks).
+var correction := 0
+var delayed_contact := false
 var pilot: OemPilot
 var optic: OemOptics
 var panel_face: InteractableObject
@@ -12,7 +15,10 @@ func wait_ticks(count: int) -> void:
 	for i in count: await physics_frame
 
 func run() -> void:
-	reverse_hand = OS.get_environment("OPPOSITE")=="1"
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty(): correction = args[0].to_int()
+	delayed_contact = args.has("delayed-contact")
+	reverse_hand = correction>0 or OS.get_environment("OPPOSITE")=="1"
 	await trial()
 	print("B.7.3 bay · %d checks · %d failures" % [checks,failures])
 	quit(int(failures>0))
@@ -51,7 +57,8 @@ func assemble_alternate() -> void:
 	for i in plan.size():
 		var row: Dictionary = plan[i]
 		var pose: Transform3D = row.pose
-		if i<10: pose = pose.rotated(Vector3.UP,.14)
+		if i<10:
+			pose = pose.rotated(Vector3.UP,.14) if not correction else pose.rotated(Vector3.UP,PI/2).translated(Vector3(5.,0,5.))
 		if i in [15,Bay.GUN]: pose.origin.x *= -1.
 		if i==15: row.bolt.x *= -1.
 		var body := source.create_article(row.entry,source.next_id,site.pose*pose)
@@ -67,7 +74,7 @@ func assemble_alternate() -> void:
 
 func approach(to: float) -> void:
 	press(KEY_W,true)
-	for i in 500:
+	for i in 1250:
 		await physics_frame
 		if -parts[0].to_local(panel_face.global_position).z < to: break
 	press(KEY_W,false)
@@ -85,13 +92,30 @@ func work() -> void:
 	await wait_ticks(35)
 	var launch: Vector3 = parts[0].global_position
 	if not await pilot_from_menu(machine): return
+	# Follow permits glances. Work across the panel with a free gimbal.
+	check(optic.steering.label()=="Follow","Walker defaults to Follow")
+	tap(KEY_Z)
+	tap(KEY_Z)
+	check(optic.steering.label()=="Independent","Select independent fabrication")
 	if reverse_hand:
+		if correction:
+			press(KEY_W,true)
+			for i in 900:
+				await physics_frame
+				if -parts[0].to_local(panel_face.global_position).z < .13: break
+			press(KEY_W,false)
+			await wait_ticks(45)
+			print("Corner ",parts[0].global_position," local ",parts[0].to_local(panel_face.global_position))
 		press(KEY_RIGHT,true)
-		for i in 85:
+		for i in 260:
 			await physics_frame
-			if parts[0].global_basis.z.dot(panel_face.global_basis.z) < .055: break
+			if parts[0].global_basis.z.dot(panel_face.global_basis.z) < (.125 if correction else .055): break
 		press(KEY_RIGHT,false)
 		await wait_ticks(45)
+		if delayed_contact:
+			await wait_ticks(45)
+			await check_slab(machine)
+			return
 		print("After turn ",parts[0].to_local(panel_face.global_position))
 	else: tap(KEY_TAB)
 	await approach(1.012)
@@ -106,7 +130,15 @@ func work() -> void:
 	await wait_ticks(50)
 	tap(KEY_TAB)
 	tap(KEY_Y)
-	await approach(.741 if reverse_hand else .728)
+	if correction:
+		press(KEY_A,true)
+		press(KEY_W,true)
+		await wait_ticks(correction)
+		press(KEY_A,false)
+		await approach(.725)
+		print("Correction ",correction," travel ",parts[0].global_position.distance_to(launch))
+	else:
+		await approach(.741 if reverse_hand else .728)
 	check(parts[0].global_position.distance_to(launch)>.8,"Walk up to the panel")
 	await grip_bar()
 	if pilot.held!=bracket: return
@@ -195,3 +227,40 @@ func grip_bar() -> void:
 		await physics_frame
 		if pilot.held: break
 	check(pilot.held==bracket,"Hold the angle")
+
+# Additional pause reproduces an underside contact at tick 130 on #52.
+# The full no-pause fabrication replay remains a separate mandatory run.
+func check_slab(machine: Dictionary) -> void:
+	var peak := 0.
+	var visible := 0.
+	var inverted := 0
+	var sampled := 0
+	var burst := {}
+	var longest := 0
+	var slab := world.find_child("SlabCollider",true,false) as StaticBody3D
+	var deck := (slab.get_child(0) as CollisionShape3D)
+	var top: float = deck.global_position.y + deck.shape.size.y*.5
+	press(KEY_W,true)
+	for tick in 240:
+		await physics_frame
+		for leg in machine.roles.leg:
+			var rig: Dictionary = leg.get_meta(&"oem_rig")
+			var foot: RigidBody3D = rig.joints.back()
+			var state := PhysicsServer3D.body_get_direct_state(foot.get_rid())
+			for k in state.get_contact_count():
+				if state.get_contact_collider_object(k)!=slab: continue
+				sampled += 1
+				if state.get_contact_local_normal(k).y<0.: inverted += 1
+			var depth := 0.
+			for corner in rig.rubber.lower:
+				var point: Vector3 = state.transform*corner
+				peak = maxf(peak,top-point.y)
+				var tread: Vector3 = point-state.transform.basis.y*rig.rubber.pressed
+				depth = maxf(depth,top-tread.y)
+			visible = maxf(visible,depth)
+			burst[foot] = burst.get(foot,0)+1 if depth>.003 else 0
+			longest = maxi(longest,burst[foot])
+	press(KEY_W,false)
+	print("Delayed corner · contacts ",sampled," inverted ",inverted," free tread mm ",peak*1000.," loaded mm ",visible*1000.," burst ",longest)
+	check(sampled>0 and inverted==0 and peak<.04,"No underside contact or deep dive")
+	check(longest<6 and parts[0].global_basis.y.y>.95,"Loaded tread clears and walker stays upright")

@@ -240,6 +240,7 @@ func drop_pose(item: InteractableObject) -> Variant:
 	return null
 
 func drop() -> Dictionary:
+	holster.cancel()
 	if dumping:
 		return result(false, "Finish emptying the satchel first.")
 	if not actor.get_tree().current_scene is Node3D:
@@ -254,6 +255,7 @@ func drop() -> Dictionary:
 	return release_to_world(candidate, false)
 
 func begin_placement() -> bool:
+	holster.cancel()
 	if placing or _held == null:
 		return false
 	var pose := _held.global_transform
@@ -304,3 +306,17 @@ func release_to_world(pose: Transform3D, precision: bool) -> Dictionary:
 		PhysicalContactSound.placed(item)
 	var verb := "Placed" if precision else "Dropped"
 	return result(true, "%s %s." % [verb, item.definition.display_name])
+
+var holster := preload("res://scripts/player/holster_transfer.gd").new()
+
+func request_hotkey(key: int) -> String:
+	return holster.request(self,key)
+
+func transfer_pose(model: WayfarerRig) -> Dictionary:
+	return holster.pose(model)
+
+func transfer_socket(model: WayfarerRig) -> Node3D:
+	return holster.socket(model)
+
+func _physics_process(delta: float) -> void:
+	holster.tick(self,delta)

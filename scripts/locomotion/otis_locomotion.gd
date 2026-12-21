@@ -9,6 +9,7 @@ enum ClimbVariant { SCRAMBLE, MAINTENANCE_HOIST, AWKWARD_RECOVERY }
 var intent := preload("res://scripts/locomotion/motion_intent.gd").new()
 @export var tuning: LocomotionTuning = preload("res://data/locomotion/wayfarer_movement.tres")
 var posture := Posture.STANDING
+var _eyes := preload("res://scripts/character/wayfarer_posture.gd").new()
 var cart: WelderCart
 var sprinting := false
 var climbing := false
@@ -143,10 +144,11 @@ func request_posture(candidate: Posture) -> bool:
 	posture = candidate
 	FacilitySound.play(actor, &"servo", 0.46)
 	sprinting = false
-	apply_profile()
+	apply_profile(true)
 	return true
 
-func apply_profile() -> void:
+func apply_profile(transition := false) -> void:
+	if not transition: _eyes.advance(posture,1.)
 	collider.shape = _profiles[posture].shape
 	collider.transform = _profiles[posture].pose
 
@@ -310,6 +312,13 @@ func update_foot_audio(delta: float, moving: bool, platform_velocity: Vector3) -
 func update_camera(delta: float) -> void:
 	var target: Vector3 = [tuning.standing_eye, tuning.crouch_eye, tuning.prone_eye][posture]
 	var desired := actor.camera.position.lerp(target, 1.0 - exp(-tuning.camera_response * delta))
+	if not is_equal_approx(_eyes.phase,float(posture)):
+		# Use the same key times as the visible knees. Continue and seat
+		# restoration bypass the transition when installing their profile.
+		_eyes.advance(posture,delta)
+		var squat := tuning.standing_eye.lerp(tuning.crouch_eye,_eyes.low)
+		var kneel := tuning.crouch_eye.lerp(tuning.prone_eye,.59)
+		desired = squat.lerp(kneel,_eyes.knees).lerp(tuning.prone_eye,_eyes.prone)
 	var start := actor.to_global(Vector3(0, minf(0.4, target.y), 0))
 	var ray := PhysicsRayQueryParameters3D.create(start, actor.to_global(desired), actor.collision_mask, [actor.get_rid()])
 	var hit := actor.get_world_3d().direct_space_state.intersect_ray(ray)

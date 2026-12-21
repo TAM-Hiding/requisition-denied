@@ -13,6 +13,15 @@ var _mount: InteractableObject
 var _item: InteractableObject
 var _drawing := false
 var _remaining := 0.
+const Dock := preload("res://scripts/inventory/machine_module.gd")
+const Gun := preload("res://scripts/robotics/equipped_gun.gd")
+var _socket := false
+var _phase := 0
+var _seat := Transform3D.IDENTITY
+# Stage the palm at the handle center. The loaded seat locates the heel
+# 34 mm lower. Retain the calibration for forearm roll and muzzle sight.
+const HANDLE_RISE := FasteningTool.HANDLE_CENTER.y - Gun.HEEL.y
+const EXTRACTION := .065
 
 func _init(host: RefCounted) -> void:
 	_pilot = weakref(host)
@@ -26,6 +35,7 @@ func clear() -> void:
 	_cancel()
 
 func _cancel(message := "") -> void:
+	_socket = false
 	_arm = null
 	_mount = null
 	_item = null
@@ -103,14 +113,19 @@ func stow(mount: InteractableObject = null) -> void:
 		var storage := PhysicalContainer.contents_of(row)
 		if not storage.items().is_empty() or not storage.admission(item).is_empty(): continue
 		if item.fastened or item.freeze or item.equipment_owner or item.has_meta(CraneRigging.ATTACHED_META): break
-		pilot.tool.clear()
-		pilot.gun.stow()
-		storage.commit_insert(item)
-		_origins[item.get_instance_id()] = row.get_instance_id()
-		storage.changed.emit()
-		pilot.notify("Uni-Bolt secured")
+		if _start_socket(row,item,false): return
+		_secure(row,item,storage)
 		return
 	pilot.notify("No free compatible socket · Uni-Bolt still equipped")
+
+func _secure(row: InteractableObject,item: FasteningTool,storage: InventoryContainer) -> void:
+	var pilot = _pilot.get_ref()
+	pilot.tool.clear()
+	pilot.gun.stow()
+	storage.commit_insert(item)
+	_origins[item.get_instance_id()] = row.get_instance_id()
+	storage.changed.emit()
+	pilot.notify("Uni-Bolt secured")
 
 func _draw_gun(machine: Dictionary,mount: InteractableObject,storage: InventoryContainer,item: FasteningTool) -> void:
 	var pilot = _pilot.get_ref()
@@ -120,6 +135,15 @@ func _draw_gun(machine: Dictionary,mount: InteractableObject,storage: InventoryC
 	if not storage.accessible or not storage.contains(item) or item.storage_owner!=storage:
 		pilot.notify("Socket unavailable")
 		return
+	var powered: Dictionary = pilot.with_motor(machine,pilot.arm)
+	if not pilot.gun._powered(powered,powered.oem_scale,item):
+		pilot.notify("Insufficient grip power")
+		return
+	if _start_socket(mount,item,true): return
+	_withdraw(machine,mount,storage,item)
+
+func _withdraw(machine: Dictionary,mount: InteractableObject,storage: InventoryContainer,item: FasteningTool) -> void:
+	var pilot = _pilot.get_ref()
 	var prior := storage.records()
 	storage.commit_remove(item)
 	item.reparent(pilot.optics.world)
@@ -230,6 +254,9 @@ func tick(machine: Dictionary,delta: float) -> void:
 	if not is_instance_valid(_arm) or pilot.arm!=_arm or not _arm.functional() or not pilot.grips.has(_arm):
 		_cancel("Arm changed")
 		return
+	if _socket:
+		_socket_tick(machine,delta)
+		return
 	var grip = pilot.grips[_arm]
 	var storage := PhysicalContainer.contents_of(_mount)
 	if not storage.accessible or (_drawing and (grip.active() or not storage.contains(_item))) or (not _drawing and pilot.held!=_item):
@@ -248,9 +275,10 @@ func tick(machine: Dictionary,delta: float) -> void:
 	var radius := .084 if _arm.stage==3 else .052
 	var reach := palm.position.y+radius*.45+.008
 	for length: float in rig.chain.lengths: reach += length
-	if point.distance_to(shoulder)>reach or (point-shoulder).dot(pose.basis.z)>reach-palm.position.y*1.55:
+	if not pilot.owners.reachable(shoulder,point,reach) or (point-shoulder).dot(pose.basis.z)>reach-palm.position.y*1.55:
 		_cancel("Mount out of reach")
 		return
+	pilot.owners.request(_arm,&"draw",point)
 	if not grip.reach_mount(point,machine.oem_scale,delta):
 		_remaining -= delta
 		if _remaining<=0.: _cancel("Mount out of reach · check the approach")
@@ -330,3 +358,65 @@ func rack(pilot: RefCounted,machine: Dictionary) -> Node:
 		if pilot.held: excluded.append(pilot.held.get_rid())
 		if pilot.optics.world.fastening.cast(palm.global_position,point,excluded,true,3).is_empty(): return part
 	return null
+
+# An arbitrary installed dock can face the frame or sit behind the elbow.
+# Keep the existing powered feed for such mounts. Only commit to a physical
+# approach if both the actual grip and the retention exit are attainable.
+func _start_socket(mount: InteractableObject,item: FasteningTool,drawing: bool) -> bool:
+	var pilot = _pilot.get_ref()
+	if pilot.engineering or visible: return false
+	var part: VehicleModule = pilot.arm
+	var seat: Transform3D = Gun.offset(part) if drawing else pilot.gun.seat
+	var grip := mount.global_transform*Dock.DOCK_POSE*seat.affine_inverse()
+	for height in [HANDLE_RISE,HANDLE_RISE+EXTRACTION]:
+		if OemLimbs.direct(part,grip.translated(mount.global_basis.y*height),1.,true)>.009: return false
+	_mount = mount
+	_arm = part
+	_seat = seat
+	_item = item
+	_drawing = drawing
+	_socket = true
+	_phase = 0
+	_remaining = 2.5
+	pilot.tool.clear()
+	pilot.notify("Reaching socket · Tab cancels")
+	return true
+
+func _socket_tick(machine: Dictionary,delta: float) -> void:
+	var pilot = _pilot.get_ref()
+	var store := PhysicalContainer.contents_of(_mount)
+	var in_dock := _drawing and _phase<2
+	if not store.accessible or not pilot.authorized(machine) or not pilot.gun._powered(machine,machine.oem_scale,_item):
+		_cancel("Socket unavailable")
+		return
+	if (in_dock and (pilot.held or pilot.grips[_arm].active() or not store.contains(_item))) or (not in_dock and (pilot.equipped!=_item or not store.items().is_empty())):
+		_cancel("Socket or grip changed")
+		return
+	_remaining -= delta
+	if _remaining<=0.:
+		_cancel("Socket reach stalled")
+		return
+	var palm: Marker3D = _arm.get_meta(&"oem_rig").datum
+	var goal: Transform3D = _mount.global_transform*Dock.DOCK_POSE*_seat.affine_inverse()
+	goal.origin += _mount.global_basis.y*(HANDLE_RISE if _phase==1 else HANDLE_RISE+EXTRACTION)
+	if _blocked(palm,goal.origin,null if in_dock else _item):
+		_cancel("Socket path blocked")
+		return
+	pilot.owners.request(_arm,&"draw",goal.origin)
+	OemLimbs.direct(_arm,goal)
+	if palm.global_position.distance_to(goal.origin)>.012 or palm.global_basis.get_rotation_quaternion().angle_to(goal.basis.get_rotation_quaternion())>.11: return
+	if _phase==1:
+		if _drawing:
+			_withdraw(machine,_mount,store,_item)
+			if pilot.equipped!=_item:
+				_cancel()
+				return
+		else:
+			if not store.admission(_item).is_empty():
+				_cancel("Dock changed")
+				return
+			_secure(_mount,_item,store)
+			_cancel()
+			return
+	_phase += 1
+	if _phase>2: _cancel()

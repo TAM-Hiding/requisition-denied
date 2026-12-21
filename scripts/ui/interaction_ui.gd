@@ -222,7 +222,10 @@ func equipment_digit(event: InputEvent) -> int:
 
 func use_equipment_hotkey(digit: int) -> void:
 	cancel_hold()
-	var issue := otis.equipment.workshop.choose(digit)
+	var issue := otis.equipment.request_hotkey(digit)
+	if issue.is_empty() and otis.equipment.holster.active():
+		crane_control.disconnect_remote()
+		turning = null
 	if not issue.is_empty():
 		show_feedback("DENIED · " + issue)
 
@@ -318,6 +321,7 @@ func _physics_process(delta: float) -> void:
 			crosshair.modulate = Color.WHITE
 			crosshair.visible = not pilot.engineering or pilot.aim_assist
 			var camera_mode := "Chase · Wheel %.0f%%" % (100./optics.zoom) if optics.external else "Onboard"
+			camera_mode += " · %s %s" % [otis.placement.mechanical_settings.values.controls.pilot_steering_key,optics.steering.label()]
 			tool_readout.text = "%s · %s\n%s" % [camera_mode,"View-relative" if optics.camera_relative else "Body-relative",pilot.readout()]
 			return
 		help.text = "Mouse Look · Ctrl+1–0 Views · Ctrl+Tab Primary · E Return"
@@ -378,7 +382,9 @@ func _physics_process(delta: float) -> void:
 	var aim := {}
 	var crane_active := crane_control.active()
 	var pendant := crane_control.held_remote(otis)
-	if crane_active:
+	if otis.equipment.holster.active():
+		tool_readout.text = ("Drawing " if otis.equipment.holster.drawing else "Stowing ") + otis.equipment.holster.item.definition.display_name
+	elif crane_active:
 		tool_readout.text = crane_control.status_text()
 	elif strap_mode.active:
 		tool_readout.text = strap_mode.status_text()
@@ -545,6 +551,7 @@ func _physics_process(delta: float) -> void:
 		debug_label.text += "\n" + get_parent().aurora.diagnostics()
 		if OS.is_debug_build():
 			debug_label.text += "\nF6  Save Facility state   ·   F9  Audition Aurora"
+			debug_label.text += "\nCtrl+F10  Hall motion stations   ·   F11  Movement trace   ·   F12  Export"
 	var held := otis.equipment.held_item()
 	debug_label.text += "\nMOBILITY  %s\nSTATE  %s\nEQUIPPED  %s\nSTORED  %d\nMOVING  %s" % [
 		target.mobility_name() if target != null else "—",
@@ -712,6 +719,11 @@ func apply_hammer_contact(expected: PhysicsBody3D) -> void:
 		show_feedback("Impact")
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var lab := get_node_or_null("../EngineeringTestHall/MotionLab")
+		if lab and lab.route(event):
+			get_viewport().set_input_as_handled()
+			return
 	if inventory and inventory.construct_pilot:
 		inventory.route(event)
 		return
@@ -755,7 +767,11 @@ func _input(event: InputEvent) -> void:
 		if event.is_action("drop_item") or event.is_action("interact") or event.is_action("tool_primary") or event.is_action("tool_secondary_aim"):
 			get_viewport().set_input_as_handled()
 			return
-		if equipment_digit(event) > 0 or event.is_action_pressed("inventory_toggle") or event.is_action_pressed("camera_orbit") or event.is_action_pressed(StrapMode.TOGGLE) or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_L):
+		if equipment_digit(event) > 0:
+			show_feedback("Release grip before changing tools.")
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("inventory_toggle") or event.is_action_pressed("camera_orbit") or event.is_action_pressed(StrapMode.TOGGLE) or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_L):
 			otis.physical_grip.release()
 	if event.is_action_pressed("ui_cancel"):
 		otis.physical_grip.pending = false
@@ -824,6 +840,13 @@ func _input(event: InputEvent) -> void:
 			perform_action(&"repair")
 		get_viewport().set_input_as_handled()
 		return
+	if otis.equipment.holster.active():
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("drop_item") or event.is_action_pressed("drop_tool"):
+			otis.equipment.holster.cancel()
+		elif event.is_action_pressed("tool_primary") or event.is_action_pressed("tool_secondary_aim") or event.is_action_pressed("crane_toggle") or FasteningTool.command(event)!=FasteningTool.Command.NONE:
+			show_feedback("Finish changing tools.")
+			get_viewport().set_input_as_handled()
+			return
 	if handle_crane_input(event) or handle_strap_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -927,7 +950,7 @@ func handle_crane_input(event: InputEvent) -> bool:
 		return true
 	if event.is_action_pressed(&"equip_first") and not event.is_echo():
 		cancel_hold()
-		otis.equipment.stow()
+		use_equipment_hotkey(1)
 		return true
 	if event.is_action_pressed(&"drop_tool") and not event.is_echo():
 		cancel_hold()
@@ -1061,7 +1084,7 @@ func advance_hold(delta: float) -> void:
 	if e_elapsed >= otis.interact_hold_threshold:
 		e_consumed = true
 		if not otis.placement.is_grabbing():
-			service.request_actor_action(&"stow", otis)
+			use_equipment_hotkey(1)
 
 func show_feedback(message: String) -> void:
 	status.text = message
@@ -1229,6 +1252,7 @@ func apply_mechanical_settings() -> void:
 	otis.placement.invert_horizontal_rotation = values.rotation.invert_horizontal
 	otis.placement.invert_vertical_rotation = values.rotation.invert_vertical
 	otis.mouse_sensitivity = values.controls.mouse_sensitivity
+	OemOptics.Steering.bind_key(MechanicalInteractionSettings.STEERING_KEYS[values.controls.pilot_steering_key])
 	otis.placement.rotation_sensitivity = values.controls.precision_rotation_sensitivity
 	otis.tool_aim_sensitivity = values.controls.ads_sensitivity_multiplier
 	var tools: Array[FasteningTool] = [get_parent().bolt_tool as FasteningTool]
@@ -1254,6 +1278,7 @@ func suspend_tool_input() -> void:
 	if is_instance_valid(otis):
 		otis.physical_grip.release()
 	if is_instance_valid(otis) and is_instance_valid(otis.equipment):
+		otis.equipment.holster.cancel()
 		var tool := otis.equipped_tool()
 		if tool != null:
 			tool.update_removal(0.0, false)

@@ -226,6 +226,7 @@ static func capture(facility: Node) -> Dictionary:
 					row.oem.swing = [rig.swing.x,rig.swing.y,rig.swing.z]
 		if item is VehicleModule and item.module_kind == "cluster":
 			row.forward_quarters = item.forward_quarters
+			if item.pilot_steering>=0: row.pilot_steering = item.pilot_steering
 			if facility.vehicle_drive.parking_requested(item):
 				row.park_after_stop = true
 			row.parking_brake = item.parking_brake
@@ -418,6 +419,7 @@ static func restore(facility: Node, data: Dictionary) -> String:
 				OemCatalog.pose(body,body.pose_goal)
 		if body is VehicleModule and body.module_kind == "cluster":
 			body.forward_quarters = int(row.get("forward_quarters",0))
+			body.pilot_steering = int(row.get("pilot_steering",-1))
 			body.parking_brake = row.get("parking_brake",false)
 			body.park_on_commission = false
 		if body is VehicleModule and body.capacity_wh > 0:

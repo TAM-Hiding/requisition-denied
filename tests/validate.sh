@@ -236,3 +236,11 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/ch
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/audit.gd -- stock stairs
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/ownership.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/draw.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/pose.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/steering.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/hall.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b74/floor.gd -- bay-level bay-kick70 bay-kick120
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd -- 23
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b73/bay.gd -- 23 delayed-contact
