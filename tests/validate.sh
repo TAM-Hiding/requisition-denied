@@ -1,20 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-GODOT_BIN="${GODOT_BIN:-godot}"
-# Import first so global classes are registered on a fresh checkout.
-# Godot can return zero despite script errors: explicitly check its diagnostics too.
-log_file="$(mktemp)"
-test_data="$(mktemp -d)"
-export XDG_DATA_HOME="$test_data"
-trap 'rm -f "$log_file"; rm -rf "$test_data"' EXIT
-run_check() {
-  "$GODOT_BIN" "$@" 2>&1 | tee "$log_file"
-  if grep -Eq 'SCRIPT ERROR:|ERROR:' "$log_file"; then
-    exit 1
-  fi
-}
+# Keep this ordered list append-only. runner.py reads literal argv below the
+# marker, validates the entire inventory and never evaluates shell expressions.
+exec python3 -B tests/rd030x/runner.py "$@"
+# RD validation commands
 run_check --headless --editor --path . --quit
+python3 tests/fixtures/rd030x/assets.py
 run_check --headless --path . --script tests/validate_facility.gd
 run_check --headless --path . --script tests/validate_mobility.gd
 run_check --headless --path . --script tests/validate_manipulation_followup.gd
@@ -261,3 +253,7 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sp
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0 mate
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0 mate
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030x/audio_exit.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030x/room_contract.gd
+python3 tests/rd030x/test_runner.py
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030x/lifecycle.gd -- 1

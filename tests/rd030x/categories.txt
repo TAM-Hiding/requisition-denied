@@ -1,0 +1,62 @@
+# Category and base IDs. Variants share the parent category.
+core import project_configuration inventory workshop_equipment
+core belt_acquisition equipment_interaction equipment_refinement aurora
+core aurora_settings aurora_dialogue aurora_cadence aurora_audition
+core aurora_ai/voice_checks aurora_ai/llm_checks main_menu linux_launcher
+core satchel satchel_corrections round_stock_bag bag_opening
+core startup rd030b72/inventory rd030x/test_runner
+save rd028/persistence aurora_legacy_saves rd023a/save_during_inference aurora_memory_restart
+save world_drops world_entities vehicle_persistence persistence_integrity
+save world_environment world_connections fastener_checkpoint rd027b/complex
+save world_machinery world_file world_candidates world_publication_linux
+save world_publication development_recovery rd021/rider_save crane_recovery
+save rd024/grip_boundaries rd025/cold_probe rd025a/input_lifecycle control_restart
+save custom_restart rd019_world_compatibility adversarial_world vehicle_restart
+save delivery_restart rd029/network rd030a/persistence rd030a1/deposition
+save rd030b/checkpoint rd030b1/cold rd030b34/mount rd030b7/hall
+save rd030b72/legacy rd030b73/continue
+world facility environment terminal engineering_hall
+world layout_storage layout_editor storage_cells approved_hall_layout
+world facility_art facility_audio requisition_panel rd030b74/hall
+world rd030x/room_contract
+visual equipment_poses rd026/benchmark rd026a/asset_review rd026a/architecture_review
+visual festoon_presentation equipment_audio rd030b7/camera
+visual rd030b73/chase rd030b74/draw rd030b74/pose rd030b75/presentation
+visual rd030b75/browse rd030x/audio_exit
+mechanical mobility manipulation_followup precision_placement physics_followup
+mechanical android_chassis strength_upgrade mechanical_assembly universal_fastening
+mechanical scrap_stock material_delivery vehicle_modules machine_network
+mechanical vehicle_container_cargo wayfarer industrial_maintenance grab_cancel
+mechanical locomotion playtest_corrections prone_equipment bridge_crane
+mechanical crane_service crane_remote crane_rigging bridle
+mechanical vehicle_bridle lift_mass_properties strap_mode industrial_stock
+mechanical industrial_lifts moving_platforms beam_response fabrication_contacts
+mechanical occupied_hoist hollow_stock endstop_feedback pendant_storage
+mechanical extractor_contact vehicle_workshop delivery_skid vehicle_speed
+mechanical vehicle_drive vehicle_operation vehicle_obstacles compound_surfaces
+mechanical wedged_workpiece placement_alignment fastener_seating assembly_inspector
+mechanical vehicle_parking angle_alignment mating_contact rd024/operator_grip
+mechanical rd024/vehicle_steering rd024/grip_lab rd024/momentum_audit rd025/flight_audit
+mechanical rd025/handling_audit rd025a/optics rd025/grip_cleanup rd028/inspection
+mechanical rd029/cart rd029/seam rd029/handpiece rd029/guided rd029/travel
+mechanical rd030a/catalog rd030a/platform rd030a/optics rd030a/limbs
+mechanical rd030a/interfaces rd030a1/catalog rd030a1/oem rd030a1/geometry
+mechanical rd030b/domain rd030b/links rd030b/rigs rd030b/pilot
+mechanical rd030b/gait rd030b/skis rd030b1/pickup rd030b1/balance
+mechanical rd030b1/head rd030b1/stride rd030b1/exit_phase rd030b2/ledge
+mechanical rd030b34/release rd030b34/lift rd030b34/grip rd030b34/rail
+mechanical rd030b34/vault rd030b34/swing rd030b5/capacity rd030b5/rotation
+mechanical rd030b5/withdraw rd030b5/supported rd030b5/hall rd030b5/articulated
+mechanical rd030b6/settle rd030b6/mobility shop_build/supervisor shop_build/collection
+mechanical rd030b7/otis rd030b7/edge rd030b7/grips rd030b7/climb
+mechanical rd030b7/tool rd030b7/trace rd030b71/player rd030b71/gimbals
+mechanical rd030b71/modules rd030b71/arms rd030b71/tools rd030b71/wrench
+mechanical rd030b71/motion rd030b71/shoes rd030b71/carrier rd030b72/custom
+mechanical rd030b72/equip rd030b72/otis rd030b72/service rd030b72/spatial
+mechanical rd030b72/aim rd030b72/reach rd030b72/hands rd030b73/legs
+mechanical rd030b73/radial rd030b73/stride rd030b73/hands rd030b73/bay
+mechanical rd030b73/audit rd030b74/ownership rd030b74/steering rd030b74/floor
+mechanical rd030b75/tool rd030b75/locked rd030b75/drive rd030b75/pedestal
+mechanical rd030b75/sprint_legs rd030b75/sprint_power rd030b75/sprint rd030b75/sprint_pedestal
+core rd030x/assets
+save rd030x/lifecycle

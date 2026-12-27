@@ -1,0 +1,486 @@
+{
+  "snapshot_pacific": "2026-12-26",
+  "repository": "TAM-Hiding/requisition-denied",
+  "default": "main",
+  "main": "939cda4d7c22f12ace21c267d818e792c5653f11",
+  "baseline": "15a4c982340db0a19b06f75b69a952c062957206",
+  "candidate_branch": "integration/rd-030x-infrastructure",
+  "pulls": [
+    {
+      "pr": 35,
+      "state": "closed",
+      "draft": true,
+      "merged": false,
+      "head": "integration/rd-027c-godot-48",
+      "head_sha": "81b09a03eb31cff060cd219d2990efc5a9c8181c",
+      "base": "integration/rd-027b-accepted",
+      "base_sha": "0c4699100f71dc5fe32e284c51eb1f3607beffd8",
+      "ci": "success",
+      "run": 49090849712,
+      "native": "accepted within milestone scope",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7679474690",
+      "parents": [
+        "0c4699100f71dc5fe32e284c51eb1f3607beffd8"
+      ],
+      "base_in_head": true,
+      "in_main": true,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 36,
+      "state": "closed",
+      "draft": false,
+      "merged": true,
+      "head": "integration/rd-027-handoff",
+      "head_sha": "7f25c59ce0048f797ad0f569cfc9e24b27237e9b",
+      "base": "main",
+      "base_sha": "2fe0089cff78fca52284205271a4b25a08299970",
+      "ci": "success",
+      "run": 49167301605,
+      "native": "accepted within milestone scope",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7681153186",
+      "parents": [
+        "81b09a03eb31cff060cd219d2990efc5a9c8181c"
+      ],
+      "base_in_head": true,
+      "in_main": true,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 37,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-028-universal-machines",
+      "head_sha": "a1183557c2343e4a09ce5cbf8b83940d5e9c68c9",
+      "base": "main",
+      "base_sha": "939cda4d7c22f12ace21c267d818e792c5653f11",
+      "ci": "success",
+      "run": 49170707013,
+      "native": "accepted within milestone scope",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7681548907",
+      "parents": [
+        "939cda4d7c22f12ace21c267d818e792c5653f11"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 38,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-029-welding",
+      "head_sha": "eb2c4df5aed5d4d29faaa36aa8503d21bf080e4f",
+      "base": "feature/rd-028-universal-machines",
+      "base_sha": "a1183557c2343e4a09ce5cbf8b83940d5e9c68c9",
+      "ci": "success",
+      "run": 49175439697,
+      "native": "accepted within milestone scope",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7682507712",
+      "parents": [
+        "a1183557c2343e4a09ce5cbf8b83940d5e9c68c9"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 39,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-029a-welding-ergonomics",
+      "head_sha": "a362609ec3b89a123452d66e67e7f1a841873327",
+      "base": "feature/rd-029-welding",
+      "base_sha": "eb2c4df5aed5d4d29faaa36aa8503d21bf080e4f",
+      "ci": "success",
+      "run": 49182924613,
+      "native": "accepted within milestone scope",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7683555375",
+      "parents": [
+        "eb2c4df5aed5d4d29faaa36aa8503d21bf080e4f"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 40,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030a-robotic-components",
+      "head_sha": "b7102cfe4725e87e5ae48139636bac3416916df3",
+      "base": "feature/rd-029a-welding-ergonomics",
+      "base_sha": "a362609ec3b89a123452d66e67e7f1a841873327",
+      "ci": "success",
+      "run": 49191839947,
+      "native": "accepted within milestone scope",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7688128062",
+      "parents": [
+        "a362609ec3b89a123452d66e67e7f1a841873327"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 41,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030a1-weld-coverage",
+      "head_sha": "cb38a7dfef59edba2b1c0258f576d5e42c609bf4",
+      "base": "feature/rd-030a-robotic-components",
+      "base_sha": "b7102cfe4725e87e5ae48139636bac3416916df3",
+      "ci": "success",
+      "run": 49211300695,
+      "native": "accepted within milestone scope",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7688128062",
+      "parents": [
+        "b7102cfe4725e87e5ae48139636bac3416916df3"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 42,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b-functional-articulation",
+      "head_sha": "70bcb68b64c62446d395a9eeb98d25cdc066fb94",
+      "base": "feature/rd-030a1-weld-coverage",
+      "base_sha": "cb38a7dfef59edba2b1c0258f576d5e42c609bf4",
+      "ci": "success",
+      "run": 49219690630,
+      "native": "feedback only",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7688890688",
+      "parents": [
+        "cb38a7dfef59edba2b1c0258f576d5e42c609bf4"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 43,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b1-articulation-refinement",
+      "head_sha": "4ad688d106d6ecb8e230eeef1f639b8775400b07",
+      "base": "feature/rd-030b-functional-articulation",
+      "base_sha": "70bcb68b64c62446d395a9eeb98d25cdc066fb94",
+      "ci": "success",
+      "run": 49228120160,
+      "native": "feedback only",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7724590142",
+      "parents": [
+        "70bcb68b64c62446d395a9eeb98d25cdc066fb94"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 44,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b2-climb-stride",
+      "head_sha": "9f0de30d1e9eac907a0e6d66373d24cd1d0220ff",
+      "base": "feature/rd-030b1-articulation-refinement",
+      "base_sha": "4ad688d106d6ecb8e230eeef1f639b8775400b07",
+      "ci": "success",
+      "run": 49468400832,
+      "native": "feedback only",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7724590142",
+      "parents": [
+        "4ad688d106d6ecb8e230eeef1f639b8775400b07"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 45,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b34-physical-refinement",
+      "head_sha": "40f33397f633b74a3f208d4f34c8a81b729d92ab",
+      "base": "feature/rd-030b2-climb-stride",
+      "base_sha": "9f0de30d1e9eac907a0e6d66373d24cd1d0220ff",
+      "ci": "success",
+      "run": 49477273566,
+      "native": "accepted within milestone scope",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7726104945",
+      "parents": [
+        "9f0de30d1e9eac907a0e6d66373d24cd1d0220ff"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 46,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b5-interaction-reliability",
+      "head_sha": "31725031fdc3f224c3a9d671ee3a3dcb3511806c",
+      "base": "feature/rd-030b34-physical-refinement",
+      "base_sha": "40f33397f633b74a3f208d4f34c8a81b729d92ab",
+      "ci": "success",
+      "run": 49493493316,
+      "native": "no explicit acceptance verified",
+      "parents": [
+        "095125ab069edc1d2e5f7ec540e99737cad22e3d"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 47,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "experiment/chatgpt-shop-build",
+      "head_sha": "b7b0eaf4d17fe9d8c4502502496b469210a2a315",
+      "base": "feature/rd-030b5-interaction-reliability",
+      "base_sha": "31725031fdc3f224c3a9d671ee3a3dcb3511806c",
+      "ci": "success",
+      "run": 49731255655,
+      "native": "feedback only",
+      "evidence": "https://github.com/TAM-Hiding/requisition-denied/issues/30#issuecomment-7761801613",
+      "parents": [
+        "7d6639f4c1a6d8e4640a884df98f71ea0906916f"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 48,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b6-functional-mobility",
+      "head_sha": "8c8239a0b97a3e8d82ec01a51c88bbe9efdedea1",
+      "base": "feature/rd-030b5-interaction-reliability",
+      "base_sha": "31725031fdc3f224c3a9d671ee3a3dcb3511806c",
+      "ci": "success",
+      "run": 49743731563,
+      "native": "no explicit acceptance verified",
+      "parents": [
+        "31725031fdc3f224c3a9d671ee3a3dcb3511806c"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 49,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b7-embodied-control",
+      "head_sha": "2e877cf81a59e105318fd989a51ce70e08eec89c",
+      "base": "playtest/rd-030b6-shop-builds",
+      "base_sha": "3ed6a2eac60275fbc63a40fcde2abf50a6a494fe",
+      "ci": "success",
+      "run": 49965084903,
+      "native": "no explicit acceptance verified",
+      "parents": [
+        "3ed6a2eac60275fbc63a40fcde2abf50a6a494fe"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 50,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b71-player-interaction-unification",
+      "head_sha": "8fb6db72b051bcaa86d8301331d19c3a3c1f8590",
+      "base": "feature/rd-030b7-embodied-control",
+      "base_sha": "2e877cf81a59e105318fd989a51ce70e08eec89c",
+      "ci": "success",
+      "run": 49973676026,
+      "native": "no explicit acceptance verified",
+      "parents": [
+        "2e877cf81a59e105318fd989a51ce70e08eec89c"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 51,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b72-spatial-arms-equipment",
+      "head_sha": "c134217806e0ce4f9a2d0a5733a9ef8ff6c1a629",
+      "base": "feature/rd-030b71-player-interaction-unification",
+      "base_sha": "8fb6db72b051bcaa86d8301331d19c3a3c1f8590",
+      "ci": "success",
+      "run": 49998844120,
+      "native": "no explicit acceptance verified",
+      "parents": [
+        "c8dda7c6ca2686b172272bc7b6133b01f244bfbb"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 52,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b73-wayfarer-limbs",
+      "head_sha": "10ed6c651696d0a39489ce36ef46c8fa4ca696a0",
+      "base": "feature/rd-030b72-spatial-arms-equipment",
+      "base_sha": "c134217806e0ce4f9a2d0a5733a9ef8ff6c1a629",
+      "ci": "success",
+      "run": 50689515234,
+      "native": "no explicit acceptance verified",
+      "parents": [
+        "c134217806e0ce4f9a2d0a5733a9ef8ff6c1a629"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 53,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b74-procedural-animation",
+      "head_sha": "08e93c342f98c149b1d4bff04134f3f930108908",
+      "base": "feature/rd-030b73-wayfarer-limbs",
+      "base_sha": "10ed6c651696d0a39489ce36ef46c8fa4ca696a0",
+      "ci": "success",
+      "run": 50710283700,
+      "native": "no explicit acceptance verified",
+      "parents": [
+        "dd8f257e7af2636f973835a72c20365b0cf125a1"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    },
+    {
+      "pr": 54,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "feature/rd-030b75-frame-parity",
+      "head_sha": "15a4c982340db0a19b06f75b69a952c062957206",
+      "base": "feature/rd-030b74-procedural-animation",
+      "base_sha": "08e93c342f98c149b1d4bff04134f3f930108908",
+      "ci": "success",
+      "run": 50753000975,
+      "native": "no explicit acceptance verified",
+      "parents": [
+        "cc2162becae9edecf68a1e21cb56a1002be8a501"
+      ],
+      "base_in_head": true,
+      "in_main": false,
+      "in_54": true,
+      "outside_54": 0
+    }
+  ],
+  "shop_merge": {
+    "sha": "3ed6a2eac60275fbc63a40fcde2abf50a6a494fe",
+    "parents": [
+      "8c8239a0b97a3e8d82ec01a51c88bbe9efdedea1",
+      "b7b0eaf4d17fe9d8c4502502496b469210a2a315"
+    ]
+  },
+  "nonancestor_refs_before_track_b": [
+    {
+      "branch": "rd-007-modular-machinery",
+      "sha": "f4f2ba659e6d31a2ba116d7c36d15682ec865966",
+      "tree_equivalent_main_commit": "95ffab8ca8ca73b7cc38a0d8e7d0c4d296f3fc74"
+    },
+    {
+      "branch": "rd-008-universal-fastening",
+      "sha": "0be9a61a6f70798d08e9591cc61f129f95cbeabd",
+      "tree_equivalent_main_commit": "757fd406988f7042f8b1bb5011631b42dd0dca83"
+    },
+    {
+      "branch": "rd-009-scrap-stock",
+      "sha": "5acd8ffd9b693512e3f2c5a88dead202e5793a9d",
+      "tree_equivalent_main_commit": "a362667fa7ce8942c234e56e3936cd42ed89e384"
+    },
+    {
+      "branch": "rd-010-wayfarer-chassis",
+      "sha": "84e33b8559663add29570419a0b656c9a3384ea3",
+      "tree_equivalent_main_commit": "147c4e6fa6a4ad4afc3ae0f3d2f1d2a6c14986a3"
+    },
+    {
+      "branch": "rd-011-inventory-foundation",
+      "sha": "45beca1cacb52e90571040b6abda3051954161de",
+      "tree_equivalent_main_commit": "52660e5c80e89fc9db850d3760c606c25b8c2348"
+    },
+    {
+      "branch": "rd-012-physical-satchel",
+      "sha": "3dcbe440832cd419fcf2f24c92babaf679e1e4c9",
+      "tree_equivalent_main_commit": "e003a309bcdbff0b6377e603f387c8f5b4ac6e4f"
+    },
+    {
+      "branch": "rd-013-expanded-locomotion",
+      "sha": "6c3a9eecf34f27fe87305a04510c9b3c14ba8bdc",
+      "tree_equivalent_main_commit": "826729024ae60284ac5949e5f15299f50dd0e9b7"
+    },
+    {
+      "branch": "rd-014a-engineering-test-hall",
+      "sha": "e6676a78666e0c2364405842540e821169f76628",
+      "tree_equivalent_main_commit": "0e22c471d54f7694e3600b0d3ee7ccef9c6788f0"
+    },
+    {
+      "branch": "rd-014b-layout-editor",
+      "sha": "28ded879ce1a2da626aa71c5af23dab92e7f5c2d",
+      "tree_equivalent_main_commit": "4adb163ef81f93654f41e024bd0ae3a79cf1d077"
+    },
+    {
+      "branch": "rd-014c-hall-integration",
+      "sha": "79c666fe72d5bf10d6f3563d3343c55a527080f3",
+      "tree_equivalent_main_commit": "9a3666b29069eb1a3e1e0c645d21eacdd477b616"
+    },
+    {
+      "branch": "rd-015a-overhead-crane",
+      "sha": "4f1dc2fdcd5bb5ea26c03522014b228b015302fa",
+      "tree_equivalent_main_commit": "ed11e7e252dd13f15c0f75a4345b6bd7aeb55318"
+    }
+  ]
+}

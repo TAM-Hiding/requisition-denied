@@ -1,0 +1,243 @@
+visible_launch,fixture,ci53_instances,ci54_instances
+1,run_check --headless --editor --path . --quit,0,0
+2,validate_facility.gd,12,0
+3,validate_mobility.gd,0,0
+4,validate_manipulation_followup.gd,0,12
+5,validate_equipment_poses.gd,0,14
+6,validate_project_configuration.gd,0,0
+7,validate_environment.gd,0,0
+8,validate_precision_placement.gd,8,0
+9,validate_terminal.gd,10,0
+10,validate_physics_followup.gd,8,0
+11,validate_android_chassis.gd,0,0
+12,validate_strength_upgrade.gd,0,0
+13,validate_mechanical_assembly.gd,0,10
+14,validate_universal_fastening.gd,8,8
+15,validate_scrap_stock.gd,10,0
+16,validate_material_delivery.gd,0,0
+17,validate_vehicle_modules.gd,8,0
+18,validate_machine_network.gd,20,0
+19,rd028/persistence.gd,0,0
+20,rd028/persistence.gd -- --restore,0,0
+21,validate_vehicle_container_cargo.gd,0,0
+22,validate_wayfarer.gd,0,0
+23,validate_inventory.gd,0,14
+24,validate_workshop_equipment.gd,0,6
+25,validate_belt_acquisition.gd,0,0
+26,validate_equipment_interaction.gd,0,0
+27,validate_equipment_refinement.gd,0,0
+28,validate_industrial_maintenance.gd,25,0
+29,validate_aurora.gd,0,0
+30,validate_aurora_settings.gd,0,0
+31,validate_aurora_dialogue.gd,0,0
+32,validate_grab_cancel.gd,0,18
+33,validate_aurora_cadence.gd,10,10
+34,validate_aurora_audition.gd,0,0
+35,rd023/perception_restart.gd -- continue (archived),0,0
+36,rd023a/save_during_inference.gd,8,8
+37,rd023/perception_restart.gd -- save,0,20
+38,rd023/perception_restart.gd -- continue,0,0
+39,rd023/perception_restart.gd -- new,0,8
+40,rd023/perception_restart.gd -- legacy,10,0
+41,validate_main_menu.gd,0,0
+42,validate_satchel.gd,0,0
+43,validate_world_drops.gd,0,14
+44,validate_satchel_corrections.gd,8,8
+45,validate_round_stock_bag.gd,0,0
+46,validate_bag_opening.gd,0,8
+47,validate_locomotion.gd,0,0
+48,validate_playtest_corrections.gd,0,0
+49,validate_prone_equipment.gd,0,12
+50,validate_engineering_hall.gd,0,8
+51,validate_layout_storage.gd,0,0
+52,validate_layout_editor.gd,0,0
+53,validate_layout_editor.gd -- --workshop-layout,0,0
+54,validate_storage_cells.gd,0,0
+55,validate_approved_hall_layout.gd,0,8
+56,validate_bridge_crane.gd,14,0
+57,validate_crane_service.gd,0,0
+58,validate_crane_remote.gd,0,0
+59,validate_crane_rigging.gd,0,14
+60,validate_bridle.gd,0,0
+61,validate_vehicle_bridle.gd,0,0
+62,validate_lift_mass_properties.gd,0,0
+63,validate_strap_mode.gd,0,0
+64,validate_industrial_stock.gd,0,0
+65,validate_industrial_lifts.gd,16,0
+66,validate_moving_platforms.gd,0,12
+67,validate_beam_response.gd,0,0
+68,validate_world_entities.gd,0,0
+69,validate_vehicle_persistence.gd,0,0
+70,validate_persistence_integrity.gd,8,0
+71,validate_world_environment.gd,12,14
+72,rd026/benchmark.gd -- --check,14,0
+73,rd026a/asset_review.gd -- --check,0,0
+74,rd026a/architecture_review.gd -- --check,14,16
+75,validate_world_connections.gd,14,0
+76,validate_fastener_checkpoint.gd,0,0
+77,rd027b/complex.gd,0,0
+78,rd027b/complex.gd -- --restore,0,0
+79,validate_world_machinery.gd,0,36
+80,validate_world_file.gd,8,8
+81,validate_world_candidates.gd,0,0
+82,validate_facility_art.gd,0,0
+83,validate_facility_audio.gd,0,0
+84,validate_festoon_presentation.gd,21,0
+85,validate_equipment_audio.gd,0,12
+86,validate_fabrication_contacts.gd,14,0
+87,validate_development_recovery.gd,0,0
+88,validate_occupied_hoist.gd,0,0
+89,rd021/rider_save.gd,16,0
+90,validate_hollow_stock.gd,0,0
+91,validate_endstop_feedback.gd,25,24
+92,validate_pendant_storage.gd,0,0
+93,validate_pendant_storage.gd -- connected,0,30
+94,validate_pendant_storage.gd -- stowed,0,0
+95,validate_pendant_storage.gd -- restored,0,10
+96,validate_extractor_contact.gd,0,18
+97,validate_vehicle_workshop.gd,0,0
+98,validate_requisition_panel.gd,0,0
+99,validate_delivery_skid.gd,0,0
+100,validate_vehicle_speed.gd,0,14
+101,validate_vehicle_drive.gd,22,0
+102,validate_vehicle_operation.gd,18,0
+103,validate_vehicle_obstacles.gd,0,20
+104,validate_compound_surfaces.gd,0,0
+105,validate_wedged_workpiece.gd,0,12
+106,validate_placement_alignment.gd,0,12
+107,validate_fastener_seating.gd,0,0
+108,validate_crane_recovery.gd,10,0
+109,validate_assembly_inspector.gd,12,16
+110,validate_vehicle_parking.gd,0,0
+111,validate_angle_alignment.gd,0,14
+112,validate_mating_contact.gd,0,0
+113,rd024/operator_grip.gd,0,24
+114,rd024/vehicle_steering.gd,0,0
+115,rd024/grip_lab.gd -- --verify,0,0
+116,rd024/momentum_audit.gd -- --expect-inertia,0,0
+117,rd024/grip_boundaries.gd,0,0
+118,rd024/grip_boundaries.gd -- --restore,14,0
+119,rd025/flight_audit.gd,8,10
+120,rd025/handling_audit.gd,12,0
+121,rd025a/optics.gd,0,0
+122,rd025/grip_cleanup.gd,0,0
+123,rd025/cold_probe.gd,20,0
+124,rd025/cold_probe.gd -- --restore,0,0
+125,rd025a/input_lifecycle.gd,0,0
+126,rd025a/input_lifecycle.gd -- --restore,12,0
+127,run_check --headless --path . --quit-after 120,0,0
+128,rd028/inspection.gd,16,18
+129,rd029/cart.gd,0,0
+130,rd029/seam.gd,14,16
+131,rd029/network.gd,0,0
+132,rd029/network.gd -- --restore,0,0
+133,rd029/handpiece.gd,22,0
+134,rd029/guided.gd,20,0
+135,rd029/travel.gd,8,0
+136,rd030a/catalog.gd,8,0
+137,rd030a/platform.gd,0,0
+138,rd030a/optics.gd,0,10
+139,rd030a/limbs.gd,0,0
+140,rd030a/persistence.gd,0,0
+141,rd030a/persistence.gd -- --restore,0,0
+142,rd030a/interfaces.gd,0,14
+143,rd030a1/catalog.gd,14,16
+144,rd030a1/oem.gd,0,0
+145,rd030a1/geometry.gd,0,16
+146,rd030a1/deposition.gd,0,0
+147,rd030a1/deposition.gd -- --restore,0,0
+148,rd030b/domain.gd,0,0
+149,rd030b/links.gd,0,16
+150,rd030b/rigs.gd,0,0
+151,rd030b/pilot.gd,12,12
+152,rd030b/gait.gd,8,0
+153,rd030b/skis.gd,0,0
+154,rd030b/checkpoint.gd,0,0
+155,rd030b/checkpoint.gd -- --restore,0,0
+156,rd030b1/pickup.gd,0,0
+157,rd030b1/balance.gd,0,0
+158,rd030b1/head.gd,0,10
+159,rd030b1/stride.gd,0,14
+160,rd030b1/exit_phase.gd,8,0
+161,rd030b1/cold.gd,0,0
+162,rd030b1/cold.gd -- --restore,0,0
+163,rd030b2/ledge.gd,0,0
+164,rd030b34/release.gd,0,15
+165,rd030b34/lift.gd,0,22
+166,rd030b34/mount.gd,0,0
+167,rd030b34/mount.gd -- --restore,8,8
+168,rd030b34/grip.gd,0,14
+169,rd030b34/rail.gd,12,0
+170,rd030b34/vault.gd,0,0
+171,rd030b34/swing.gd,12,0
+172,rd030b5/capacity.gd,0,14
+173,rd030b5/rotation.gd,0,0
+174,rd030b5/withdraw.gd,12,12
+175,rd030b5/supported.gd,0,0
+176,rd030b5/hall.gd,8,8
+177,rd030b5/articulated.gd,0,0
+178,rd030b6/settle.gd,8,0
+179,rd030b6/mobility.gd,0,0
+180,shop_build/supervisor.gd,8,8
+181,shop_build/collection.gd,0,0
+182,rd030b7/camera.gd,0,0
+183,rd030b7/otis.gd,0,0
+184,rd030b7/edge.gd,0,0
+185,rd030b7/grips.gd,0,0
+186,rd030b7/climb.gd,0,8
+187,rd030b7/tool.gd,0,0
+188,rd030b7/trace.gd,0,0
+189,rd030b7/hall.gd,0,0
+190,rd030b71/player.gd,8,0
+191,rd030b71/gimbals.gd,0,0
+192,rd030b71/modules.gd,0,0
+193,rd030b71/arms.gd,0,8
+194,rd030b71/tools.gd,0,0
+195,rd030b71/wrench.gd,0,12
+196,rd030b71/motion.gd,17,0
+197,rd030b71/shoes.gd,0,8
+198,rd030b71/carrier.gd,0,0
+199,rd030b72/custom.gd,10,0
+200,rd030b72/equip.gd,16,18
+201,rd030b72/inventory.gd,0,8
+202,rd030b72/legacy.gd,0,0
+203,rd030b72/otis.gd,10,12
+204,rd030b72/service.gd,0,16
+205,rd030b72/spatial.gd,0,0
+206,rd030b72/aim.gd,19,0
+207,rd030b72/reach.gd,0,8
+208,rd030b72/hands.gd,0,8
+209,rd030b73/legs.gd,0,0
+210,rd030b73/radial.gd,0,0
+211,rd030b73/stride.gd,0,0
+212,rd030b73/continue.gd,0,0
+213,rd030b73/hands.gd,0,10
+214,rd030b73/chase.gd,0,0
+215,rd030b73/bay.gd,0,0
+216,rd030b73/bay.gd OPPOSITE=1,10,0
+217,rd030b73/audit.gd -- stock stairs,0,12
+218,rd030b74/ownership.gd,0,10
+219,rd030b74/draw.gd,0,0
+220,rd030b74/pose.gd,12,0
+221,rd030b74/steering.gd,0,18
+222,rd030b74/hall.gd,0,0
+223,rd030b74/floor.gd -- bay-level bay-kick70 bay-kick120,0,0
+224,rd030b73/bay.gd -- 23,10,12
+225,rd030b73/bay.gd -- 23 delayed-contact,0,0
+226,rd030b75/presentation.gd,,0
+227,rd030b75/tool.gd,,0
+228,rd030b75/browse.gd,,8
+229,rd030b75/locked.gd,,8
+230,rd030b75/drive.gd,,8
+231,rd030b75/pedestal.gd -- 0 stock,,0
+232,rd030b75/pedestal.gd -- 0,,0
+233,rd030b75/pedestal.gd -- 0 OPPOSITE=1,,0
+234,rd030b75/pedestal.gd -- 0 mate,,14
+235,rd030b75/pedestal.gd -- 0 mate OPPOSITE=1,,0
+236,rd030b75/sprint_legs.gd,,0
+237,rd030b75/sprint_power.gd,,0
+238,rd030b75/sprint.gd PARITY_STRICT=1,,8
+239,rd030b75/sprint_pedestal.gd -- 0,,10
+240,rd030b75/sprint_pedestal.gd -- 0 OPPOSITE=1,,0
+241,rd030b75/sprint_pedestal.gd -- 0 mate,,0
+242,rd030b75/sprint_pedestal.gd -- 0 mate OPPOSITE=1,,0

@@ -24,13 +24,43 @@ fingerprint() {
       -type f -printf '%p %s %T@\0' | sort -z
   } | sha256sum
 }
+# The source signature cannot detect a missing generated sample or texture.
+# Check the actual runtime remaps, ignoring editor metadata and .md5 churn.
+shopt -s globstar nullglob
+check_imports() {
+  local file line artifact
+  for file in .godot/global_script_class_cache.cfg .godot/uid_cache.bin icon.svg.import; do
+    if [[ ! -f "$file" || ! -s "$file" ]]; then
+      printf 'Missing or empty import file: %s\n' "$file" >&2
+      return 1
+    fi
+  done
+  for file in icon.svg.import data/**/*.import; do
+    artifact=
+    while IFS= read -r line; do
+      if [[ "$line" == 'path="res://.godot/imported/'*'"' ]]; then
+        artifact=${line#*res://}
+        artifact=${artifact%\"}
+        break
+      fi
+    done < "$file"
+    if [[ -z "$artifact" || ! -f "$artifact" || ! -s "$artifact" ]]; then
+      printf 'Missing or empty import for %s: %s\n' "$file" "${artifact:-no runtime remap}" >&2
+      if [[ -f "$artifact" && ! -s "$artifact" ]]; then
+        printf 'If import still fails, close Godot, move the empty generated output aside and relaunch.\n' >&2
+      fi
+      return 1
+    fi
+  done
+}
 signature="$(fingerprint)"
-if [[ -f .godot/global_script_class_cache.cfg && -s .godot/uid_cache.bin && -f "$stamp" && "$(cat "$stamp")" == "$signature" ]] && compgen -G '.godot/imported/icon.svg-*.ctex' >/dev/null; then
+if [[ -f "$stamp" && "$(cat "$stamp")" == "$signature" ]] && check_imports; then
   exit 0
 fi
 rm -f -- "$stamp"
 log=.godot/rd-import.log
-if ! "$engine" --headless --editor --path "$root" --import > "$log" 2>&1 || grep -Eq 'SCRIPT ERROR:|ERROR:' "$log"; then
+if ! "$engine" --headless --editor --path "$root" --import > "$log" 2>&1 \
+    || grep -Eq 'SCRIPT ERROR:|ERROR:' "$log" || ! check_imports >> "$log" 2>&1; then
   printf 'Project import failed. Diagnostics in %s/%s\n' "$root" "$log" >&2
   cat "$log" >&2
   exit 1
