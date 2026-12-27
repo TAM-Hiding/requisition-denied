@@ -105,11 +105,20 @@ func exchange() -> void:
 	var coast := trace("No power")
 	check(not drive.configuration(vc).powered and drive.configuration(vc).power_w==0. and large.charge_wh==remaining,"Final withdrawal cuts drive")
 	check(operation.assignments[vc].paused and coast<speed+.01,"Loss cancels command without impulse")
+	# Verify the passive brake with the last pack isolated. Take the whole
+	# battery off the mating surface before returning it to the guides.
+	if "coast" not in OS.get_cmdline_user_args():
+		if not await operate(vc,&"park_vehicle"): return
+		await ticks(65)
+		check(trace("Unpowered brake")<.03 and vc.parking_brake,"Manual parking remains mechanical")
+		await remove_last()
 	if not await operate(large,&"insert_module"): return
 	await ticks(25)
 	speed = trace("Reconnected")
 	check(drive.configuration(vc).powered and large.charge_wh<=remaining and large.charge_wh>remaining-.1,"Same pack recovers at real charge")
 	check(operation.assignments[vc].paused and speed<coast+.03,"No automatic restart")
+	if "coast" in OS.get_cmdline_user_args():
+		check(not vc.parking_brake and drive.configuration(vc).operating_state=="Neutral","Reconnecting in neutral preserves coasting")
 	if not await operate(vc,&"park_vehicle"): return
 	await ticks(60)
 	trace("Brake")
@@ -126,9 +135,8 @@ func exchange() -> void:
 	check(distance>.94 and distance<1.06,"Second command drives one finite service length")
 	check(operation.assignments[vc].paused and vc.parking_brake and drive.configuration(vc).root.linear_velocity.length()<.03,"Automatic stop and park")
 
-func lift_clear() -> void:
-	var start := small.global_position
-	operator.camera.look_at(small.to_global(Vector3.UP*.03))
+func take(pack: VehicleModule) -> bool:
+	operator.camera.look_at(pack.to_global(Vector3.UP*.03))
 	await ticks(3)
 	var event := InputEventKey.new()
 	event.keycode = KEY_G
@@ -136,16 +144,48 @@ func lift_clear() -> void:
 	event.pressed = true
 	event.shift_pressed = true
 	root.push_input(event,true)
-	var started := Time.get_ticks_usec()
-	while Time.get_ticks_usec()-started<220000:
-		if not operator.placement.is_grabbing():
-			operator.camera.look_at(small.to_global(Vector3.UP*.03))
-			start = small.global_position
-		await physics_frame
+	# Use the existing Hall N wall-clock hold. Fixed-fps hosts otherwise
+	# produce a variable number of extra steps after the grip catches.
+	OS.delay_msec(225)
 	event.pressed = false
 	root.push_input(event,true)
-	check(operator.placement.is_grabbing() and operator.placement._grab==small,"Shift+G takes released cell alone · "+operator.placement.last_grab_feedback)
-	if not operator.placement.is_grabbing(): return
+	var held := operator.placement.is_grabbing() and operator.placement._grab==pack
+	check(held,"Shift+G takes "+str(pack.name)+" alone · "+operator.placement.last_grab_feedback)
+	return held
+
+func remove_last() -> void:
+	var tray := parts[8]
+	var remaining := large.charge_wh
+	if not await take(large): return
+	for i in 2:
+		mouse(MOUSE_BUTTON_WHEEL_DOWN,true)
+		mouse(MOUSE_BUTTON_WHEEL_DOWN,false)
+	# Keep the reticle above the tray while lifting. With the brake set,
+	# reversing the scroll and aim should return the body to its resting pose.
+	var eye := operator.camera.global_position
+	var aim := tray.to_global(Vector3.UP*.016)
+	var span := (aim-eye).slide(Vector3.UP).length_squared()
+	aim.y = eye.y-sqrt(maxf(.001,operator.placement.distance**2-span))
+	operator.camera.look_at(aim)
+	await ticks(36)
+	var clearance := tray.to_local(large.global_position).y - .016
+	print("BP-03 lift ",clearance," m · ",operator.placement.last_grab_feedback)
+	check(clearance>.12 and drive.configuration(vc).power_w==0.,"Last cell leaves the insertion envelope with no power")
+	for i in 2:
+		mouse(MOUSE_BUTTON_WHEEL_UP,true)
+		mouse(MOUSE_BUTTON_WHEEL_UP,false)
+	operator.camera.look_at(tray.to_global(Vector3.UP*.016))
+	await ticks(40)
+	tap(KEY_G)
+	await ticks(22)
+	var offset := tray.to_local(large.global_position)
+	print("Returned BP-03 ",offset," · ",operator.placement.last_grab_feedback)
+	check(not operator.placement.is_grabbing() and offset.distance_to(Vector3.UP*.016)<.024,"Last cell rests loose in guides")
+	check(not large.fastened and large.charge_wh==remaining and not drive.configuration(vc).powered,"No debit before latch")
+
+func lift_clear() -> void:
+	if not await take(small): return
+	var start := small.global_position
 	for i in 2:
 		mouse(MOUSE_BUTTON_WHEEL_DOWN,true)
 		mouse(MOUSE_BUTTON_WHEEL_DOWN,false)

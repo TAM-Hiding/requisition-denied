@@ -279,3 +279,4 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/re
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 dual
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 mate dual
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 mate dual
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/exchange.gd -- coast

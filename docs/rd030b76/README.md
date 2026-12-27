@@ -10,11 +10,11 @@ Track A builds on [#54](https://github.com/TAM-Hiding/requisition-denied/pull/54
 2. Press **E** at the development scrap rack. Choose **Hall Jigs → P · Live battery exchange → Deliver Hall Jig**. Go through to the Engineering Test Hall. Leave the delivery lane clear. Stand alongside the small pack with the VC-1 in reach.
 3. Use **E → Machine Diagnostics**. BP-02 is latched. BP-03 rests loose in the far guides. Only BP-02 should supply the cart. On VC-1 choose **E → Service Crawl**. The request is 1 m straight at 0.08 m/s, with a 15 s cutoff, obstacle stop and no detour. Use **Stop Vehicle** or **Park Vehicle** at any time. Issue a new crawl from rest if you need more time.
 4. Aim slightly toward the leading edge of BP-03 and choose **E → Insert Module**. Both packs should discharge. Choose **E → Release Latch** on BP-02, hold **Shift+G** for 0.2 s, release the keys, scroll down two clicks, look up to lift clear, turn away from the cart and tap **G**. The wheels should keep driving. The menu rechecks the reticle when you select an action.
-5. Release BP-03. Expect coasting and zero motor power. Leave the unlatched pack in its guides, choose **Insert Module** again and check the charge. The cart should stay in neutral until commanded. Park it, then request a fresh crawl and watch it stop automatically.
+5. Release BP-03. Expect coasting and zero motor power. Use **Park Vehicle** while unpowered. Lift BP-03 clear with **Shift+G**, lower it with the wheel, tap **G** to leave it in the guides and choose **Insert Module** again. Check the charge and brake. Request a fresh crawl and watch it stop automatically. On a second run re-latch while coasting without parking first. Expect neutral until explicitly commanded.
 6. Order any matching pack and tray under **OEM Parts → Other**. Check the scale, terminal arrows, data plate, charge lights and pawls from both camera modes. Bolt the receiver, lower the matching pack by hand or crane and try a reversed one. Save and **Continue saved world**. Verify all serials and the empty and loose hardware. Check reach, menu timing, mouse capture, collisions, feedback, sound and frame pacing on the Dell.
 7. Repeat [Hall O and Hall N](../rd030b75/README.md) and check the stock tool draw, holster, grip, climbing and chase camera. A power failure can release powered hands and drop a suspended load. Use a clear lane.
 
-The [Hall P replay](../../tests/fixtures/rd030b76/exchange.gd) stages Otis alongside the actual delivered jig. Headless mode supplies pointer capture. Scripted aim follows the live article. E routes through the reticle and menu, with a 40-tick wait on battery choices. Button signals, Shift+G and wheel events exercise production actions. The fixture never positions a battery after delivery. During development the one-pack, two-pack and remaining-pack speeds were 0.076, 0.078 and 0.078 m/s. The first pack cleared the guides by about 350 mm and the reissued crawl stopped at 0.996 m. The last pack stayed loose in its guides for re-latching. Hand alignment, time pressure and native feel remain operator checks.
+The [Hall P replay](../../tests/fixtures/rd030b76/exchange.gd) stages Otis alongside the actual delivered jig. Headless mode supplies pointer capture. Scripted aim follows the live article. E routes through the reticle and menu, with a 40-tick wait on battery choices. Button signals, Shift+G and wheel events exercise production actions. The fixture never positions a battery after delivery. During development the one-pack, two-pack and remaining-pack speeds were 0.076, 0.078 and 0.078 m/s. The first pack cleared the guides by about 350 mm and the reissued crawl stopped at 0.996 m. The default trial applies the unpowered brake and lifts the final cell 417 mm before setting it back down. The coast trial leaves it loose in its guides for re-latching. An earlier test let a variable number of physics frames pass during the wall-clock hold and once caught the guide at 5 mm. Both now use the same measured 225 ms key hold as Hall N before advancing the lift. If a hand catches, re-centre over the guide before dragging sideways. Hand alignment, time pressure and native feel remain operator checks.
 
 ## Repeat measurements
 
@@ -49,6 +49,7 @@ function replay_power() {
 }
 replay_power power -- --ticks
 replay_power exchange
+replay_power exchange -- coast
 replay_power bank_save
 replay_power bank_save -- --restore
 OPPOSITE=1 replay_power refit -- 0 mate dual
@@ -58,7 +59,7 @@ PARITY_STRICT=1 replay_power drive -- dual
 
 ## Track B handoff
 
-The only shared change against `bfe461344da19ecbd489f81652a81dd0510408d5` is the tail of [tests/validate.sh](../../tests/validate.sh). Preserve the infrastructure driver and the historical prefix. Append these 17 literal commands once. The two save launches share a profile. The positional `dual` argument and existing OPPOSITE flag need no new parser axis. Add these lines to the infrastructure categories when combining branches.
+The only shared change against `36b6bf4933afc43be03b8dabdc4f3a0c5bd4d4b6` is the tail of [tests/validate.sh](../../tests/validate.sh). Preserve the infrastructure driver and the historical prefix. Append these 18 literal commands once. The two save launches share a profile. The positional `dual` argument and existing OPPOSITE flag need no new parser axis. Add these lines to the infrastructure categories when combining branches.
 
 ```text
 mechanical rd030b76/models
