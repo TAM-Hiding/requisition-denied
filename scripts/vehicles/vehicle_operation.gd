@@ -219,6 +219,7 @@ func diagnostics(part: VehicleModule) -> String:
 	if part.module_kind in OemCatalog.SOCKETS:
 		var link: FastenerConnection = facility.robotics.latch(part)
 		lines.insert(1,"Latched · "+WorldEntities.id_for(link.b) if link else "Socket empty · no service")
+	if part.module_kind==&"fork": lines.insert(1,OemCatalog.Fork.inspect_tine(part))
 	if part.module_kind in OemCatalog.ARTICULATED:
 		var rating := ""
 		if part.rated_capacity_kg > 0.0:

@@ -203,11 +203,11 @@ static func assemble(supply: ScrapSupply, config: int) -> Dictionary:
 	return assemble_plan(supply,plan,AABB(corner,footprint))
 
 ## Stock extensions reserve the complete footprint before dispensing.
-static func assemble_plan(supply: ScrapSupply, plan: Array[Dictionary], bounds: AABB, headings := [0.0]) -> Dictionary:
+static func assemble_plan(supply: ScrapSupply, plan: Array[Dictionary], bounds: AABB, headings := [0.0], search: DeliverySearch = null) -> Dictionary:
 	if supply.busy(): return supply.rejected("REQUEST ALREADY PROCESSING")
 	if plan.is_empty(): return supply.rejected("UNKNOWN OEM KIT")
 	if not supply.fits_world_limit(plan.size()): return supply.rejected("FACILITY ARTICLE LIMIT REACHED")
-	var search := supply.search(true)
+	if search==null: search = supply.search(true)
 	if search == null or search.congested: return supply.rejected("DELIVERY AREA UNAVAILABLE")
 	var site := search.find_site(bounds,.009,headings)
 	if site.is_empty(): return supply.rejected("CLEAR THE HALL DELIVERY PAD")

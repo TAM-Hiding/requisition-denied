@@ -309,14 +309,7 @@ func _physics_process(delta: float) -> void:
 		if optics.pilot.control:
 			var pilot := optics.pilot
 			mounted.present(pilot)
-			help.text = "WASD Move · Shift Boost · ←/→ Turn · C View · Shift+C Shoulder · Y Heading · Ctrl+1–0/Tab Optics · M Joints · Esc Exit"
-			if pilot.engineering:
-				help.text += "\nEngineering · Tab Arm · F Aim · J/L I/K U/O Joints · Shift Link · E Use · G Grip · Shift+G Clear"
-			else:
-				help.text += "\nE Equip/use · G Grab/release · Shift+G Precision · Tab Arm · T Inventory · 1 Stow · 2–6 Draw · X Drop"
-				if pilot._has_legs: help.text += " · Alt Crouch · Space Jump"
-				if pilot._has_support_grip(): help.text += " · Space Pull"
-				elif pilot._has_wheels and not pilot._has_legs: help.text += " · Space Park"
+			help.text = pilot.help_text()
 			crosshair.position = optics.camera.get_viewport().get_visible_rect().get_center() - crosshair.size * .5
 			crosshair.modulate = Color.WHITE
 			crosshair.visible = not pilot.engineering or pilot.aim_assist
@@ -1167,6 +1160,12 @@ func perform_action(action: StringName) -> void:
 	if menu_target is VehicleModule and action in RoboticsService.ACTIONS:
 		var module := menu_target as VehicleModule
 		if not service.permitted(otis,otis.camera,module,otis.interaction_distance): return
+		if action == &"exchange_limbs" and module.module_kind==&"service_stand":
+			var bench := preload("res://scripts/robotics/rack_panel.gd").new()
+			get_parent().robotics.editing = bench
+			add_child(bench)
+			bench.open(self,module)
+			return
 		if action == &"assign_camera":
 			get_parent().robotics.edit_camera(module,self)
 			return

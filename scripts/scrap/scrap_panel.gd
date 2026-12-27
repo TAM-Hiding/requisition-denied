@@ -238,7 +238,7 @@ func _show_catalog(tab: int) -> void:
 	specs.visible = oem_mode or equipment_mode
 	if equipment_mode: detail.hide()
 	feedback.add_theme_font_size_override("font_size",14 if oem_mode else 18)
-	exit_hint.text = "DRAG TO ROTATE   ·   VC-1 & BP PACKS IN VEHICLE PARTS   ·   ESC EXIT" if oem_mode else "ESC EXIT"
+	exit_hint.text = "DRAG TO ROTATE   ·   HALL JIG Q  /  SERVICE STAND   ·   ESC EXIT" if oem_mode else "ESC EXIT"
 	quantity = 1
 	stock.clear()
 	if jig_mode or equipment_mode:
@@ -309,7 +309,11 @@ func select_stock(index: int) -> void:
 			"Pilot cart. E equip red gun on left · RMB aim · LMB bolt · R remove · B refill · 1 stow · 2 draw · T inventory.",
 			"Tab · walk · E gun · 1 stow · Tab · Y · approach · Shift+G green · lift · J seat · Tab · 2 draw · RMB dot · LMB bolt.",
 			"RF-II · LW-2H Sprint pair · BP-II S. Pilot the head in the long aisle. Shift+Y for close work. Leave space to brake.",
-			"BP-02 live · BP-03 loose in guides. E on VC-1 → Service Crawl. E on 03 → Insert Module. E on 02 → Release Latch. Hold Shift+G · wheel down twice · lift."
+			"BP-02 live · BP-03 loose in guides. E on VC-1 → Service Crawl. E on 03 → Insert Module. E on 02 → Release Latch. Hold Shift+G · wheel down twice · lift.",
+			"E on the RS-1 sign → Exchange Limbs. Park RF-II within 2 m. Change limbs, rebind controls or restore stock.",
+			"Pilot VC-1 · V forks · Y chassis · hold U to narrow before W · I/K lift · J/L tilt · E lock · W+R turn. Repeat R for a pallet on a clear mark.",
+			"GA-1 pair · Z Independent · Tab drum · G deploy · I/K reel · E brake · X release · F cut. Shift+I winds both.",
+			"Reinforced walker · independent FL-3 forks. Pilot VC-1 and enter fork mode with V."
 		][index]
 		dispense_button.text = "RIG AND LIFT CART" if index == 0 else "DELIVER HALL JIG"
 	elif oem_mode:

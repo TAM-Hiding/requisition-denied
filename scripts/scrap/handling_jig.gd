@@ -4,9 +4,13 @@ const LABELS := ["A · Suspended cart", "B · Heavy stock and LD-3 pair",
 	"C · Mating surfaces", "D · Powered service biped", "E · Unsolicited Supervisor",
 	"F · Mantis", "G · Department of Clearance", "H · Lunchbox", "I · Existential Crisis",
 	"J · Loaded LD-3", "K · Engineering · grip load", "L · Engineering · tool fit",
-	"M · Service carrier","N · Walking work bay","O · Wayfarer Sprint","P · Live battery exchange"]
+	"M · Service carrier","N · Walking work bay","O · Wayfarer Sprint","P · Live battery exchange",
+	"Q · OEM service department","R · Loadmaster carrier","S · Grapple lane","T · Loadmaster walker"]
 
 func order(source: ScrapSupply, id: int) -> Dictionary:
+	if id == 16: return preload("res://scripts/scrap/service_department.gd").order(source)
+	if id in [17,19]: return preload("res://scripts/scrap/fork_carrier.gd").order(source,id==19)
+	if id == 18: return preload("res://scripts/scrap/grapple_bay.gd").order(source)
 	if id == 15:
 		return preload("res://scripts/scrap/power_carrier.gd").order(source)
 	if id == 14:

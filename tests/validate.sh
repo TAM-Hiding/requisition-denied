@@ -280,3 +280,19 @@ OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 mate dual
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 mate dual
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/exchange.gd -- coast
+
+# RD-030B.7.7 · Hall Q–T hardware, service, recovery and transport
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/models.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/specialist.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/service.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/technician.gd
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/technician.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/legs.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/legs_service.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/grapple.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/grapple_limits.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/grapple_mixed.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/fork.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/fork_limits.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/fork_limits.gd -- overload
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/fork_walker.gd

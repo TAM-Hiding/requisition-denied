@@ -122,6 +122,7 @@ static func _endpoint_ok(id: Variant, gone: Variant, broken: bool, entities: Dic
 		if endpoint.get("kind") == "oem_link":
 			var recipe: Dictionary = WorldEntitySchema.recipes()[entities.records[endpoint.cartridge].definition]
 			if recipe.role == &"arm" and int(endpoint.pivot) == 2: return false # Gripper
+			if recipe.role == &"fork": return false # Moving tine
 		return _body_id(id, entities)
 	if not broken or entities.records.has(id):
 		return false
@@ -452,6 +453,10 @@ static func restore(facility: Node3D, data: Dictionary) -> String:
 				return "Saved assembly root conflicts with its fixed support."
 			if preferred is RigidBody3D and not preferred.freeze:
 				preferred.sleeping = preferred_roots[preferred]
+		for part in facility.get_tree().get_nodes_in_group(&"vehicle_modules"):
+			if facility.is_ancestor_of(part) and part.module_kind==&"fork":
+				preload("res://scripts/scrap/fork_carrier.gd").restore(facility.scrap_supply)
+				break
 	return _restore_crane(facility, crane, data.crane)
 
 static func _restore_crane(facility: Node3D, crane: BridgeCrane, data: Dictionary) -> String:

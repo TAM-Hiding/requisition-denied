@@ -5,11 +5,13 @@ const SEAT := Vector3(0,.024,0)
 const DIRECT_PACKS := ["veh_battery_1","veh_battery_2","veh_battery_3",VehicleCatalog.SPRINT]
 const FlatPower := preload("res://scripts/robotics/flat_power.gd")
 const Gait := preload("res://scripts/robotics/oem_gait.gd")
+const OemActions := preload("res://scripts/robotics/oem_actions.gd")
+var grapples := preload("res://scripts/robotics/grapple.gd").new()
 var gait := Gait.new()
 var _stances := {}
 var _support := {}
 var _previous: VehicleModule
-const ACTIONS := [&"pilot_machine",&"rotate_forward",&"insert_module",&"release_latch",&"cycle_pose",&"view_onboard",&"assign_camera"]
+const ACTIONS := [&"exchange_limbs",&"pilot_machine",&"rotate_forward",&"insert_module",&"release_latch",&"cycle_pose",&"view_onboard",&"assign_camera"]
 var world: Node
 var graph: FasteningSystem
 var moving: Array[VehicleModule] = []
@@ -18,6 +20,8 @@ var editing: ConfirmationDialog
 
 func configure(facility: Node) -> void:
 	world = facility
+	OemActions.install()
+	grapples.configure(facility)
 	graph = world.fastening
 	process_physics_priority = 2
 
@@ -221,6 +225,7 @@ func open_tray(part: VehicleModule) -> VehicleModule:
 
 func actions(part: VehicleModule) -> Array[StringName]:
 	var result: Array[StringName] = []
+	if part.module_kind==&"service_stand": result.append(&"exchange_limbs")
 	if latch(part):
 		result.append(&"release_latch")
 	elif part.module_kind in OemCatalog.SOCKETS or (not part.fastened and part.module_kind in [&"cluster",&"battery"] and open_tray(part)):
@@ -337,6 +342,7 @@ func balance(machine: Dictionary,delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if not world or not world.world_ready: return
 	var pilot = world.optics.pilot
+	grapples.tick(delta)
 	var powered := _support.duplicate()
 	if is_instance_valid(pilot.control):
 		var active: Dictionary = world.machines.describe(pilot.control)
@@ -348,7 +354,7 @@ func _physics_process(delta: float) -> void:
 			pilot.jump = false
 			for leg in active.roles.get(&"leg",[]):
 				if leg.functional(): powered[leg] = active.oem_scale
-			for manipulator in active.roles.get(&"arm",[]):
+			for manipulator in active.roles.get(&"arm",[])+active.roles.get(&"fork",[]):
 				if pilot.working(manipulator): powered[manipulator] = active.oem_scale
 			# End bench programs before the operator takes the same actuator.
 			for part in moving.duplicate():
@@ -358,7 +364,8 @@ func _physics_process(delta: float) -> void:
 					moving.erase(part)
 			if not active.wheels.is_empty():
 				var move: Vector2 = intent.move.rotated(-pilot.control.forward_quarters*PI*.5)
-				world.vehicle_drive.command(pilot.control,move,intent.turn)
+				if pilot.forks.active: pilot.forks.travel(world.vehicle_drive,pilot.control,move,intent.turn)
+				else: world.vehicle_drive.command(pilot.control,move,intent.turn)
 	for part in moving.duplicate():
 		if not graph.usable_body(part):
 			moving.erase(part)
@@ -379,6 +386,7 @@ func _physics_process(delta: float) -> void:
 
 	var recovery := {}
 	for part in get_tree().get_nodes_in_group(&"vehicle_modules"):
+		if part.module_kind==&"service_stand" and world.is_ancestor_of(part): OemCatalog.Rack.transfer(part,delta)
 		if part.has_meta(&"oem_rig") and world.is_ancestor_of(part):
 			OemLimbs.drive(part,delta,powered.get(part,0.0))
 
@@ -431,11 +439,14 @@ func _relieve_contact(frame: RigidBody3D,contact: Dictionary,share: float) -> vo
 
 func describe(machine: Dictionary) -> void:
 	if not machine.controlled: return
-	for kind in [&"arm",&"leg",&"camera",&"head"]:
+	for kind in [&"arm",&"leg",&"camera",&"head",&"fork"]:
 		for part: VehicleModule in machine.roles.get(kind,[]):
 			if not part.functional(): continue
 			var feature := "Onboard optics"
-			if kind == &"arm": feature = "Arm pose"
+			if kind == &"fork": feature = "Fork lift"
+			if kind == &"arm":
+				feature = {"GA-1":"Grapple","TA-1":"Tool collet","MA-1":"Magnet",
+					"RA-1":"Telescopic jaw","PA-1":"Precision jaw"}.get(part.get_meta(&"oem_rig").get("family",""),"Arm pose")
 			if kind == &"leg": feature = "Leg pose"
 			if machine.oem_powered and not machine.capabilities.has(feature):
 				machine.capabilities.append(feature)

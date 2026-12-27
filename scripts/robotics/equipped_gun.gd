@@ -52,6 +52,7 @@ func _accessible(tool: FasteningTool) -> String:
 	return ""
 
 func equip(tool: FasteningTool,machine: Dictionary,from_socket := false) -> String:
+	if not preload("res://scripts/robotics/arm_capability.gd").tool(arm): return "No tool coupling"
 	if _joint.is_valid(): return "Stow or drop the equipped gun first"
 	if not is_instance_valid(tool) or tool.state!=InteractableObject.State.WORLD \
 			or tool.fastened or tool.storage_owner or tool.equipment_owner or tool.freeze \

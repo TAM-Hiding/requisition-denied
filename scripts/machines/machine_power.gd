@@ -67,7 +67,7 @@ static func sample(data: Dictionary, delta: float, requested_arm: VehicleModule 
 	var optics := 0.0
 	var motors := 0.0
 	var rated := 0.0
-	for kind in [&"camera",&"head",&"arm",&"leg"]:
+	for kind in [&"camera",&"head",&"arm",&"leg",&"fork"]:
 		for part: VehicleModule in data.get("roles",{}).get(kind,[]):
 			if not part.functional(): continue
 			if kind in OemCatalog.OPTICAL:
