@@ -22,17 +22,17 @@ static func build(body: VehicleModule) -> void:
 		_box(body,skin,Vector3(.29*side,.021,.275),Vector3(.108,.042,.270),&"graphite")
 		_box(body,skin,Vector3(.29*side,.051,-.355),Vector3(.104,.018,.10),&"yellow")
 		_box(body,skin,Vector3(.164*side,1.554,0),Vector3(.14,.112,.12),&"slate")
-		_box(body,skin,Vector3(.242*side,HEIGHT,0),Vector3(.016,.160,.160),&"machined")
+		_pad(body,skin,Vector3(.242*side,HEIGHT,0),Vector3(.016,.160,.160))
 	_box(body,skin,Vector3(0,.061,.239),Vector3(.814,.056,.115),&"slate")
 	_box(body,skin,Vector3(0,.832,.242),Vector3(.124,1.49,.082),&"teal")
 	_box(body,skin,Vector3(0,HIP+.092,.125),Vector3(.212,.16,.24),&"slate")
-	_box(body,skin,Vector3(0,HIP+.008,0),Vector3(.40,.016,.28),&"machined")
+	_pad(body,skin,Vector3(0,HIP+.008,0),Vector3(.40,.016,.28))
 	_box(body,skin,Vector3(0,HEIGHT,.07),Vector3(.20,.14,.31),&"slate")
 	_box(body,skin,Vector3(0,1.652,-.104),Vector3(.446,.164,.035),&"graphite")
 	_box(body,skin,Vector3(0,1.716,-.123),Vector3(.384,.008,.006),&"yellow")
 	for i in 2:
 		var seat := SOCKET-Vector3.UP*GAP*i
-		_box(body,skin,seat-Vector3.BACK*.008,Vector3(.434,.314,.016),&"machined")
+		_pad(body,skin,seat-Vector3.BACK*.008,Vector3(.434,.314,.016))
 		body.mark("IN  /  1 kW" if i==0 else "OUT  /  900 W",seat+Vector3(0,.146,.001),.00059).rotation = Vector3.ZERO
 	var plate := body.mark("RS  /  01    •    E   SERVICE",Vector3(0,1.67,-.123),.00115)
 	plate.rotation = Vector3(0,PI,0)
@@ -42,6 +42,12 @@ static func build(body: VehicleModule) -> void:
 static func _box(body: VehicleModule,skin: MachineSkin,point: Vector3,size: Vector3,surface: StringName) -> void:
 	body.collider(point,size)
 	skin.casting(point,size,surface,minf(.007,size[size.min_axis_index()]*.2))
+
+# Only the two shoulders, common hip plate and two battery backings are
+# machined lands. Keep the frame, feet and sign out of the pad approach.
+static func _pad(body: VehicleModule,skin: MachineSkin,point: Vector3,size: Vector3) -> void:
+	_box(body,skin,point,size,&"machined")
+	body.get_child(-1).set_meta(&"oem_pad",true)
 
 static func tray(i: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.RIGHT,PI*.5),SOCKET-Vector3.UP*GAP*i)

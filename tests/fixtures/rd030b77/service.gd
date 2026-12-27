@@ -45,6 +45,14 @@ func operate() -> void:
 	var actor: OtisController = world.get_node("Otis")
 	var ui = world.get_node("InteractionUI")
 	var rack := parts[9] as VehicleModule
+	var faces := Vector3i.ZERO
+	for child in rack.get_children():
+		# The compound root also carries copies of the attached limb shapes.
+		if child.has_meta(&"fastener_body"): continue
+		if child is CollisionShape3D and child.has_meta(&"oem_pad") and child.shape is BoxShape3D:
+			var size: Vector3 = child.shape.size
+			faces[size.min_axis_index()] += 1
+	check(faces==Vector3i(2,1,2),"RS-1 has two shoulder lands, a hip plate and two receiver backings")
 	var count := graph.installed_count()
 	var view: Vector3 = rack.to_global(Vector3(0,1.65,-.123))
 	actor.global_position = rack.to_global(Vector3(0,.015,-1.05))
