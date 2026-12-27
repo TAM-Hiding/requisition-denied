@@ -2,6 +2,7 @@ class_name WorldRobotics
 extends RefCounted
 
 static func validate(data: Dictionary) -> String:
+	if not data.entities.get("grapple_lane",false) is bool: return "Invalid grapple lane"
 	var enabled := data.has("robotics_version")
 	if enabled != data.connections.has("latches") or (enabled and not WorldPersistence.number(data.robotics_version,1,1)):
 		return "Incomplete or unsupported robotics extension."
@@ -14,7 +15,14 @@ static func validate(data: Dictionary) -> String:
 		if not enabled or not row.get("oem") is Dictionary or not recipe.has("role") or row.kind != "vehicle_module":
 			return "Missing OEM hardware record for " + id
 		var state: Dictionary = row.oem
-		var split: bool = data.entities.has("articulation_version") and recipe.role in [&"arm",&"leg"]
+		var split: bool = data.entities.has("articulation_version") and recipe.role in [&"arm",&"leg",&"fork"]
+		if state.has("fork_locked") != (split and recipe.role==&"fork") or not state.get("fork_locked",false) is bool:
+			return "Invalid fork lock on "+id
+		if state.has("extension") != (split and String(row.definition).begins_with("oem_arm_ra1_")) or not WorldPersistence.number(state.get("extension",0),0,1):
+			return "Invalid reach stroke on "+id
+		if state.has("line"):
+			if not String(row.definition).begins_with("oem_arm_ga1_") or not state.line is Dictionary or not preload("res://scripts/robotics/grapple.gd").valid(state.line):
+				return "Invalid grapple on "+id
 		if state.has("leg_angles") and not (split and recipe.role==&"leg"):
 			return "Unexpected leg bearing command on " + id
 		if state.has("swing") and not (split and recipe.role == &"arm"):
@@ -38,6 +46,10 @@ static func validate_links(records: Dictionary) -> String:
 	for id: String in records:
 		var row: Dictionary = records[id]
 		var recipe: Dictionary = WorldEntitySchema.recipes().get(row.definition,{})
+		if recipe.get("role")==&"fork":
+			if not OemCatalog.Fork.valid_links(records,id): return "Invalid FL-3 mast or tine on "+id
+			expected[id+"-L0"] = true
+			continue
 		if recipe.get("role") not in [&"arm",&"leg"]: continue
 		var arm: bool = recipe.role == &"arm"
 		var tier: int = recipe.stage
@@ -76,6 +88,7 @@ static func validate_links(records: Dictionary) -> String:
 			if arm and not targets.is_empty() and not WorldPersistence.number(targets[i],limits.x,limits.y):
 				return "Invalid joint command on " + key
 			var frame := previous*OemLimbs.anchor(tier,arm,i)
+			if i==2 and row.oem.has("extension"): frame.origin += frame.basis.y*OemLimbs.REACH_STROKE*row.oem.extension
 			var pose: Transform3D = InventoryItem.parse_pose(link.pose)
 			var angle := rad_to_deg(frame.basis.y.signed_angle_to(pose.basis.y,frame.basis*axis))
 			# Allow bounded solver compliance under contact and load.

@@ -1,6 +1,7 @@
 extends RefCounted
 ## One transient grasp per real cartridge. All attachment coordinates are
 ## relative to live bodies. Neither endpoint changes physics ownership.
+const Ability := preload("res://scripts/robotics/arm_capability.gd")
 const Tool := preload("res://scripts/robotics/manipulator_tool.gd")
 var arm: VehicleModule
 var optics: Node
@@ -43,7 +44,7 @@ func look(relative: Vector2) -> void:
 	if movable(): _carry.look(self,relative)
 
 func scroll(steps: float) -> void:
-	if movable(): _carry.scroll(self,steps)
+	if movable(): _carry.scroll(self,steps*(.3 if Ability.family(arm)=="PA-1" else 1.))
 
 func rotate(relative: Vector2) -> void:
 	if movable() and precision: _carry.rotate(self,relative)
@@ -66,6 +67,7 @@ func reach_mount(point: Vector3,scale: float,delta: float) -> bool:
 ## Called only after exposing the actual article at its mount. A normal
 ## jaw ray must strike this exact body before any grip can be established.
 func at_jaw(machine: Dictionary, body: PhysicsBody3D, point: Vector3) -> bool:
+	if not Ability.jaw(arm): return false
 	if active() or not is_instance_valid(body) or not arm.functional() or not machine.oem_powered or machine.owner != "Remote pilot" or arm not in machine.members: return false
 	var rig: Dictionary = arm.get_meta(&"oem_rig")
 	var jaw := optics.world.fastening.physics_root(rig.joints.back()) as RigidBody3D
@@ -108,6 +110,9 @@ func disconnect_arm() -> void:
 	aim_assist = false
 
 func request(key: Key,precise := false) -> void:
+	if not Ability.jaw(arm) and not (Ability.family(arm)=="MA-1" and key==KEY_G):
+		status = "No hand fitted"
+		return
 	if key == KEY_F:
 		aim_assist = not aim_assist
 		_aim_body = null
@@ -121,7 +126,7 @@ func request(key: Key,precise := false) -> void:
 			status = "Finish reach or cancel with G"
 			return
 		_action = key
-		if key == KEY_G: precision = precise
+		if key == KEY_G: precision = precise or Ability.family(arm)=="PA-1"
 
 func active() -> bool:
 	return is_instance_valid(held) or _action != 0
@@ -441,6 +446,12 @@ func _contact(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D,expected: Phys
 	if item in machine.members or hit.collider in machine.roots:
 		status = "Own frame blocks jaw"
 		return false
+	if _action==KEY_G:
+		var reason := Ability.refusal(arm,item,hit.collider)
+		if reason:
+			status = reason
+			return false
+	elif not Ability.jaw(arm): return false
 	if _action == KEY_E:
 		if _normal() and expected and hit.position.distance_to(expected.to_global(_aim_point))>.08:
 			status = "Bring jaw to the selected control"
@@ -514,6 +525,10 @@ func _pull(machine: Dictionary,palm: Marker3D,jaw: RigidBody3D,scale: float,delt
 			or graph.physics_root(_contact_body) != held or held in machine.roots or _contact_body in machine.members
 			or held.collision_layer == 0 or (held is RigidBody3D and not _available(held))):
 		release("Grip interrupted")
+		return
+	var reason := Ability.refusal(arm,_contact_body,held)
+	if reason:
+		release(reason)
 		return
 	var point := held.to_global(_anchor)
 	var goal := palm.to_global(_offset)

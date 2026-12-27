@@ -2,7 +2,9 @@ class_name OemPilot
 extends RefCounted
 ## One Development operator owns a VC, independently of the optical feed.
 ## All key and grip state disappears with the live session.
+const Ability := preload("res://scripts/robotics/arm_capability.gd")
 const PAIRS := [[KEY_J,KEY_L],[KEY_I,KEY_K],[KEY_U,KEY_O]]
+var forks := preload("res://scripts/robotics/fork_controls.gd").new()
 var optics: Node
 var control: VehicleModule
 var arm: VehicleModule
@@ -25,7 +27,7 @@ var _draw_w := 0.0
 var _supply := 1.0
 var _selected: Grip
 var status: String:
-	get: return _selected.status if _selected else "No powered arm"
+	get: return _selected.status if _selected else "FL-3 Loadmaster" if forks.available() else "No powered arm"
 var held: PhysicsBody3D:
 	get: return equipped if equipped else _selected.held if _selected and is_instance_valid(_selected.held) else null
 var aim_assist: bool:
@@ -77,6 +79,9 @@ func start(part: VehicleModule) -> String:
 	return ""
 
 func _refresh(machine: Dictionary) -> void:
+	var fork_active := forks.active
+	forks.refresh(machine)
+	if fork_active and not forks.active: pause_input()
 	_arms.clear()
 	_has_legs = machine.roles.has(&"leg")
 	_has_wheels = not machine.wheels.is_empty()
@@ -105,6 +110,7 @@ func _select(index: int) -> void:
 	# grips and assisted reach jobs remain owned by their cartridges.
 	tool.clear()
 	loadout._cancel()
+	_stop_slide()
 	for pair in PAIRS+EXTRA:
 		for key in pair: _keys.erase(key)
 	arm = null if _arms.is_empty() else _arms[index%_arms.size()]
@@ -113,7 +119,7 @@ func _select(index: int) -> void:
 	_rotating = false
 
 func steering_constrained() -> bool:
-	if engineering or _climbing or _pull>0. or _pending_g>=0 or _rotating: return true
+	if forks.active or engineering or _climbing or _pull>0. or _pending_g>=0 or _rotating: return true
 	if tool.aiming or not tool._queue.is_empty() or tool.wrench.operating(): return true
 	if _axis(KEY_Q,KEY_R)!=0. or _axis(KEY_LEFT,KEY_RIGHT)!=0.: return true
 	if optics.world.get_node("InteractionUI").inventory.construct_pilot==self: return true
@@ -122,6 +128,9 @@ func steering_constrained() -> bool:
 	return false
 
 func pause_input() -> void:
+	_stop_slide()
+	forks.clear()
+	if is_instance_valid(control): optics.world.robotics.grapples.clear_input()
 	optics.steering.cancel()
 	_keys.clear()
 	move = Vector2.ZERO
@@ -139,6 +148,8 @@ func pause_input() -> void:
 		if not is_instance_valid(grip.held): grip.release()
 
 func clear() -> void:
+	forks.clear()
+	if is_instance_valid(control): optics.world.robotics.grapples.clear_input()
 	owners.begin()
 	var ui = optics.world.get_node_or_null("InteractionUI") if is_instance_valid(optics.world) else null
 	if ui and ui.inventory and ui.inventory.construct_pilot==self: ui.inventory.hide_inventory()
@@ -210,7 +221,13 @@ func _release_all() -> void:
 	_stroke = 0.
 	_climbing = false
 
+func _stop_slide() -> void:
+	if Ability.moving(arm): OemLimbs.set_extension(arm,arm.get_meta(&"oem_rig").extension)
+
 func _toggle() -> void:
+	_stop_slide()
+	forks.clear()
+	optics.world.robotics.grapples.clear_input()
 	optics.steering.cancel()
 	loadout._cancel()
 	tool.clear()
@@ -247,6 +264,9 @@ func with_motor(machine: Dictionary,part: VehicleModule) -> Dictionary:
 	return loaded
 
 func _equip(item: FasteningTool) -> void:
+	if not Ability.tool(arm):
+		notify("Select a hand or technician collet first")
+		return
 	var machine: Dictionary = optics.world.machines.describe(control)
 	if not authorized(machine):
 		notify("Pilot link unavailable")
@@ -257,6 +277,7 @@ func _equip(item: FasteningTool) -> void:
 			return
 	var issue := "No free powered arm · release a grip first"
 	var choices := _arms.duplicate()
+	if Ability.family(arm)=="TA-1": choices.clear()
 	if arm:
 		choices.erase(arm)
 		choices.push_front(arm)
@@ -301,6 +322,16 @@ func _use() -> void:
 
 func route(event: InputEvent) -> void:
 	if event.is_echo(): return
+	if not engineering and is_instance_valid(control):
+		var was_active := forks.active
+		# A drawn gun owns V for grade. Shift+V still enters the carriage.
+		var grade: bool = equipped!=null and not forks.active and event is InputEventKey and not event.shift_pressed and KEY_V in [event.keycode,event.physical_keycode]
+		if not grade and forks.route(event):
+			if was_active and not forks.active: pause_input()
+			elif not was_active and forks.active: _stop_slide()
+			return
+		if optics.world.robotics.grapples.route(self,event): return
+		if Ability.route(self,event): return
 	# Releasing R may arrive after a tool took ownership of mode input.
 	if not event.is_pressed() and event.is_action("tool_mode_toggle"): _keys.erase(KEY_R)
 	if not engineering and tool.route(event,self):
@@ -395,7 +426,7 @@ func route(event: InputEvent) -> void:
 	boost = _keys.has(KEY_SHIFT) and not _linked and not _keys.has(KEY_G)
 
 func _support(grip: Grip) -> bool:
-	return is_instance_valid(grip.held) and not grip.movable()
+	return is_instance_valid(grip.held) and Ability.general(grip.arm) and not grip.movable()
 
 func _has_support_grip() -> bool:
 	return grips.values().any(_support)
@@ -467,20 +498,48 @@ func _extra(part: VehicleModule) -> Vector3:
 
 func working(part: VehicleModule = null) -> bool:
 	if part == null: part = arm
-	if not is_instance_valid(part) or not grips.has(part): return false
+	if not is_instance_valid(part): return false
+	if part.module_kind==&"fork": return forks.working(part)
+	if not grips.has(part): return false
+	if optics.world.robotics.grapples.working(part) or Ability.moving(part): return true
 	var hand: Gun = guns[part]
 	return hand.returning() or is_instance_valid(hand.item) or grips[part].active() or loadout.working(part) \
 		or not _extra(part).is_zero_approx() or not _jog(part).is_zero_approx()
 
+func help_text() -> String:
+	var travel := "WASD Move · Shift Boost · ←/→ Turn · C View · Shift+C Shoulder · Y Heading · Ctrl+1–0/Tab Optics · M Joints · Esc Exit"
+	if engineering:
+		var manual := "Engineering · Tab Arm · J/L I/K U/O Joints · Shift Link · Shift+G Clear"
+		if Ability.jaw(arm): manual += " · F Aim · E Use · G Grip"
+		elif Ability.family(arm)=="MA-1": manual += " · G Contact"
+		return travel+"\n"+manual
+	if forks.active:
+		return "WASD Travel · Q/R Turn · C View · Y Heading · M Joints · Esc Exit\n"+forks.readout()
+	var controls := "Tab Arm · T Inventory"
+	match Ability.family(arm):
+		"GA-1": controls += " · Aim at a visible anchor · Shift for paired commands"
+		"TA-1": controls += " · E Couple · 1 Stow · 2–6 Draw · X Drop"
+		"MA-1": controls += " · "+Ability.Keys.label(&"magnet_switch")+" Magnet on/off · Switch off before leaving"
+		"PA-1","RA-1": controls += " · E Use · G Grab/release · Shift+G Precision"
+		"": controls = "T Inventory"
+		_: controls = "E Equip/use · G Grab/release · Shift+G Precision · Tab Arm · T Inventory · 1 Stow · 2–6 Draw · X Drop"
+	if _has_legs: controls += " · Alt Crouch · Space Jump"
+	if _has_support_grip(): controls += " · Space Pull"
+	elif _has_wheels and not _has_legs: controls += " · Space Park"
+	return travel+"\n"+controls
+
 func readout() -> String:
 	var text := status
 	if _selected:
-		text = "Arm %d/%d · %s" % [_arms.find(arm)+1,_arms.size(),"Uni-Bolt · 1 Stow · X Drop" if equipped else _selected.readout()]
+		text = "Arm %d/%d · %s" % [_arms.find(arm)+1,_arms.size(),"Uni-Bolt · 1 Stow · X Drop" if equipped else Ability.hint(self,_selected)]
 		for i in _arms.size():
 			var other: Grip = grips[_arms[i]]
 			if other != _selected and guns[_arms[i]].item: text += " · #%d Uni-Bolt" % [i+1]
 			elif other != _selected and other.active():
 				text += " · #%d %s" % [i+1, "%.0f N" % other.load_n if other.held else "reach"]
+	if forks.available() and not forks.active:
+		var modifier := "Shift+" if equipped and not forks.active and Ability.Keys.key_for(&"fork_mode")==KEY_V else ""
+		text += "\n"+modifier+forks.readout()
 	text += " · %.0f W" % _draw_w
 	if _supply < .999: text += " · Limited %.0f%%" % (100. * _supply)
 	if _has_legs:

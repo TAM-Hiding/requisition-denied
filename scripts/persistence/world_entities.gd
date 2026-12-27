@@ -129,6 +129,7 @@ static func capture(facility: Node) -> Dictionary:
 	if not shop.ready_to_transfer():
 		return {"retryable":true, "issue":"Finish moving or emptying equipment before saving."}
 	var data := {"articulation_version":1, "records": {}, "authored": {}, "removed": [], "bindings": {}, "next_scrap_id": facility.scrap_supply.next_id, "hand_origin": storage_id(shop.hand_origin, equipment)}
+	if facility.robotics.get_meta(&"grapple_lane",false): data.grapple_lane = true
 	for id in known:
 		data.authored[id] = known[id].kind
 	var all: Array[InteractableObject] = []
@@ -215,6 +216,10 @@ static func capture(facility: Node) -> Dictionary:
 			row.probe = item.capture_state()
 		if item is VehicleModule and String(row.definition).begins_with("oem_"):
 			row.oem = {"version":1,"label":item.oem_label,"slot":item.oem_slot,"primary":item.oem_primary,"pose":item.oem_pose}
+			if item.module_kind == &"fork": row.oem.fork_locked = item.get_meta(&"oem_rig").locked
+			if String(row.definition).begins_with("oem_arm_ga1_"):
+				var line := preload("res://scripts/robotics/grapple.gd").capture(item)
+				if not line.is_empty(): row.oem.line = line
 			if item.module_kind == &"leg":
 				var leg: Dictionary = item.get_meta(&"oem_rig")
 				if leg.has("leg_angles"):
@@ -222,6 +227,7 @@ static func capture(facility: Node) -> Dictionary:
 			if item.module_kind == &"arm":
 				var rig: Dictionary = item.get_meta(&"oem_rig")
 				row.oem.targets = rig.targets.duplicate()
+				if rig.has("extension"): row.oem.extension = rig.extension
 				if rig.has("swing"):
 					row.oem.swing = [rig.swing.x,rig.swing.y,rig.swing.z]
 		if item is VehicleModule and item.module_kind == "cluster":
@@ -296,6 +302,9 @@ static func vector(value: Array) -> Vector3:
 	return Vector3(value[0], value[1], value[2])
 
 static func restore(facility: Node, data: Dictionary) -> String:
+	if data.get("grapple_lane",false):
+		var bay := preload("res://scripts/scrap/grapple_bay.gd")
+		if not bay.install(facility,bay.pose(facility)): return "Could not restore grapple lane"
 	var issue := validate(data)
 	if not issue.is_empty():
 		return issue
@@ -404,10 +413,13 @@ static func restore(facility: Node, data: Dictionary) -> String:
 				body.oem_pose = body.pose_goal
 				if data.has("articulation_version"):
 					var rig: Dictionary = body.get_meta(&"oem_rig")
+					if row.oem.has("fork_locked"): rig.locked = row.oem.fork_locked
+					if row.oem.has("line"): facility.robotics.grapples.restore(body,row.oem.line)
 					rig.targets = row.oem.get("targets",[]).duplicate()
 					if row.oem.has("leg_angles"):
 						rig.leg_angles = vector(row.oem.leg_angles)
 						OemLimbs.rebind(body,null)
+					if row.oem.has("extension"): OemLimbs.restore_extension(body,row.oem.extension)
 					if row.oem.has("swing"):
 						rig.swing = vector(row.oem.swing)
 						rig.actual_swing = Vector3.ZERO

@@ -12,7 +12,7 @@ func run() -> void:
 	world.robotics.set_physics_process(false)
 	var tools := []
 	for entry in OemCatalog.entries():
-		if entry.kind!="arm": continue
+		if entry.kind!="arm" or entry.get("arm_family","WA-1")!="WA-1": continue
 		var arm := VehicleModule.new()
 		arm.definition = ObjectDefinition.new()
 		arm.definition.object_id = entry.recipe
@@ -35,7 +35,7 @@ func run() -> void:
 		if reason: continue
 		check(tool.global_basis.y.dot(Vector3.UP)>.85,"Upright gun on side plate")
 		tools.append([arm,tool,lock,aim,data,heading])
-	check(tools.size()==6,"Both hands of every arm size")
+	check(tools.size()==6,"Both hands of the six original general manipulators")
 	for point in [Vector3(.40,-.13,-.56),Vector3(.18,.32,-1.45),Vector3(-.23,-.52,-1.18),Vector3(.42,.02,-1.05)]:
 		for row in tools:
 			var arm: VehicleModule = row[0]

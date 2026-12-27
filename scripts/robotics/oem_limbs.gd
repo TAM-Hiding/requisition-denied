@@ -4,6 +4,8 @@ extends RefCounted
 ## cartridge turns a common Y-axis spar into the hanging (+Z) arm frame.
 const Formed := preload("res://scripts/visual/formed.gd")
 const Link := preload("res://scripts/robotics/oem_link.gd")
+const Starter := preload("res://scripts/visual/starter_limbs.gd")
+const Fork := preload("res://scripts/robotics/fork.gd")
 const W := [.100,.160,.220]
 const T := [.012,.016,.020]
 const H := [.049,.105,.146]
@@ -40,6 +42,7 @@ static func entries() -> Array[Dictionary]:
 				"interface":"%d mm square · %d mm land" % [roundi(1000*W[tier-1]),roundi(1000*T[tier-1])],
 				"description":title+" · motorized linkage · "+("parallel grip" if arm else "support leg"),
 				"bounds":AABB(base,size),"load_kg":spec[6]},true)
+			if tier==1: row.description += " · radial mount only · use an outrigger frame"
 			result.append(row)
 	return result
 
@@ -52,11 +55,50 @@ static func wayfarer_arms() -> Array[Dictionary]:
 		var title := "AW-2-%s Wayfarer arm" % side.left(1).to_upper()
 		var size := Vector3(.72,.19,.49)
 		var entry := VehicleCatalog.item("oem_arm_wayfarer_"+side,"arm",title,10.,size)
-		entry.merge({"stage":2,"handedness":hand,"power_w":165.,"load_kg":18.,
+		entry.merge({"stage":2,"handedness":hand,"power_w":165.,"load_kg":18.,"arm_family":"WA-1","service_class":1,
 			"rating":"18 kg payload","interface":"160 mm square · 16 mm land",
 			"center_of_mass":Vector3(-.234*hand,.09,.098),
 			"bounds":AABB(Vector3(-.64 if hand>0 else -.08,0,-.08),size),
-			"description":title+" · six axes · fingered hand · side mount · +Z forward"},true)
+			"description":title+" · WA-1 · six axes · fingered hand · side mount · +Z forward"},true)
+		result.append(entry)
+	return result
+
+## All launch arms use the same service plate as the original AW-2.
+## The stage describes bolt geometry, separately from electrical class.
+static func starter_arms() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for spec: Array in [
+		["PA-1","Precision",6.,105.,3.,"slow fine jaws","3 kg payload"],
+		["GA-1","Grappler",10.,2000.,225.,"8 m drum · shoulder fairlead","2.2 kN line limit"],
+		["TA-1","Technician",8.,210.,6.,"powered tool collet","6 kg tool"],
+		["RA-1","Reach",12.,245.,12.,"600 mm telescoping stroke","12 → 4 kg payload"],
+		["MA-1","Magnetic",11.,310.,20.,"ferrous pickup · releases without power","20 kg ferrous"]]:
+		for hand: int in [-1,1]:
+			var side := "left" if hand<0 else "right"
+			var id := "oem_arm_%s_%s" % [String(spec[0]).to_lower().replace("-",""),side]
+			var title := "%s-%s %s arm" % [spec[0],side.left(1).to_upper(),spec[1]]
+			var size := Vector3(.80 if spec[0]=="GA-1" else .72,.19,.49)
+			var row := VehicleCatalog.item(id,"arm",title,spec[2],size)
+			row.merge({"stage":2,"handedness":hand,"arm_family":spec[0],"service_class":1,
+				"power_w":spec[3],"load_kg":spec[4],"rating":spec[6],"interface":"160 mm square · 16 mm land",
+				"center_of_mass":Vector3(-.234*hand,.09,.098),
+				"bounds":AABB(Vector3(-.64 if hand>0 else .64-size.x,0,-.08),size),
+				"description":title+" · "+spec[5]+" · side mount · +Z forward"},true)
+			result.append(row)
+	return result
+
+static func spring_legs() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for hand: int in [1,-1]:
+		var side := "right" if hand>0 else "left"
+		var title := "LD-2-%s Springheel leg" % side.left(1).to_upper()
+		var size := Vector3(.16,1.05,.42)
+		var entry := VehicleCatalog.item("oem_leg_ld2_"+side,"leg",title,21.,size)
+		entry.merge({"stage":2,"handedness":hand,"service_class":1,"power_w":720.,"load_kg":130.,
+			"rating":"130 kg support","interface":"160 mm square · 16 mm land",
+			"center_of_mass":Vector3(0,.46,.015),"bounds":AABB(Vector3(-.08,0,-.21),size),
+			"description":title+" · high step · spring-assisted jump · 6 rad/s"+_trial("LD-2"),
+			"leg_family":"LD-2","sole":Vector2(.142,.256),"torque_nm":610.,"speed_rad":6.},true)
 		result.append(entry)
 	return result
 
@@ -88,9 +130,12 @@ const BOOT := [
 	preload("res://scenes/character/foot.tscn")]
 
 static func _leg_skin(link: Node3D,key: String,entry: Dictionary,index: int) -> void:
-	var shell := BOOT[index].instantiate() as Node3D
 	var variant := String(entry.leg_family)
 	var side: int = entry.handedness
+	if variant=="LD-2" and index==1:
+		Starter.spring_shin(link,side)
+		return
+	var shell := BOOT[index].instantiate() as Node3D
 	var width := 1.0
 	if variant=="LW-1": width = .82
 	if variant=="LW-3": width = 1.15
@@ -167,6 +212,12 @@ static func _sprint_drive(s: Formed,side: int,index: int) -> void:
 			s.rod(cap,cap+Vector3.UP*sign_y*.016,.012,&"graphite",.001,12)
 	s.block(fins+Vector3.UP*.069,Vector3(.006,.014,.054),&"yellow")
 
+# Reference measurements from the RF-II trials, not gait multipliers.
+# Sprint uses the separate 72-tick B.7.5 acceptance run.
+static func _trial(family: String) -> String:
+	var mps: float = {"LW-1":.228,"LW-2":.670,"LW-3":.216,"LW-2H":3.644,"LD-2":.505}[family]
+	return "\nRF-II + BP-II S trial · %.2f m/s · %.0f%% of Otis" % [mps,mps*25.]
+
 static func wayfarer_legs() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for spec: Array in [
@@ -187,6 +238,8 @@ static func wayfarer_legs() -> Array[Dictionary]:
 				"leg_family":family,"sole":spec[5],"torque_nm":spec[6],"speed_rad":spec[7]},true)
 			if family=="LW-2H":
 				entry.description += " · high-speed reduction · 24 rad/s · 720 Nm · 3 kW per leg"
+			if family=="LW-3": entry.description += " · reinforced"
+			entry.description += _trial(family)
 			result.append(entry)
 	return result
 
@@ -225,6 +278,7 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 	var arm: bool = entry.kind == "arm"
 	var hand: int = entry.handedness
 	body.rated_capacity_kg = entry.load_kg
+	body.configure_power(entry)
 	var width: float = W[tier-1]
 	var depth: float = T[tier-1]
 	var rise: float = H[tier-1]
@@ -236,7 +290,9 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 	body.collider(Vector3.UP*(rise+depth)*.5,Vector3(1.65*r,rise-depth,1.65*r))
 	_base(body,tier,width,depth,rise)
 	var chain := _chain(arm,tier)
-	var wayfarer := String(entry.recipe).begins_with("oem_arm_wayfarer_")
+	var wayfarer := entry.has("arm_family")
+	var family: String = entry.get("arm_family","")
+	var specialist := wayfarer and family!="WA-1"
 	if wayfarer:
 		chain.neutral = [-75.,28.,20.]
 		chain.travel = [5.,24.,-20.]
@@ -260,7 +316,8 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 		var key: String = "%s_%d" % [entry.recipe,i]
 		if i < chain.lengths.size():
 			var length: float = chain.lengths[i]
-			if wayfarer: _wayfarer_skin(joint,i,hand)
+			if specialist and i==1: Starter.forearm(joint,family,hand)
+			elif wayfarer: _wayfarer_skin(joint,i,hand)
 			elif entry.has("leg_family"):
 				_leg_skin(joint,key,entry,i)
 			else: _spar(joint,key,tier,hand,r,length,i,arm)
@@ -270,6 +327,9 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 			_shape(joint,Vector3.UP*length*.5,Vector3(r*1.90,length-2*guard,r*1.72))
 			for station in [guard*.5,length-guard*.5]:
 				_shape(joint,Vector3.UP*station,Vector3(r*1.84,guard,r*1.66),false)
+		elif arm and specialist:
+			Starter.endpoint(joint,family,hand)
+			joint.set_meta(&"no_fasteners",true)
 		elif arm:
 			if wayfarer: _wayfarer_skin(joint,i,hand)
 			else: _gripper(joint,key,r,hand)
@@ -300,7 +360,18 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 		rig.speed_rad = entry.get("speed_rad",3.)
 	if wayfarer:
 		body.set_meta(&"wayfarer_arm",true)
-		_enable(body.get_meta(&"oem_rig"))
+		var rig: Dictionary = body.get_meta(&"oem_rig")
+		rig.family = family
+		if family=="GA-1":
+			rig.fairlead = Starter.fairlead(body,hand)
+			rig.hoist = body.get_node("HoistExit")
+		if family=="RA-1":
+			rig.sleeves = Starter.sleeves(joints[1])
+			_shape(joints[1],Vector3(0,.244,0),Vector3(.06,.040,.06),false)
+			rig.guard = joints[1].get_child(-1)
+			rig.extension = 0.
+			rig.extension_goal = 0.
+		_enable(rig)
 	pose(body,0.0)
 
 static func masses(tier: int,arm: bool,total: float) -> Array[float]:
@@ -330,16 +401,21 @@ static func _axis(rig: Dictionary) -> Vector3:
 ## Off-tree previews use the same frame convention as the hinge solver.
 ## Live poses are commands only. Never teleport the links through obstacles.
 static func pose(body: VehicleModule,value: float, initialize := false) -> void:
+	if body.module_kind==&"fork": return
 	if (body.is_inside_tree() and not initialize) or not body.has_meta(&"oem_rig"): return
 	var rig: Dictionary = body.get_meta(&"oem_rig")
 	var local := Transform3D.IDENTITY
 	for i in rig.joints.size():
 		var angle := deg_to_rad(float(rig.chain.neutral[i])+clampf(value,-1,1)*float(rig.chain.travel[i]))
 		local = local*anchor(body.stage,rig.arm,i)
+		if i==2 and rig.has("extension"): local.origin += local.basis.y * REACH_STROKE * rig.extension
 		local.basis *= Basis(_axis(rig),angle)
 		rig.joints[i].transform = body.global_transform*local if body.is_inside_tree() else local
 
 static func rebind(body: VehicleModule,graph: FasteningSystem) -> void:
+	if body.module_kind==&"fork":
+		Fork.rebind(body,graph)
+		return
 	if not body.has_meta(&"oem_rig"): return
 	var rig: Dictionary = body.get_meta(&"oem_rig")
 	var previous: PhysicsBody3D = body
@@ -360,7 +436,10 @@ static func rebind(body: VehicleModule,graph: FasteningSystem) -> void:
 		child.axis = _axis(rig)
 		child.range_deg = span(rig,body.stage,i)
 		child.bind_hinge(root,relative*child.mount)
-		if rig.has("swing") and i != 1: child.bind_spatial()
+		if i==2 and rig.has("extension"):
+			rig.rail = child.socket
+			_guide(child,rig,true)
+		elif rig.has("swing") and i != 1: child.bind_spatial()
 		if rig.has("leg_angles") and (i==0 or i==rig.joints.size()-1): child.bind_spatial()
 		previous = child
 
@@ -449,9 +528,78 @@ static func direct(arm: VehicleModule,goal: Transform3D,orientation := 1.,probe 
 		rig.targets = [rad_to_deg(yaw),clampf(rad_to_deg(elbow),2.,82.),roll]
 	return predicted.distance_to(local.origin)
 
+## RA-1 guide. Pivot2 is both a spherical wrist and a bounded prismatic
+## bearing. Keep its original link/serial, including for attached cargo.
+const REACH_STROKE := .600
+const REACH_SPEED := .34
+const REACH_FORCE := 245.
+
+# Reuse the same RID, locking only travel along the guide. A zero-speed
+# motor would drift as the chassis pitches. This lock bears load at the
+# measured offset until a new powered stroke starts.
+static func _guide(wrist: Link,rig: Dictionary,locked: bool) -> void:
+	rig.locked = locked
+	wrist.socket = rig.rail
+	if locked:
+		wrist.socket = wrist.socket.translated_local(Vector3.UP * rig.extension * REACH_STROKE)
+	wrist.bind_spatial()
+	if locked: return
+	var rid := wrist.hinge
+	PhysicsServer3D.generic_6dof_joint_set_param(rid,1,PhysicsServer3D.G6DOF_JOINT_LINEAR_UPPER_LIMIT,REACH_STROKE)
+	PhysicsServer3D.generic_6dof_joint_set_flag(rid,1,PhysicsServer3D.G6DOF_JOINT_FLAG_ENABLE_LINEAR_MOTOR,true)
+	PhysicsServer3D.generic_6dof_joint_set_param(rid,1,PhysicsServer3D.G6DOF_JOINT_LINEAR_MOTOR_FORCE_LIMIT,REACH_FORCE)
+
+static func set_extension(arm: VehicleModule,fraction: float) -> void:
+	var rig: Dictionary = arm.get_meta(&"oem_rig")
+	if rig.has("extension") and is_finite(fraction):
+		rig.extension_goal = clampf(fraction,0.,1.)
+
+static func restore_extension(arm: VehicleModule,fraction: float) -> void:
+	var rig: Dictionary = arm.get_meta(&"oem_rig")
+	if not rig.has("extension") or not is_finite(fraction): return
+	set_extension(arm,fraction)
+	_sleeves(arm,rig,rig.extension_goal)
+
+static func _sleeves(arm: VehicleModule,rig: Dictionary,fraction: float) -> void:
+	rig.extension = fraction
+	arm.rated_capacity_kg = lerpf(12.,4.,fraction)
+	rig.chain.lengths[1] = .264+fraction*REACH_STROKE
+	# Three sliding sleeves retain a common overlap at full throw.
+	# Their guard follows the measured stroke, never the requested one.
+	var guard: CollisionShape3D = rig.guard
+	var travel := fraction*REACH_STROKE
+	if absf(guard.position.y-(.244+.5*travel))<.0001: return
+	guard.position.y = .244+.5*travel
+	guard.shape.size.y = .040+travel
+	for i in 3:
+		rig.sleeves[i].position.y = (i+1)*travel/3.
+
+static func _slide(arm: VehicleModule,rig: Dictionary,scale: float,available: float) -> float:
+	var wrist: Link = rig.joints[2]
+	var stop := scale<=0. or available<=0. or absf(rig.extension_goal-rig.extension)<=.002
+	if rig.locked and stop:
+		rig.extension_goal = rig.extension
+		return 0.
+	var frame: Transform3D = wrist.solver.global_transform*rig.rail
+	var at := frame.affine_inverse()*wrist.global_position
+	_sleeves(arm,rig,clampf(at.y/REACH_STROKE,0.,1.))
+	if stop or absf(rig.extension_goal-rig.extension)<=.002:
+		rig.extension_goal = rig.extension
+		_guide(wrist,rig,true)
+		return 0.
+	if rig.locked: _guide(wrist,rig,false)
+	# Reserve force times velocity before sharing the remaining watts.
+	var limit := minf(REACH_SPEED,available/REACH_FORCE)*scale
+	var speed := clampf((rig.extension_goal*REACH_STROKE-at.y)*10.,-limit,limit)
+	PhysicsServer3D.generic_6dof_joint_set_param(wrist.hinge,1,PhysicsServer3D.G6DOF_JOINT_LINEAR_MOTOR_TARGET_VELOCITY,speed)
+	return absf(speed)*REACH_FORCE / maxf(.001,scale)
+
 const Tread := preload("res://scripts/robotics/oem_tread.gd")
 
 static func drive(body: VehicleModule,delta: float,scale: float) -> void:
+	if body.module_kind==&"fork":
+		Fork.drive(body,delta,scale)
+		return
 	var rig: Dictionary = body.get_meta(&"oem_rig")
 	var previous: PhysicsBody3D = body
 	var rated: float = rig.get("torque_nm",0.)
@@ -465,6 +613,8 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 	# A tool servo reserves part of this tick's cartridge allocation.
 	var available := maxf(0.,body.power_w-float(rig.get("tool_w",0.)))
 	if rig.arm: rig.tool_w = 0.
+	if rig.has("extension"): available = maxf(0.,available-_slide(body,rig,scale,available))
+	if rig.get("family","")=="PA-1": scale *= .45
 	# The sprint transmission has a low range for fitting and extraction.
 	# Retain the installed weight, plate inertia, supply scale and support.
 	var sprint: bool = rig.get("family","")=="LW-2H"
@@ -482,6 +632,7 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 		if not rig.arm:
 			link.rate = 3.4 if precision else rig.speed_rad
 			link.response = 24. if sprint and not precision else 6.
+			if rig.family=="LD-2": link.response = 10.
 			# Reserve torque to carry the chassis while supporting weight.
 			# Unloaded swing can trade that torque for a higher rate.
 			var fraction: float = clampf(rig.get("load_fraction",0.),0.,1.)
@@ -494,7 +645,7 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 				stance_nm = 600.
 				floor_nm = [36.,32.,20.][i]
 			link.hold_nm = lerpf(floor_nm,stance_nm,fraction)
-			if rig.has("leg_angles") or rig.family.begins_with("LW-"):
+			if rig.has("leg_angles") or rig.family.begins_with("LW-") or rig.family=="LD-2":
 				watts = available * ([.36,.33,.16,.15][i] if body.stage==3 else [.41,.39,.20][i])
 				if body.stage==1:
 					watts = available * [.70,.24,.06][i]
@@ -529,6 +680,10 @@ static func drive(body: VehicleModule,delta: float,scale: float) -> void:
 				var load := absf(body.global_basis.x.y)
 				link.hold_nm = load*(124. if body.stage==3 else 48.)
 			rig.angles[i] = link.servo(previous,target,rated,delta,scale,watts)
+		if i==1 and rig.get("family","")=="LD-2":
+			var compression := clampf((-rig.angles[i]-32.)*.0038,0.,.065)
+			link.get_node("Accumulator").scale.y = 1.-compression/.227
+			link.get_node("Follower").position.y = .304-compression
 		rig.error_deg = maxf(rig.error_deg,absf(target-rig.angles[i]))
 		rig.contacts += link.get_contact_count()
 		previous = link
@@ -702,5 +857,6 @@ static func neutral(arm: VehicleModule) -> Transform3D:
 	var pose_frame := arm.global_transform
 	for i in 3:
 		pose_frame *= anchor(arm.stage,true,i)
+		if i==2 and rig.has("extension"): pose_frame.origin += pose_frame.basis.y * REACH_STROKE * rig.extension
 		pose_frame.basis *= Basis(_axis(rig),deg_to_rad(rig.chain.neutral[i]))
 	return pose_frame*rig.datum.transform

@@ -1,4 +1,6 @@
 extends RefCounted
+const Ability := preload("res://scripts/robotics/arm_capability.gd")
+
 ## Inventory is a projection of this frame's live graph. Only the owners
 ## contain items. The session keeps an optional ordering of hotkeys and a
 ## cancellable reach request, never a duplicate manifest.
@@ -183,6 +185,9 @@ func slot(index: int,chosen: InteractableObject = null) -> void:
 		pilot.notify("No working arm")
 		return
 	var mount := rows[index-1]
+	if not (Ability.tool(pilot.arm) if _kind(mount)=="equip_dock" else Ability.jaw(pilot.arm)):
+		pilot.notify("Select a compatible arm")
+		return
 	var storage := PhysicalContainer.contents_of(mount)
 	if chosen and not storage.contains(chosen):
 		pilot.notify("Item moved")

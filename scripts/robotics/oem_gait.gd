@@ -422,10 +422,14 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		if _airborne_time>.075: _landing = .23
 		_airborne_time = 0.
 	_landing = move_toward(_landing,0.,delta)
+	# Both knees must have the long spring stroke. A mixed pair uses
+	# the normal range and can never borrow the other leg's preload.
+	var spring: bool = legs.size()==2 and family=="LD-2" and legs[1].get_meta(&"oem_rig").family=="LD-2"
+	var launch_rate := 2.40 if spring else 1.40
 	var ceiling := false
 	var launching := jump or _compression>0.
 	if ready and (launching or (not crouch and _height>.015)):
-		ceiling = _overhead(world,root,ignore,maxf(.04,reach*_height*.20)+(.16 if launching else 0.))
+		ceiling = _overhead(world,root,ignore,maxf(.04,reach*_height*.20)+((.58 if spring else .16) if launching else 0.))
 	if idle:
 		if not ready or upright.y < .84: return
 		# Hold current load at reduced electrical duty. Increase reserve for
@@ -451,8 +455,8 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	# gather under the body. Losing the ground cancels the request.
 	if not ready or ceiling: _clear_launch()
 	if jump and not _jump_down and _jump_wait==0. and _compression==0.:
-		if ready and not ceiling and (rating/m-1.)*1.4>=.55 and watts*supply/m>=1.:
-			_compression = .25
+		if ready and not ceiling and (rating/m-1.)*launch_rate>=.55 and watts*supply/m>=1.:
+			_compression = .46 if spring else .25
 		else:
 			_notice = .6
 	_jump_down = jump
@@ -464,7 +468,7 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		_stride = move_toward(_stride,0.,delta*6.)
 	else:
 		_stride = move_toward(_stride,step if ready else 0.,delta*4)
-	var low := .80 if crouch else (.18 if winding else 0.)
+	var low := .80 if crouch else ((.34 if spring else .18) if winding else 0.)
 	# Bounded joint-target acceleration at either end of crouch travel.
 	if not ready: low = 0.
 	elif ceiling:
@@ -535,6 +539,9 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 		var extension := absf(move.y)*(1.-absf(yaw))*(1.-_height) if leg.stage==2 else 0.
 		var excursion: float = [4. if radial_swing else 2.,19.+6.*extension,12.][leg.stage-1]
 		var flex: float = [.15 if radial_swing else .10,1.60,.55][leg.stage-1]
+		if spring:
+			flex = 1.92
+			extension = maxf(extension,.68)
 		if _fast:
 			excursion = 15.
 			flex = 1.13
@@ -606,7 +613,9 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 	# remaining watts for stance work during this interval.
 	var charge := 0.
 	if winding:
-		charge = .85*watts*supply
+		# The spring's longer winding pass loses energy in its cam and
+		# return damper. Rated power can bank at most 398 J in the pair.
+		charge = (.60 if spring else .85)*watts*supply
 		_stored += charge*minf(delta,_compression)
 		_compression = maxf(0.,_compression-delta)
 	_assist(root,supports,m,reach,radius,upright,desired,yaw,efficiency,reserve,watts*supply-charge,boost,crouch,idle or step < .01,error,delta)
@@ -627,7 +636,8 @@ func tick(world: Node,machine: Dictionary,move: Vector2,yaw: float,boost: bool,c
 			reactions[other] = reactions.get(other,0.)+1./supported
 	var inverse := 1./m
 	for other in reactions: inverse += reactions[other]*reactions[other]/other.mass
-	var impulse := minf(sqrt(2.*_stored/inverse),maxf(0.,capacity_kg-m)*1.4)
+	var impulse := minf(sqrt(2.*_stored/inverse),maxf(0.,capacity_kg-m)*launch_rate)
+	if spring: impulse = minf(impulse,3.2*m)
 	_clear_launch()
 	if impulse/m<.55 or supported!=legs.size():
 		_notice = .6

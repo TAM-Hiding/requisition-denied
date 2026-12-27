@@ -1,6 +1,8 @@
 class_name OemCatalog
 extends RefCounted
 
+const Rack := preload("res://scripts/robotics/service_rack.gd")
+const Fork := preload("res://scripts/robotics/fork.gd")
 const FlatPower := preload("res://scripts/robotics/flat_power.gd")
 const OPTICAL := [&"camera",&"head"]
 const SOCKETS := [&"cluster_socket",&"battery_socket"]
@@ -15,6 +17,10 @@ static func entries() -> Array[Dictionary]:
 	articles.append_array(OemLimbs.wayfarer_arms())
 	articles.append_array(OemLimbs.wayfarer_legs())
 	articles.append_array(FlatPower.entries())
+	articles.append_array(OemLimbs.starter_arms())
+	articles.append_array(OemLimbs.spring_legs())
+	articles.append_array(Fork.entries())
+	articles.append(Rack.article())
 	return articles
 
 static func build(body: VehicleModule, entry: Dictionary) -> void:
@@ -22,6 +28,8 @@ static func build(body: VehicleModule, entry: Dictionary) -> void:
 		FlatPower.build(body,entry)
 		return
 	match body.module_kind:
+		&"service_stand": Rack.build(body)
+		&"fork": Fork.build(body,entry)
 		&"leg", &"arm": OemLimbs.build(body,entry)
 		&"head", &"camera": OemOptics.build(body,entry)
 		&"deck": OemPlatform.build(body,entry)
