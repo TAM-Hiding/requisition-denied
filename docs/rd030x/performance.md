@@ -4,7 +4,7 @@
 
 Keep Jolt at 60 Hz, GL Compatibility and the approved [Soft Reality / Industrial Surrealism](../VISUAL_STYLE.md) assets. This probe measures the cost of changing the load in the same Facility. It does not set a frame-rate target, change a solver or certify a renderer.
 
-The [probe](../../tests/fixtures/rd030x/profile.gd) and [wrapper](../../tests/fixtures/rd030x/profile.py) use a new Git archive, clean Godot import and temporary XDG directories for each revision. Only committed game content is exercised. The same external probe file runs against each archive. Check the commit, probe SHA-256, CPU affinity, engine and scenarios in `settings.json` before comparing. Logs contain the original engine output and one `RD030X` JSON line per scenario, with all sample arrays in microseconds. The per-trial `summary.csv` uses nearest-rank percentiles in milliseconds. Compare complete runs only.
+The [probe](../../tests/fixtures/rd030x/profile.gd) and [wrapper](../../tests/fixtures/rd030x/profile.py) use a new Git archive, clean Godot import and temporary XDG directories for each revision. Only committed game content is exercised. The same external probe and adjacent retirement helper run against each archive. Both script digests must match. Check the commit, script hashes, CPU affinity, engine and scenarios in `settings.json` before comparing. Logs contain the original engine output and one `RD030X` JSON line per scenario, with all sample arrays in microseconds. The per-trial `summary.csv` uses nearest-rank percentiles in milliseconds. Compare complete runs only.
 
 ## Scenarios
 
@@ -43,6 +43,12 @@ All 24 runs completed. The unloaded carts each moved 4.976 m. The loaded one mov
 Both stock loads woke in full on the first sample after each impulse and returned to sleep by measured ticks 61 and 181 in all three trials. The Hall had 1,564 MeshInstance3D nodes including hidden source geometry, 1,486 distinct mesh resources, 118 distinct material overrides, and 127 MultiMesh nodes representing 1,623 instances. For 128 extra blocks, distinct meshes increased by one and material overrides by 128. The engine's resource monitor remained at 302 in both cases. It does not count each generated mesh individually.
 
 **Inventory ownership.** Closing UI after four cycles left 197 more mesh nodes and about 3.08 MiB more static allocation than the fresh chamber. The separate 40-cycle same-world check in the evidence bundle (`profiling/preview-repeat.gd` and its log) traced all 197 to one retained preview. After every close, the pivot had exactly one child, 256 nodes remained under the preview and the tree fluctuated between 4,812 and 4,813 nodes. Static usage increased 22,780 bytes from cycle 2 to 40. Unload returned to one tree node and zero orphans. `InventoryScreen.hide_inventory` hides the panel, `InventoryPreview.refresh` replaces the previous visual copy, and the preview viewport updates when visible. Preserve that ownership. For a future UI pass, measure the cost of rebuilding a visually unchanged mannequin on every refresh. Invalidate on pose, equipment, chassis and visual ownership changes.
+
+### Repeatability and teardown
+
+In a follow-up with less host contention, the original Hall median dropped from 2.80 to 1.31 ms with the exact same engine, revision and probe. The first B draft measured 1.30 ms. The three-cart figures were 9.91, 3.06 and 2.79 ms, respectively. Do not infer a simulation improvement. Keep the timing distributions and static allocation trends alongside the current delivery.
+
+The initial profiler waited three simulation frames after queuing the scene. The first B draft reported one 14-instance exit warning in 24 scenarios. The quieter parent repeat reported three warnings. Alternating ten verbose one-cart runs per revision reproduced one warning per side, each with seven WAV and seven playback instances. The probe now calls the same [bounded release helper](../../tests/fixtures/rd030x/retire.gd) as the fixtures, after recording all measurements and evaluating the physical outcomes. The first trials remain in the evidence archive. Use only matched script pairs for comparisons.
 
 ## Where to spend the next pass
 

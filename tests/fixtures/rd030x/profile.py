@@ -61,6 +61,7 @@ def run(args, tmp):
     settings = dict(revision=sha, engine=version, method=args.renderer, cpu=cpu,
                     started_utc=datetime.now(timezone.utc).isoformat(),
                     probe_sha256=hashlib.sha256(PROBE.read_bytes()).hexdigest(),
+                    retire_sha256=hashlib.sha256(PROBE.with_name("retire.gd").read_bytes()).hexdigest(),
                     system=platform.platform(), cpus=sorted(os.sched_getaffinity(0)),
                     scenarios=args.scenario or SCENARIOS, repeats=args.repeats)
     (out / "settings.json").write_text(json.dumps(settings, indent=2) + "\n")

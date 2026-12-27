@@ -32,7 +32,7 @@ Use a new worktree, a fresh profile and the **exact full SHA in the B PR**. The 
   : "${B_SHA:?Set B_SHA to the reviewed 40-character candidate SHA}"
   git fetch origin integration/rd-030x-infrastructure
   test "$(git rev-parse FETCH_HEAD)" = "$B_SHA"
-  test "$(git rev-parse "$B_SHA^")" = "$base"
+  git merge-base --is-ancestor "$base" "$B_SHA"
   test "$("${GODOT_BIN:-godot}" --version)" = 4.8.stable.official.6b1d9928d
   trial=$(mktemp -d)
   echo "Retain this trial directory   $trial"

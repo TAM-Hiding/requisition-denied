@@ -43,8 +43,8 @@ def cell(rows, key, divisor=1):
 def compare(before, after):
     left, a = read_run(before)
     right, b = read_run(after)
-    for setting in ("probe_sha256", "engine", "runtime", "method", "cpu", "cpus", "system", "scenarios", "repeats"):
-        if left[setting] != right[setting]:
+    for setting in ("probe_sha256", "retire_sha256", "engine", "runtime", "method", "cpu", "cpus", "system", "scenarios", "repeats"):
+        if setting not in left or setting not in right or left[setting] != right[setting]:
             raise SystemExit(f"Mismatched {setting}. Repeat with matching settings")
     print(f"`{left['revision']}` → `{right['revision']}`")
     print(f"\n{left['method']} · median of {left['repeats']} per-trial statistics · 4 s simulated")

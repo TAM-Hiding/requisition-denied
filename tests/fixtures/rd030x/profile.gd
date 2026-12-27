@@ -68,9 +68,9 @@ func run() -> void:
 		for tick in WARMUP:
 			await physics_frame
 		await measure(scenario)
-	world.queue_free()
-	for tick in 3:
-		await process_frame
+	# The probe also runs outside an archived parent project. Resolve
+	# its own companion, after every timed sample and physical assertion.
+	await preload("retire.gd").unload(self, world)
 	quit(int(failed))
 
 func setup(scenario: String) -> void:
