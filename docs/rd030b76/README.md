@@ -72,4 +72,6 @@ mechanical rd030b76/drive
 mechanical rd030b76/refit
 ```
 
+The existing [starter lift test](../../tests/fixtures/rd030b5/capacity.gd) pins 14 vehicle and 44 OEM entries and requires 58 successful lifts. Two earlier CI runs lifted all 58 before failing the outdated 48-entry count. The ten new articles are now included in that exact expectation. All original per-item mass, pickup, leverage and release assertions remain.
+
 Track A changes the existing machine sample and debit, vehicle diagnostics and Hall service action, OEM catalog and visuals, contact checks, Hall jig selector and three narrow world adapters. The optional pack field is `peak_used_s`. Existing pose, charge, bolt, latch and owner records remain authoritative. No global format bump. Service travel is transient. Preserve both tracks’ tests, dry-run the inventory and run a fresh full integration suite. No dependency on a merged infrastructure branch.
