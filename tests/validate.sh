@@ -261,3 +261,21 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sp
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0 mate
 OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b75/sprint_pedestal.gd -- 0 mate
+# RD-030B.7.6 · keep the two bank processes together in a single test profile.
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/models.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/contacts.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/power.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/power_loss.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/exchange.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/bank_save.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/bank_save.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/drive.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 mate
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 mate
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/drive.gd -- dual
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 dual
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 dual
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 mate dual
+OPPOSITE=1 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b76/refit.gd -- 0 mate dual

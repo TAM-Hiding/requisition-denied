@@ -363,7 +363,8 @@ func _status(data: Dictionary) -> void:
 	elif data.batteries.is_empty():
 		status = "NO POWER SOURCE"
 	elif not data.controlled:
-		status = "BATTERY DEPLETED"
+		status = "BATTERY DEPLETED" if data.charge_wh <= 0.0 else (
+			"CHECK PACK OR CONTACTS" if data.usable_wh <= 0.0 else "INSUFFICIENT POWER")
 	elif data.wheels.is_empty():
 		status = "NO DRIVE MODULES"
 	elif data.fault != "":
@@ -401,11 +402,11 @@ func _step(data: Dictionary, delta: float) -> void:
 	data.wheel_loads.clear()
 	data.power_w = 0.0
 	data.demand_w = 0.0
-	data.power_limited = false
+	data.power_limited = data.controlled and data.oem_demand > data.oem_w + .001
 	if not is_instance_valid(root) or root.freeze:
 		if cluster:
-			data.demand_w = STANDBY_W + data.oem_w
-			MachinePower.draw(data, data.demand_w, delta)
+			data.demand_w = STANDBY_W + data.oem_demand
+			MachinePower.draw(data, STANDBY_W + data.oem_w, delta)
 		_audio(data,false)
 		return
 	var state := PhysicsServer3D.body_get_direct_state(root.get_rid())
@@ -477,7 +478,9 @@ func _step(data: Dictionary, delta: float) -> void:
 		if driving:
 			idle_w += 4.0+slip*6.0
 	var controller_w: float = STANDBY_W + data.oem_w if is_instance_valid(cluster) and cluster.functional() else 0.0
-	data.demand_w = controller_w + idle_w + mechanical_w + copper_w
+	# Report requested motor power before the electronics limit effort.
+	var requested_w: float = STANDBY_W + data.oem_demand if cluster else 0.0
+	data.demand_w = requested_w + idle_w + mechanical_w + copper_w
 	var standby := minf(controller_w, data.available_w)
 	idle_w = minf(idle_w,maxf(0.0,data.available_w-standby))
 	var budget := maxf(0.0,data.available_w-standby-idle_w)
@@ -486,7 +489,7 @@ func _step(data: Dictionary, delta: float) -> void:
 		# Motor work scales with force, winding loss with current squared.
 		# Solve the positive root for the common torque fraction under load.
 		scale = 2.0*budget/maxf(0.000001,mechanical_w+sqrt(mechanical_w*mechanical_w+4.0*copper_w*budget))
-	data.power_limited = scale < 0.995
+	data.power_limited = data.power_limited or scale < 0.995
 	MachinePower.draw(data, standby + idle_w + mechanical_w*scale + copper_w*scale*scale, delta)
 	for patch: Dictionary in patches:
 		var wheel := patch.wheel as VehicleModule

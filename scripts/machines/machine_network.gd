@@ -73,6 +73,7 @@ func assembly(body: PhysicsBody3D) -> Dictionary:
 		forward = (-cluster.global_basis.z).rotated(cluster.global_basis.y.normalized(),-PI*.5*cluster.forward_quarters)
 	var optics = _world.get("optics")
 	return {"root":carrier,"roots":roots,"mass_kg":mass_kg,"forward":forward,
+		"bus":_graph, "bus_revision":_graph.topology_revision,
 		"pilot":optics.get("pilot") if optics else null, "members":members, "roles":roles,
 		"machine_id":_datum(members), "cluster_id":WorldEntities.id_for(cluster) if cluster else "",
 		"clusters":clusters, "cluster":cluster, "installed":installed,

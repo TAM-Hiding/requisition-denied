@@ -232,6 +232,8 @@ static func capture(facility: Node) -> Dictionary:
 			row.parking_brake = item.parking_brake
 		if item is VehicleModule and item.capacity_wh > 0:
 			row.charge_wh = item.charge_wh
+			if item.peak_s > 0:
+				row.peak_used_s = item.peak_used_s
 		if row.definition == "equip_rack":
 			row.ammo = {"grade":0,"rounds":[],"reserve":rounds(item,item.rounds)}
 		if item is FasteningTool:
@@ -424,6 +426,7 @@ static func restore(facility: Node, data: Dictionary) -> String:
 			body.park_on_commission = false
 		if body is VehicleModule and body.capacity_wh > 0:
 			body.charge_wh = float(row.charge_wh)
+			body.peak_used_s = float(row.get("peak_used_s",0.))
 		if body is PhysicalContainer:
 			body.set_opened(row.opened)
 			if row.definition=="equip_rack": restore_ammo(body,row.ammo)
