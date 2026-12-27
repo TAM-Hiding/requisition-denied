@@ -37,7 +37,8 @@ static func recipes() -> Dictionary:
 		for entry in ScrapCatalog.entries():
 			_recipes[entry.recipe] = {"kind":"object"}
 		for entry: Dictionary in VehicleCatalog.entries() + OemCatalog.entries():
-			_recipes[entry.recipe] = {"kind":"vehicle_module","role":entry.module_kind,"stage":entry.get("stage",0),"hand":entry.get("handedness",0),"mass":entry.mass, "capacity_wh":float(entry.get("capacity_wh", 0.0))}
+			_recipes[entry.recipe] = {"kind":"vehicle_module","role":entry.module_kind,"stage":entry.get("stage",0),"hand":entry.get("handedness",0),"mass":entry.mass, "capacity_wh":float(entry.get("capacity_wh", 0.0)),
+				"peak_s":float(entry.get("peak_s", 0.0))}
 	return _recipes
 
 static func stock_serial(id: String) -> int:
@@ -93,6 +94,11 @@ static func validate(data: Dictionary) -> String:
 		var row: Dictionary = records[id]
 		if not row.get("kind") is String or not row.get("definition") is String or not row.get("source") is String:
 			return "Invalid entity definition: " + id
+		if row.has("peak_used_s"):
+			var rating: Dictionary = recipes().get(row.definition,{})
+			if row.source!="stock" or rating.get("role")!=&"battery" or rating.get("peak_s",0.)<=0. \
+					or not WorldPersistence.number(row.peak_used_s,0.,rating.peak_s):
+				return "Invalid battery peak duration on " + id
 		if row.has("forward_quarters") != (articulated and row.definition == "veh_cluster") or (row.has("forward_quarters") and not integer(row.forward_quarters,0,3)):
 			return "Invalid VC-1 forward assignment on " + id
 		if row.has("pilot_steering") and (row.definition != "veh_cluster" or not integer(row.pilot_steering,0,2)):

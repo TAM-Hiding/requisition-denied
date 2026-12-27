@@ -51,7 +51,8 @@ func run() -> void:
 		part.queue_free()
 		await physics_frame
 	print("Catalog lifts %d/%d" % [lifted,catalog.size()])
-	check(world.scrap_supply.vehicle_catalog.size()==14 and catalog.size()==48,"All 14 vehicle and 34 OEM components")
+	check(world.scrap_supply.vehicle_catalog.size()==14 and world.scrap_supply.oem_catalog.size()==44
+		and lifted==58,"Lift all 14 vehicle and 44 OEM components including five pack and receiver pairs")
 	check(actor.equipment.pick_up(world.bolt_tool).ok,"Carry second tool")
 	print("Extra tool · %.2f kg spare" % p.available_capacity())
 	var heavy := stock("veh_battery_3",center)

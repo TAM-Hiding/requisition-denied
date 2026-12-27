@@ -1,6 +1,8 @@
 class_name VehicleOperation
 extends Node
 ## Seat ownership, operator input and local floor navigation all use the drive's command port.
+const FlatPower := preload("res://scripts/robotics/flat_power.gd")
+const SERVICE_MPS := 0.08
 const SENSING_RANGE_M := 12.0
 const NOSE_MARGIN_M := 0.85
 const REACTION_SECONDS := 0.20
@@ -8,7 +10,7 @@ const DETOUR_MPS := 1.2
 const MAX_SEAT_LINEAR_MPS := 0.55
 const MAX_SEAT_ANGULAR_RADPS := 0.45
 const MIN_SEAT_UP_DOT := 0.72
-const ACTIONS: Array[StringName] = [&"mount_seat", &"vehicle_diagnostics", &"follow_otis", &"go_there", &"stop_vehicle", &"resume_vehicle", &"park_vehicle", &"select_neutral", &"recharge_battery"]
+const ACTIONS: Array[StringName] = [&"mount_seat", &"vehicle_diagnostics", &"follow_otis", &"go_there", &"service_crawl", &"stop_vehicle", &"resume_vehicle", &"park_vehicle", &"select_neutral", &"recharge_battery"]
 const KEYS := {KEY_W: "forward", KEY_S: "back", KEY_A: "left", KEY_D: "right", KEY_Q: "yaw_left", KEY_E: "yaw_right", KEY_SPACE: "brake", KEY_SHIFT: "precision"}
 var facility: Node
 var actor: OtisController
@@ -45,11 +47,48 @@ func actions(part: InteractableObject) -> Array[StringName]:
 		result.append(&"vehicle_diagnostics")
 		match part.module_kind:
 			"seat": result.push_front(&"mount_seat")
-			"cluster": result.append_array([&"follow_otis", &"go_there", &"stop_vehicle", &"resume_vehicle", &"park_vehicle", &"select_neutral"])
+			"cluster":
+				if can_service(part): result.append(&"service_crawl")
+				result.append_array([&"follow_otis", &"go_there", &"stop_vehicle", &"resume_vehicle", &"park_vehicle", &"select_neutral"])
 			"battery":
 				if OS.is_debug_build() or String(ProjectSettings.get_setting("application/config/version","")).ends_with("-dev"):
 					result.append(&"recharge_battery")
 	return result
+
+func can_service(cluster: VehicleModule) -> bool:
+	# Offer a short, slow roll only on a chassis with physical service bays.
+	var drive: Dictionary = facility.vehicle_drive.configuration_cached(cluster)
+	if drive.get("cluster") != cluster or drive.get("wheels",[]).is_empty(): return false
+	for socket in drive.get("roles",{}).get(&"battery_socket",[]):
+		if FlatPower.is_socket(socket.get_meta(&"stock_recipe","")):
+			return true
+	return false
+
+func service_crawl(cluster: VehicleModule) -> String:
+	var drive: Dictionary = facility.vehicle_drive.configuration(cluster)
+	if not can_service(cluster) or not can_drive(cluster,drive) or not stationary(drive.root):
+		return "Stop on the Hall floor and check the service bank."
+	if drive.root.linear_velocity.length() > .04 or drive.grounded < 1 or cluster.global_basis.y.y < MIN_SEAT_UP_DOT:
+		return "Park upright on the Hall floor first."
+	if controller == cluster or facility.optics.pilot.control == cluster:
+		return "Exit direct control first."
+	var forward := (-cluster.global_basis.z).rotated(cluster.global_basis.y.normalized(),-PI*.5*cluster.forward_quarters)
+	forward = forward.slide(Vector3.UP).normalized()
+	var target := cluster.global_position + forward*1.52
+	var room: FacilityRoom = facility.location_at(cluster.global_position)
+	if room == null or room.room_id != "ENG-02" or forward.is_zero_approx():
+		return "Select an upright vehicle in the Hall."
+	# Navigation only senses obstacles along the Hall floor. Exclude raised
+	# worktops and suspended carriers even when a wheel still sees support.
+	if drive.root.has_meta(CraneRigging.ATTACHED_META): return "Unrig before service travel."
+	for wheel: VehicleModule in drive.wheels:
+		if drive.wheel_loads.get(String(wheel.definition.object_id),0.0) <= 1.: continue
+		var bottom := wheel.global_position - wheel.global_basis.y.normalized()*wheel.wheel_radius
+		if absf(room.to_local(bottom).y) > .16: return "Service travel requires the Hall floor."
+	target.y = room.global_position.y
+	assign(cluster,"go",target)
+	assignments[cluster].service_until = Engine.get_physics_frames()+15*Engine.physics_ticks_per_second
+	return "Service crawl · 1.0 m ahead · 0.08 m/s · VC-1 → Stop Vehicle"
 
 func act(part: VehicleModule, action: StringName) -> String:
 	if not actions(part).has(action) or not InteractionService.new().permitted(actor, actor.camera, part, actor.interaction_distance):
@@ -61,6 +100,7 @@ func act(part: VehicleModule, action: StringName) -> String:
 			part.charge_wh = part.capacity_wh
 			return "Service recharge complete · %.0f Wh" % part.charge_wh
 		&"follow_otis": return assign(part, "follow")
+		&"service_crawl": return service_crawl(part)
 		&"go_there":
 			designating = part
 			return "Aim at hall floor and left-click to designate. Esc cancels."
@@ -71,6 +111,7 @@ func act(part: VehicleModule, action: StringName) -> String:
 		&"resume_vehicle":
 			if not assignments.has(part): return "No saved follow or destination assignment."
 			var entry: Dictionary = assignments[part]
+			if entry.has("service_until"): return "Use Service Crawl for a new short run."
 			return assign(part, entry.mode, entry.target, true)
 	return ""
 
@@ -98,6 +139,7 @@ func control_owner(cluster: VehicleModule, machine: Dictionary = {}) -> String:
 		if route.paused: return "Idle"
 		if not machine.is_empty() and (machine.machine_id != route.machine_id or "Ground locomotion" not in machine.capabilities):
 			return "Idle"
+		if route.has("service_until"): return "Service crawl"
 		return "Follow Otis" if route.mode == "follow" else "Go There"
 	return "Idle"
 
@@ -133,19 +175,27 @@ func diagnostics(part: VehicleModule) -> String:
 			ids.append("+%d more" % (machine.clusters.size() - 2))
 			break
 		ids.append(WorldEntities.id_for(cluster))
+	var soc: float = 100.0 * machine.charge_wh / machine.capacity_wh if machine.capacity_wh > 0.0 else 0.0
+	var limit_text: String = " · Peak %.0f W for %.2f s" % [machine.peak_w,machine.peak_s] if machine.peak_w > machine.continuous_w else ""
 	var lines := PackedStringArray([
-		"Component %s · Stage %s" % [WorldEntities.id_for(part), VehicleCatalog.STAGES[part.stage - 1]],
-		"Assembly %s · Parts %d" % [machine.machine_id, machine.members.size()],
-		"Cluster %s" % [", ".join(ids) if not ids.is_empty() else "absent"],
-		"Owner %s · %s" % [machine.owner, machine.status],
-		"Packs %d · Wheels %d · Casters %d · Seats %d" % [machine.batteries.size(), machine.wheels.size(), machine.casters.size(), machine.seats.size()],
-		"Capabilities · %s" % [", ".join(machine.capabilities) if not machine.capabilities.is_empty() else "None"],
-		"%s · %.1f / %.1f Wh · %.0f W available" % ["Powered" if machine.powered else "Unpowered", machine.charge_wh, machine.capacity_wh, machine.available_w],
-		"Demand %.1f W · Delivered %.1f W" % [machine.demand_w, machine.power_w],
+		"%s · Class %s" % [WorldEntities.id_for(part), MachineComponent.CLASSES[part.service_class() - 1]],
+		"Assembly %s · %d parts · %.1f kg" % [machine.machine_id, machine.members.size(), machine.mass_kg],
+		"Cluster %s · Owner %s" % [", ".join(ids) if not ids.is_empty() else "absent", machine.owner],
+		"%s · %s" % [machine.status, ", ".join(machine.capabilities) if not machine.capabilities.is_empty() else "Passive"],
+		"Packs %d · %.1f/%.0f Wh · %.1f%% · %.0f W now" % [machine.batteries.size(),machine.charge_wh,machine.capacity_wh,soc,machine.available_w],
+		"Last tick · Demand %.1f W · Delivered %.1f W" % [machine.demand_w, machine.power_w],
+		"Idle %.0f W · Rated %.0f W · Margin %+.0f W" % [machine.idle_w, machine.rated_w, machine.continuous_w - machine.rated_w],
+		"Steady %.0f W%s" % [machine.continuous_w, limit_text],
 	])
+	if machine.usable_wh < machine.charge_wh:
+		lines.append("%.1f Wh online · Check pack, mount and latch" % machine.usable_wh)
+	elif machine.controlled and machine.oem_demand > machine.oem_w + .001:
+		lines.append("OEM power limited · optics first, reduce active load")
+	elif machine.controlled and machine.demand_w > machine.power_w + .001:
+		lines.append("Traction power limited · reduce load or add supply")
 	if machine.roles.has(&"arm") or machine.roles.has(&"leg"):
 		var eye: VehicleModule = facility.optics.primary(machine)
-		lines.append("%.1f kg · %d arms · %d legs · Primary %s" % [machine.mass_kg,machine.roles.get(&"arm",[]).size(),machine.roles.get(&"leg",[]).size(),WorldEntities.id_for(eye) if eye else "missing"])
+		lines.append("Arms %d · Legs %d · Primary %s" % [machine.roles.get(&"arm",[]).size(),machine.roles.get(&"leg",[]).size(),WorldEntities.id_for(eye) if eye else "missing"])
 		if machine.cluster:
 			lines.append("VC-1 forward %d° · OEM %.0f/%.0f W · effort %.0f%%" % [90*machine.cluster.forward_quarters,machine.oem_w,machine.oem_demand,100*machine.oem_scale])
 		if machine.owner == "Remote pilot":
@@ -170,20 +220,29 @@ func diagnostics(part: VehicleModule) -> String:
 		var link: FastenerConnection = facility.robotics.latch(part)
 		lines.insert(1,"Latched · "+WorldEntities.id_for(link.b) if link else "Socket empty · no service")
 	if part.module_kind in OemCatalog.ARTICULATED:
-		lines.insert(1,"Test pose %.0f%% · %.0f W moving" % [100*part.oem_pose,part.power_w])
+		var rating := ""
+		if part.rated_capacity_kg > 0.0:
+			rating = " · %.1f kg %s" % [part.rated_capacity_kg, "support" if part.module_kind == &"leg" else "payload"]
+		lines.insert(1,"Pose %.0f%% · %.0f W%s" % [100*part.oem_pose,part.power_w,rating])
 	if part.module_kind in OemCatalog.OPTICAL:
 		lines.insert(1,"%s · %s" % [part.oem_label, "Primary" if part.oem_primary else "Onboard"])
 	if part.module_kind == &"battery":
-		lines.insert(1, "This pack · %.1f / %.1f Wh · rated %.0f W" % [part.charge_wh, part.capacity_wh, part.power_w])
+		lines.insert(1, "This pack · %.1f / %.0f Wh · %.0f W steady" % [part.charge_wh, part.capacity_wh, part.power_w])
+		if part.peak_s > 0.0 and (machine.batteries.size() > 1 or machine.usable_wh <= 0.0):
+			lines.insert(2, "%.0f W peak · %.2f / %.0f s reserve · %s" % [part.peak_w, part.peak_s - part.peak_used_s,
+				part.peak_s, "contacts live" if MachinePower.limit(part, 1.0 / Engine.physics_ticks_per_second) > 0.0 else "offline"])
 	if not part.functional():
 		lines.insert(1, "Component offline · %s" % part.definition.condition)
 	if is_instance_valid(machine.cluster) and not machine.wheels.is_empty():
 		var drive: Dictionary = facility.vehicle_drive.configuration_cached(part)
-		lines.append("%s · %d grounded · %.1f kg · %.0f N traction" % [drive.operating_state, drive.grounded, drive.mass_kg, drive.traction_n])
+		lines.append("%s · %d/%d grounded · %.0f N traction" % [drive.operating_state, drive.grounded, machine.wheels.size(), drive.traction_n])
+		if machine.casters.size() or machine.seats.size():
+			lines.append("Casters %d · Seats %d" % [machine.casters.size(), machine.seats.size()])
 	var inspected: VehicleModule = part if part.module_kind == &"cluster" else machine.cluster
 	if is_instance_valid(inspected) and assignments.has(inspected):
 		var route: Dictionary = assignments[inspected]
 		var label := "Follow Otis" if route.mode == "follow" else "Go There"
+		if route.has("service_until"): label = "Service crawl"
 		lines.append("%s · %s" % [label, route.status if machine.owner == label else "Paused"])
 	return "\n".join(lines)
 
@@ -484,6 +543,10 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 		facility.vehicle_drive.clear_command(cluster)
 		return
 	var frame := Engine.get_physics_frames()
+	var service := entry.has("service_until")
+	if service and (frame >= entry.service_until or not can_service(cluster)):
+		select_parking(cluster,true)
+		return
 	# Re-sample live geometry at 20 Hz; drive commands remain valid for 250 ms.
 	if frame < int(entry.get("next_scan",0)):
 		return
@@ -521,17 +584,25 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 			var stopping := REACTION_SECONDS * speed + speed * speed / (2.0 * deceleration)
 			var lookahead := minf(NOSE_MARGIN_M + stopping,SENSING_RANGE_M)
 			var path := navigation_path(cluster,entry,direction,velocity,lookahead)
+			# During service do not steer around an obstruction or restart
+			# unexpectedly after it has cleared. Use the ordinary wheel brakes.
+			if service and (path.is_zero_approx() or entry.has("detour_side")):
+				select_parking(cluster,true)
+				return
 			if not path.is_zero_approx():
 				var follow_speed := maxf(0.0,actor.velocity.dot(direction)) if entry.mode == "follow" else 0.0
 				var goal_speed := minf(approach_speed(deceleration,distance-stop),follow_speed + (distance-stop)*1.50 + 0.15)
 				var sensor_speed := approach_speed(deceleration,SENSING_RANGE_M-NOSE_MARGIN_M)
 				var demand := minf(0.86,minf(goal_speed,sensor_speed) / VehicleDrive.MAX_SPEED)
 				state = "Following" if entry.mode == "follow" else "Driving to destination"
+				if service:
+					state = "Service crawl"
+					demand = minf(demand,SERVICE_MPS / VehicleDrive.MAX_SPEED)
 				if entry.has("detour_side"):
 					demand = minf(demand,DETOUR_MPS / VehicleDrive.MAX_SPEED)
 					state = "Avoiding obstruction"
 				var local := cluster.global_basis.inverse() * path
-				if distance > stop + 2.0 and not entry.has("detour_side") and demand > 0.12:
+				if not service and distance > stop + 2.0 and not entry.has("detour_side") and demand > 0.12:
 					var angle := atan2(local.x, -local.z)
 					if absf(angle) > 0.12 and turn_clear(cluster, entry):
 						yaw = clampf(angle * 0.55, -0.38, 0.38)
@@ -542,6 +613,7 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 		state = String(config.get("status","Drive unavailable"))
 	entry.status = state
 	if state in ["Holding follow distance","Destination reached"]:
+		if service: entry.paused = true
 		facility.vehicle_drive.set_parking_brake(cluster,true)
 		return
 	facility.vehicle_drive.command(cluster, command, yaw, command.is_zero_approx(), "autonomous")
@@ -688,6 +760,8 @@ func capture() -> Dictionary:
 	for cluster in assignments:
 		if not is_instance_valid(cluster): continue
 		var entry: Dictionary = assignments[cluster]
+		# A service jog is transient. Never restore it as a full-speed route.
+		if entry.has("service_until"): continue
 		var target: Vector3 = entry.target
 		var paused: bool = entry.paused or not route_valid(cluster, facility.vehicle_drive.configuration(cluster), entry)
 		entries.append({"cluster":WorldEntities.id_for(cluster),"mode":entry.mode,"paused":paused,"target":[target.x,target.y,target.z]})

@@ -2,6 +2,8 @@ class_name RoboticsService
 extends Node
 ## A latch is a removable physical graph edge. Neither dock owns its contents.
 const SEAT := Vector3(0,.024,0)
+const DIRECT_PACKS := ["veh_battery_1","veh_battery_2","veh_battery_3",VehicleCatalog.SPRINT]
+const FlatPower := preload("res://scripts/robotics/flat_power.gd")
 const Gait := preload("res://scripts/robotics/oem_gait.gd")
 var gait := Gait.new()
 var _stances := {}
@@ -25,24 +27,117 @@ func latch(part: PhysicsBody3D) -> FastenerConnection:
 			return link
 	return null
 
+static func seat_for(socket_recipe: String) -> Vector3:
+	return FlatPower.SEAT if FlatPower.is_socket(socket_recipe) else SEAT
+
+static func fits(socket_recipe: String, pack_recipe: String) -> bool:
+	if FlatPower.is_socket(socket_recipe):
+		return FlatPower.fits(socket_recipe,pack_recipe)
+	if socket_recipe == "oem_socket_bp_2" and pack_recipe == VehicleCatalog.SPRINT:
+		return true
+	return {"oem_socket_vc":"veh_cluster", "oem_socket_bp_1":"veh_battery_1",
+		"oem_socket_bp_2":"veh_battery_2", "oem_socket_bp_3":"veh_battery_3"}.get(socket_recipe) == pack_recipe
+
 static func accepts(socket: VehicleModule, part: VehicleModule) -> bool:
-	if socket.module_kind == &"cluster_socket":
-		return part.module_kind == &"cluster"
-	return socket.module_kind == &"battery_socket" and part.module_kind == &"battery" and socket.stage == part.stage
+	if not is_instance_valid(socket) or not is_instance_valid(part): return false
+	if not ((socket.module_kind == &"cluster_socket" and part.module_kind == &"cluster") or
+			(socket.module_kind == &"battery_socket" and part.module_kind == &"battery")):
+		return false
+	return fits(socket.get_meta(&"stock_recipe",""),part.get_meta(&"stock_recipe",""))
+
+static func seated(recipe: String, dock: Transform3D, pack: Transform3D) -> bool:
+	if not dock.is_finite() or not pack.is_finite(): return false
+	if absf(dock.basis.determinant()-1.)>.0001 or absf(pack.basis.determinant()-1.)>.0001: return false
+	var gap := (dock * seat_for(recipe)).distance_to(pack.origin)
+	return gap <= .001 and dock.basis.orthonormalized().get_rotation_quaternion().angle_to(
+		pack.basis.orthonormalized().get_rotation_quaternion()) <= .002
+
+## Direct mount BP-I..III (including Sprint) retain their existing wiring.
+## Flat packs conduct through the keyed latch and a physical tray mounting.
+## Merely welding the battery casing to a chassis cannot power that chassis.
+static func valid_supply(cell: MachineComponent) -> bool:
+	if not is_instance_valid(cell) or cell.is_queued_for_deletion(): return false
+	var graph := cell.fastening_system
+	if not is_instance_valid(graph) or not cell.fastened or not graph.usable_body(cell): return false
+	var recipe := String(cell.get_meta(&"stock_recipe",""))
+	var flat := FlatPower.is_pack(recipe)
+	if not flat and not cell.has_meta(&"no_fasteners"): return recipe in DIRECT_PACKS
+	var links := graph.incident(cell)
+	if links.size()!=1 or not links[0].latched or links[0].b!=cell: return false
+	if not graph.usable_body(links[0].a): return false
+	var socket := links[0].a as VehicleModule
+	if not socket or not socket.definition or not socket.functional() or not accepts(socket,cell): return false
+	if graph.physics_root(socket) != graph.physics_root(cell) or not seated(
+			socket.get_meta(&"stock_recipe",""),socket.global_transform,cell.global_transform):
+		return false
+	if not flat: return true
+	for edge in graph.incident(socket):
+		if not edge.latched and not edge.empty() and graph.usable_body(edge.other(socket)): return true
+	return false
+
+# Both velocities are at the same world point. Translation alone is
+# insufficient for servicing a tray mounted near the end of a turning rig.
+static func _point_velocity(body: PhysicsBody3D, point: Vector3) -> Vector3:
+	if not body is RigidBody3D or body.freeze: return Vector3.ZERO
+	return body.linear_velocity + body.angular_velocity.cross(point-body.to_global(body.center_of_mass))
+
+func _check_key(socket: VehicleModule, part: VehicleModule, offset: Vector3) -> String:
+	if not socket.functional() or not part.functional(): return "Damaged receiver or pack"
+	if offset.y < .011 or offset.y > .136 or Vector2(offset.x,offset.z).length() > .025:
+		return "Centre the pack within 25 mm, up to 120 mm above the contact plate"
+	if socket.global_basis.y.dot(part.global_basis.y) < .966 or socket.global_basis.z.dot(part.global_basis.z) < .966:
+		return "Match the arrows and place the terminals down"
+	var carrier := graph.physics_root(socket)
+	var relative := _point_velocity(part,part.global_position)-_point_velocity(carrier,part.global_position)
+	var spin: Vector3 = carrier.angular_velocity if carrier is RigidBody3D else Vector3.ZERO
+	if relative.length() > .65 or (part.angular_velocity-spin).length() > 1.5:
+		return "Let the pack settle on the rails before latching"
+	return ""
+
+func _clear_insertion(socket: VehicleModule, part: VehicleModule, pose: Transform3D, flat: bool) -> bool:
+	# A ray down the centre misses a thin obstruction under a corner.
+	# Sweep every pack collider from its loose orientation to its seat.
+	# Keep each step below half the 10 mm flange thickness, including
+	# corner travel during rotation. Ignore only this tray, never its rig.
+	var steps := 1
+	var origin := part.global_transform
+	if flat:
+		var angle := origin.basis.orthonormalized().get_rotation_quaternion().angle_to(
+			pose.basis.orthonormalized().get_rotation_quaternion())
+		steps = maxi(1,ceili((origin.origin.distance_to(pose.origin)+.30*angle)/.004))
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.exclude = [part.get_rid()]
+	query.collision_mask = 1
+	var space := part.get_world_3d().direct_space_state
+	var shapes := graph.active_shapes(part)
+	if shapes.is_empty(): return false
+	for shape in shapes:
+		query.shape = shape.shape
+		for step in range(1,steps+1):
+			var current := pose if step==steps else origin.interpolate_with(pose,float(step)/steps)
+			query.transform = current * shape.transform
+			for hit in space.intersect_shape(query):
+				if FasteningSystem.logical_body(hit.collider,hit.shape) != socket: return false
+	return true
 
 func insert(socket: VehicleModule, part: VehicleModule) -> String:
 	if not graph.compatible(socket) or not graph.compatible(part) or not accepts(socket,part):
 		return "Use the matching removable pack or VC-1"
 	if latch(socket) != null or part.fastened:
 		return "Release the existing attachment first"
-	var pose := socket.global_transform.translated_local(SEAT)
+	var recipe := String(socket.get_meta(&"stock_recipe",""))
+	var flat := FlatPower.is_socket(recipe)
+	var pose := socket.global_transform.translated_local(seat_for(recipe))
 	var offset := socket.to_local(part.global_position)
 	if offset.length() > .46 or offset.y < -.005:
 		return "Bring the module to the open face of the socket"
 	var root := graph.physics_root(socket)
 	if part.has_meta(CraneRigging.ATTACHED_META) or root.has_meta(CraneRigging.ATTACHED_META):
 		return "Lower and unrig the frame before servicing"
-	if root is RigidBody3D and root.linear_velocity.length() > .25:
+	if flat:
+		var issue := _check_key(socket,part,offset)
+		if not issue.is_empty(): return issue
+	elif root is RigidBody3D and root.linear_velocity.length() > .25:
 		return "Stop before servicing"
 	# Check the transfer path and final envelope. Only the carrier itself
 	# may touch the pack at its mounting face, not other compound members.
@@ -50,15 +145,8 @@ func insert(socket: VehicleModule, part: VehicleModule) -> String:
 	var hit := graph.cast(part.global_position,pose.origin,ignore,false,1)
 	if not hit.is_empty() and FasteningSystem.logical_body(hit.collider,hit.shape) != socket:
 		return "Clear the insertion path"
-	for shape in graph.active_shapes(part):
-		var query := PhysicsShapeQueryParameters3D.new()
-		query.shape = shape.shape
-		query.transform = pose * shape.transform
-		query.exclude = ignore
-		query.collision_mask = 1
-		for contact in part.get_world_3d().direct_space_state.intersect_shape(query):
-			if FasteningSystem.logical_body(contact.collider,contact.shape) != socket:
-				return "Clear the socket bay"
+	if not _clear_insertion(socket,part,pose,flat):
+		return "Clear the socket bay"
 	part.global_transform = pose
 	part.linear_velocity = Vector3.ZERO
 	part.angular_velocity = Vector3.ZERO
@@ -72,7 +160,9 @@ func insert(socket: VehicleModule, part: VehicleModule) -> String:
 	lock_link(link)
 	graph.connections.append(link)
 	graph.connection_revision += 1
-	graph.rebuild()
+	# A pack can outweigh the old solver root. Keep the carrier's motion
+	# authoritative rather than turning a stationary pack into the driver.
+	graph.rebuild({root:true} if flat else {})
 	return ""
 
 static func lock_link(link: FastenerConnection) -> void:
@@ -82,17 +172,27 @@ static func lock_link(link: FastenerConnection) -> void:
 
 func withdraw(part: VehicleModule) -> String:
 	var link := latch(part)
-	if link == null or not graph.assembly_available(part):
+	if link == null or not graph.usable_body(link.a) or not graph.usable_body(link.b) or not graph.assembly_available(part):
 		return "No accessible latch"
 	var root := graph.physics_root(part)
-	if root.has_meta(CraneRigging.ATTACHED_META) or (root is RigidBody3D and root.linear_velocity.length()>.25):
+	if not graph.usable_body(root) or not link.b is VehicleModule: return "Missing latch hardware"
+	var flat := FlatPower.is_socket(link.a.get_meta(&"stock_recipe",""))
+	if root.has_meta(CraneRigging.ATTACHED_META) or (not flat and root is RigidBody3D and root.linear_velocity.length()>.25):
 		return "Stop and unrig the machine first"
+	var pack := link.b as VehicleModule
+	var release_velocity := _point_velocity(root,pack.to_global(pack.definition.properties.get(&"center_of_mass_local",Vector3.ZERO)))
+	var spin: Vector3 = root.angular_velocity if root is RigidBody3D else Vector3.ZERO
 	link.b.remove_meta(&"no_fasteners")
 	OemFrames.latch(link.a,false)
 	graph.connections.erase(link)
 	graph.connection_revision += 1
-	graph.rebuild()
-	link.b.sleeping = false
+	graph.rebuild({root:true} if flat and root!=pack else {})
+	if flat:
+		# The unlocked pack stays at the seat. It inherits velocity at
+		# its own COM and remains loose until physically lifted with G.
+		pack.linear_velocity = release_velocity
+		pack.angular_velocity = spin
+	pack.sleeping = false
 	return ""
 
 func nearest(socket: VehicleModule) -> VehicleModule:
@@ -152,6 +252,8 @@ func act(part: VehicleModule, action: StringName) -> String:
 			if not socket: return "No open matching socket"
 			var module := nearest(socket) if part == socket else part
 			if not module:
+				if FlatPower.is_socket(socket.get_meta(&"stock_recipe","")):
+					return "Centre the matching BP pack above the tray and match its arrows"
 				return "Place loose matching hardware on the socket, within 46 cm"
 			var issue := insert(socket,module)
 			return "Latched · "+WorldEntities.id_for(module) if issue.is_empty() else issue
