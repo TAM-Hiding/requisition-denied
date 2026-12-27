@@ -37,8 +37,7 @@ func run() -> void:
 	if order.ok:
 		parts.assign(order.parts)
 		await observe()
-	world.queue_free()
-	await process_frame
+	await preload("res://tests/fixtures/rd030x/retire.gd").unload(self, world)
 	print("Motion lab · %d checks · %d failures" % [checks,failures])
 	quit(int(failures>0))
 

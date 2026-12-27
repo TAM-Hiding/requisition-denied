@@ -109,7 +109,6 @@ func run() -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(OS.get_environment("RD_SCREENSHOT"))
-	facility.queue_free()
-	await process_frame
+	await preload("res://tests/fixtures/rd030x/retire.gd").unload(self, facility)
 	print("Equipment poses: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
