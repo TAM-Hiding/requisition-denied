@@ -8,7 +8,7 @@ trap 'rm -rf -- "$directory"' EXIT
 export XDG_DATA_HOME="$directory/data" XDG_STATE_HOME="$directory/state"
 worker=tests/fixtures/world_save_worker.gd
 run() {
-  timeout 40 "$engine" --headless --fixed-fps 60 --path . --script "$worker" -- "$directory" "$1" > "$directory/worker-$1.log" 2>&1
+  timeout --foreground 40 "$engine" --headless --fixed-fps 60 --path . --script "$worker" -- "$directory" "$1" > "$directory/worker-$1.log" 2>&1
 }
 touch "$directory/go"
 run 0
@@ -28,7 +28,7 @@ test -s "$primary.bak"
 sha256sum "$primary" "$primary.bak" > "$directory/before.sha256"
 # Held kernel lock must deny publication without touching either generation.
 export RD_TEST_LOCK_DIR="$directory" RD_TEST_ENGINE="$engine"
-flock -x "$primary.lock" sh -c 'timeout 40 "$RD_TEST_ENGINE" --headless --fixed-fps 60 --path . --script tests/fixtures/world_save_worker.gd -- "$RD_TEST_LOCK_DIR" 5' > "$directory/worker-5.log" 2>&1
+flock -x "$primary.lock" sh -c 'timeout --foreground 40 "$RD_TEST_ENGINE" --headless --fixed-fps 60 --path . --script tests/fixtures/world_save_worker.gd -- "$RD_TEST_LOCK_DIR" 5' > "$directory/worker-5.log" 2>&1
 sha256sum --check "$directory/before.sha256"
 # Suspend a separate writer precisely after it validates its temporary file and
 # before the real publication utility runs. Terminate that engine, inspect both

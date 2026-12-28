@@ -41,8 +41,7 @@ func trial() -> void:
 		check(parts.size()==18,"Order N through terminal · "+panel.feedback.text)
 	if parts.size()==18: await work()
 	tap(KEY_ESCAPE)
-	world.queue_free()
-	await process_frame
+	await preload("res://tests/fixtures/rd030x/retire.gd").unload(self, world)
 
 func assemble_alternate() -> void:
 	# Dispense loose stock, drill each connection and retain the loose

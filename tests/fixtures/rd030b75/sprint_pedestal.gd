@@ -32,8 +32,7 @@ func trial() -> void:
 		print("Sprint N ",machine.mass_kg," kg · ",machine.available_w," W · ",parts[1].definition.display_name," + ",parts[3].definition.display_name)
 		await work()
 		tap(KEY_ESCAPE)
-	world.queue_free()
-	await process_frame
+	await preload("res://tests/fixtures/rd030x/retire.gd").unload(self, world)
 
 func approach(to: float) -> void:
 	# The heavier machine turns past center from the angled start.

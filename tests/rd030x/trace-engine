@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Nested restart drivers capture their own stdout. Preserve a second copy
+# without inserting a process between the publication test and its target PID.
+set -eu
+log="$(mktemp "$RD_TRACE/engine-XXXXXXXX.log")"
+printf '%q ' "$@" > "${log%.log}.argv"
+exec "$RD_ENGINE" "$@" > >(tee "$log" && touch "${log%.log}.done") 2>&1
