@@ -371,10 +371,18 @@ func _physics_process(delta: float) -> void:
 	carrier.rotation.x = move_toward(carrier.rotation.x,_pitch_target,PITCH_RATE*delta)
 	_follow()
 
+func _exit_tree() -> void:
+	# Teardown bypasses the normal Esc/focus path. The departing camera
+	# must not make Otis current over a replacement scene.
+	_disconnect(true)
+
 func finish() -> void:
+	_disconnect(false)
+
+func _disconnect(interrupted: bool) -> void:
 	if not active(): return
 	steering.cancel()
-	_inputs.end_input()
+	_inputs.end_input(world if interrupted else null)
 	pilot.clear()
 	_intent.stop()
 	_travel_keys = Vector2.ZERO
@@ -391,7 +399,7 @@ func finish() -> void:
 	_hide_uv()
 	actor.controls_enabled = true
 	actor.locomotion.cancel_input()
-	actor.view_camera.restore_view()
+	if not interrupted: actor.view_camera.restore_view()
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and active(): finish()

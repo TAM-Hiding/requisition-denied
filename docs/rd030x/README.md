@@ -1,8 +1,10 @@
 # RD-030X · Infrastructure and Facility readiness
 
+**28 December 2026 · [Combined playtest and rollback](combined.md)** incorporates both tracks and fixes the storage, pilot and OP/01 cases below. The remaining sections record the original Track B handoff.
+
 26 December 2026 · Independent Track B draft on [#54](https://github.com/TAM-Hiding/requisition-denied/pull/54), `feature/rd-030b75-frame-parity` at `15a4c982340db0a19b06f75b69a952c062957206`. Godot 4.8 stable `6b1d9928d`, Jolt at 60 Hz, GL Compatibility. No game, asset, scene, input map, simulation, renderer or save schema changes. Native acceptance remains open. Use the PR for the exact candidate, gate results and subsequent integration status.
 
-**For the next design session** read the [builder brief](builder.md). First test a threshold between two rooms in one physics world. A bolted load straddling it must survive a round trip and Continue. For now, walk out of either storage cell into the Hall before saving.
+**For the next design session** read the [builder brief](builder.md). First test a threshold between two rooms in one physics world. A bolted load straddling it must survive a round trip and Continue. On the earlier standalone builds, walk out of either storage cell into the Hall before saving.
 
 | Question | Evidence |
 |---|---|

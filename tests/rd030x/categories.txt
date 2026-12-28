@@ -82,3 +82,6 @@ mechanical rd030b77/grapple_mixed
 save rd030b77/fork
 mechanical rd030b77/fork_limits
 mechanical rd030b77/fork_walker
+
+save rd030x/cell_save
+world rd030x/probe_authority

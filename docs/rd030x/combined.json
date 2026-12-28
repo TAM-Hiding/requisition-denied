@@ -1,0 +1,43 @@
+{
+  "repository": "TAM-Hiding/requisition-denied",
+  "branch": "integration/rd-030x-b77-playtest",
+  "target": "feature/rd-030b77-limb-families",
+  "common_base": "15a4c982340db0a19b06f75b69a952c062957206",
+  "source_gates": [
+    {
+      "pr": 56,
+      "head": "e1f05d0d5011d4bc71db5fac02c8febbdbb408e2",
+      "workflow": 52046266788
+    },
+    {
+      "pr": 57,
+      "head": "8f8e9aa785962fd033a15c126c27d1fd6bef7fca",
+      "workflow": 52056254990
+    },
+    {
+      "pr": 55,
+      "head": "36b6bf4933afc43be03b8dabdc4f3a0c5bd4d4b6",
+      "workflow": 52040948956
+    }
+  ],
+  "merge": {
+    "commit": "cf63fdf5ffdb1f8173a168f0bba7cda87b93938b",
+    "parents": [
+      "8f8e9aa785962fd033a15c126c27d1fd6bef7fca",
+      "36b6bf4933afc43be03b8dabdc4f3a0c5bd4d4b6"
+    ],
+    "tree": "05b05b1e68741e32a321723c2f53eab88e01e02b",
+    "shared_paths": [
+      "tests/validate.sh"
+    ]
+  },
+  "registrations": {
+    "standalone_B": 252,
+    "power": 18,
+    "equipment": 14,
+    "integration": 3,
+    "total": 287
+  },
+  "native_acceptance": "pending",
+  "main_integration": "not authorized"
+}

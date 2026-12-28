@@ -1,5 +1,7 @@
 # Facility and campaign readiness
 
+**Integration update** — The [combined candidate](combined.md) adds doorway and cell volumes under ENG-02. The cell failure below describes the original baseline. Failed approved placement remains open.
+
 Audit of `15a4c982340db0a19b06f75b69a952c062957206` on Godot 4.8. [Builder discussion brief](builder.md) · [Roadmap](../ROADMAP.md) · [RD-019](../rd-019-world-persistence.md)
 
 **Keep the Hall playable as a complete compatibility fixture.** The practical first step is to separate room lookup and physical registration from Hall construction. Keep connected spaces in one physics world until a measured need justifies unloading. This proposal introduces no production interface, campaign file, authored level or save migration.

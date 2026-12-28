@@ -1101,7 +1101,7 @@ func open_menu(object: InteractableObject) -> void:
 
 func available_actions(item: InteractableObject) -> Array[StringName]:
 	var result := item.query_actions()
-	if item is ObservationProbe and item.deployable():
+	if item is ObservationProbe and ProbeRemote.can_link(otis, item):
 		result.push_front(&"remote_pilot")
 		result.append(&"probe_nest")
 	if item is VehicleModule:
@@ -1150,6 +1150,7 @@ func perform_action(action: StringName) -> void:
 		return
 	if menu_target is ObservationProbe and action in [&"remote_pilot",&"probe_nest"]:
 		var item := menu_target as ObservationProbe
+		if not ProbeRemote.can_link(otis, item): return
 		if not service.permitted(otis,otis.camera,item,otis.interaction_distance): return
 		close_menu()
 		if action == &"remote_pilot":

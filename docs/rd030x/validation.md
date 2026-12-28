@@ -1,5 +1,7 @@
 # Validation and import troubleshooting
 
+**Integration update** — The [combined candidate](combined.md) runs 287 registrations. The original counts below describe standalone Track B. The CLI and diagnostic rules still apply.
+
 Use a separate worktree and Python 3.10+ on Linux. Set `GODOT_BIN` to the executable or let it resolve to `godot` on PATH. The gate expects `4.8.stable.official.6b1d9928d`. Godot imports into this checkout. Never run two validations in the same project cache.
 
 ```bash

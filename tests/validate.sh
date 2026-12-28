@@ -292,3 +292,8 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/fo
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/fork_limits.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/fork_limits.gd -- overload
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/fork_walker.gd
+
+# RD-030X integration · a fresh process reads both storage generations.
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030x/cell_save.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030x/cell_save.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030x/probe_authority.gd

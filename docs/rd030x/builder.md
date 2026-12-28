@@ -1,5 +1,7 @@
 # Facility Builder discussion brief
 
+**Integration update** — Both cell interiors now map to the Hall in the [combined candidate](combined.md). The caution below applies to the original standalone drafts.
+
 **Start by making a threshold playable.** Use two disposable rooms with a shared doorway and an elevated landing. Let the designer move a wall, check the opening, walk through with Otis, fly through with OP/01, carry a long part across and return after Continue. That tests the expensive decisions before choosing a map, story or editor UI.
 
 The current Hall tool is a good equipment palette. It can place a lathe, check its footing and keep a doorway clear. A door marker is only a drawing aid. Moving it cannot cut a wall, create a room, register a save location or tell Aurora how to follow.

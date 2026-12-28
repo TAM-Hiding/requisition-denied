@@ -5,9 +5,17 @@ extends Node3D
 @export var title := ""
 @export var room_id := ""
 @export var bounds := AABB()
+# Connected volumes in this room's local frame share its identity.
+var extensions: Array[AABB] = []
 
 func contains_point(point: Vector3) -> bool:
-	return bounds.has_point(to_local(point))
+	var local := to_local(point)
+	if bounds.has_point(local):
+		return true
+	for region in extensions:
+		if region.has_point(local):
+			return true
+	return false
 
 func readout() -> String:
 	var prefix := facility if sector.is_empty() else "%s / %s" % [facility, sector]

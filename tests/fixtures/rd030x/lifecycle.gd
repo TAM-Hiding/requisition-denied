@@ -157,6 +157,14 @@ func exercise_pilot(world: Node, controller: VehicleModule) -> void:
 		await physics_frame
 	sample("pilot x3", before)
 
+func movement_key(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_D
+	event.physical_keycode = KEY_D
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
 func rejected_restore(menu: Control) -> void:
 	# Schema-valid file, invalid physical placement. This forces a real failed
 	# scene after the menu's on-disk validation succeeds.
@@ -206,7 +214,15 @@ func run_cycle() -> void:
 	if not check(report.begins_with("FACILITY STATE SAVED"), report): return
 	var hall := FileAccess.get_sha256(path)
 	check(FileAccess.get_sha256(path + ".bak") == chamber and hall != chamber, "Rotate exact previous generation")
+	# A newer remote can claim the input stream before a queued scene exits.
+	check(world.optics.pilot.start(cluster).is_empty(), "Start pilot before handoff")
+	var successor := ProbeRemote.new()
+	successor.begin_input()
+	Input.action_press("move_forward")
 	await unload(world, "hall")
+	check(Input.is_action_pressed("move_forward"), "A retiring pilot leaves the new owner in control")
+	successor.end_input()
+	check(not Input.is_action_pressed("move_forward"), "The new owner still releases its movement")
 
 	var menu := mount()
 	await rejected_restore(menu)
@@ -217,14 +233,21 @@ func run_cycle() -> void:
 	var controller := WorldEntities.resolve(world, id) as VehicleModule
 	if not check(controller != null, "Saved Sprint controller identity"): return
 	await exercise_pilot(world, controller)
-	# Measure direct unload without the usual finish call, as an integration
-	# diagnostic. A global synthetic action is explicitly released by this test.
+	# A raw action sends no event. Exercise that path alongside a routed key.
 	check(world.optics.pilot.start(controller).is_empty(), "Start interrupted pilot")
+	movement_key(true)
+	check(Input.is_action_pressed("move_right") and world.optics.pilot.move.x > .9, "Pilot receives D")
 	Input.action_press("move_forward")
+	Input.action_press("debug_overlay")
 	await unload(world, "continue")
 	if Input.is_action_pressed("move_forward"):
 		interrupted_actions += 1
-	Input.action_release("move_forward")
+	check(not Input.is_action_pressed("move_forward") and not Input.is_action_pressed("move_right"),
+		"Interrupted pilot releases movement before control returns")
+	check(Input.is_physical_key_pressed(KEY_D) and Input.is_action_pressed("debug_overlay"),
+		"Pilot unload preserves the physical key and unrelated synthetic actions")
+	movement_key(false)
+	Input.action_release("debug_overlay")
 
 	world = await launch(mount(), "Recover previous world", "RD-001")
 	if not world: return

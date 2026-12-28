@@ -83,6 +83,19 @@ class Tests(unittest.TestCase):
         self.assertEqual(cases["rd030b75/sprint.parity_strict"].flags, {"PARITY_STRICT": "1"})
         self.assertEqual(len(select(cases, [], [])), len(cases))
 
+    def test_combined_inventory(self):
+        # Keep A's literal calls in order, including variants sharing a script.
+        commands = (ROOT / "tests/validate.sh").read_text().partition(MARKER)[2].splitlines()
+        a = [line for line in commands if "fixtures/rd030b76/" in line or "fixtures/rd030b77/" in line]
+        self.assertEqual(hashlib.sha256(("\n".join(a[:32])+"\n").encode()).hexdigest(),
+                         "f285dc86cd4ecce25c8fc89274e76faa331df090250d7774f25be26d24cf3ae1")
+        cases = read_cases()
+        for writer in ("rd030b76/bank_save", "rd030x/cell_save"):
+            reader = writer + ".restore"
+            self.assertEqual([c.name for c in select(cases, [reader], [])], ["import", writer, reader])
+            self.assertEqual(cases[reader].category, "save")
+        self.assertEqual(cases["rd030b77/technician.opposite"].flags, {"OPPOSITE": "1"})
+
     def test_failure_and_retained_state(self):
         self.check_run(1)
         ledger = self.read()

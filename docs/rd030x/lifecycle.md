@@ -1,5 +1,7 @@
 # Facility lifetime, input and recovery
 
+**Integration update** — [Combined playtest](combined.md) supersedes the original storage-cell, interrupted pilot and OP/01 findings below. Other limitations remain open.
+
 At #54 (`15a4c982340db0a19b06f75b69a952c062957206`), six cycles in one process passed **822 checks**. Each cycle rebuilt five usable Facilities and rejected a sixth at restore. All measured scene owners were released. The interrupted-pilot input and exit-time recovery diagnostics below need shared code changes before connected-stage play.
 
 ## Reproduce
