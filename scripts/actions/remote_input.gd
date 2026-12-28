@@ -1,23 +1,51 @@
 extends RefCounted
 ## Pair physical controls with the remote that received their press.
 ## InputMap state is global even when the viewport consumes the event.
+# An outgoing world can retire after another remote has taken control.
+# Keep only a weak claim on the single process-wide input stream.
+static var _owner: WeakRef
 var keys := {}
 var buttons := {}
 var _exit_keys := {}
 var _exit_buttons := {}
 
 func begin_input() -> void:
+	_owner = weakref(self)
 	keys.clear()
 	buttons.clear()
 	_remember_depressed_inputs()
 	_release_actions()
 
-func end_input() -> void:
+func end_input(retiring_world: Node = null) -> void:
+	if _owner and _owner.get_ref() == self:
+		_owner = null
+		if retiring_world == null:
+			_release_actions()
+		else:
+			# A new local operator may already be current without a remote.
+			var current := retiring_world.get_tree().current_scene
+			if current == null or current == retiring_world or current.is_ancestor_of(retiring_world):
+				_release_pilot_actions()
 	_exit_keys.merge(keys,true)
 	_exit_buttons.merge(buttons,true)
 	keys.clear()
 	buttons.clear()
-	_release_actions()
+
+# A world teardown must not reset arbitrary actions in the next menu.
+# Synthetic motion (Input.action_press) sends no event to capture().
+# Other controls must match a physical press routed to this session.
+func _release_pilot_actions() -> void:
+	for action in InputMap.get_actions():
+		if not Input.is_action_pressed(action): continue
+		if action in [&"move_forward", &"move_back", &"move_left", &"move_right",
+				&"locomotion_sprint", &"locomotion_jump", &"locomotion_posture"]:
+			Input.action_release(action)
+			continue
+		for binding in InputMap.action_get_events(action):
+			if (binding is InputEventKey and keys.has(_key(binding))) or \
+					(binding is InputEventMouseButton and buttons.has(binding.button_index)):
+				Input.action_release(action)
+				break
 
 func capture(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo:

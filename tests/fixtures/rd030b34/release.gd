@@ -62,7 +62,6 @@ func run() -> void:
 				"Loose controller separates during fall")
 		for item in kit.parts: item.queue_free()
 		await process_frame
-	world.queue_free()
-	await process_frame
+	await preload("res://tests/fixtures/rd030x/retire.gd").unload(self, world)
 	print("RD-030B.3 field removal · %d checks · %d failures" % [checks,failures])
 	quit(int(failures>0))

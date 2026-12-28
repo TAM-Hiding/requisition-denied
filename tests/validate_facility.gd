@@ -130,7 +130,6 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		if OS.get_environment("RD_SCREENSHOT") != "":
 			root.get_texture().get_image().save_png(OS.get_environment("RD_SCREENSHOT"))
-	facility.queue_free()
-	await process_frame
+	await preload("res://tests/fixtures/rd030x/retire.gd").unload(self, facility)
 	print("RD-001: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

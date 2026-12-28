@@ -181,11 +181,11 @@ func choice(parent: Control, title: String, callback: Callable) -> Button:
 	return button
 
 func link_probe(index: int) -> void:
-	if not probe_links.visible: return
+	if not probe_links.visible or index < 0 or index >= probe_links.item_count: return
 	var ref := probe_links.get_item_metadata(index) as WeakRef
 	var item := ref.get_ref() as ObservationProbe if ref else null
 	show_vehicle_catalog(vehicle_mode)
-	if is_instance_valid(item) and item.deployable(): pilot_requested.emit(item)
+	if ProbeRemote.can_link(supply, item): pilot_requested.emit(item)
 
 func list_deployed_probes() -> void:
 	if probe_links.visible:
@@ -193,7 +193,7 @@ func list_deployed_probes() -> void:
 		return
 	probe_links.clear()
 	for item: ObservationProbe in supply.get_tree().get_nodes_in_group(&"observation_probes"):
-		if item.deployable():
+		if ProbeRemote.can_link(supply, item):
 			probe_links.add_item("%s  ·  %s" % [item.definition.object_id,item.mode.capitalize()])
 			probe_links.set_item_metadata(probe_links.item_count-1,weakref(item))
 	stock.hide()

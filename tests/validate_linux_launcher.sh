@@ -6,9 +6,11 @@ trap 'rm -rf -- "$test_root"' EXIT
 # Exercise an isolated installation so fake imports cannot stamp the real checkout.
 source_root="$root"
 root="$test_root/project with spaces"
-mkdir -p "$root/packaging"
+mkdir -p "$root/packaging" "$root/data/audio"
 cp -r -- "$source_root/packaging/linux" "$root/packaging/linux"
 cp -- "$source_root/icon.svg" "$source_root/project.godot" "$root/"
+printf '%s\n' 'path="res://.godot/imported/icon.svg-test.ctex"' > "$root/icon.svg.import"
+printf '%s\n' 'path="res://.godot/imported/vent_bed.wav-test.sample"' > "$root/data/audio/vent_bed.wav.import"
 export XDG_DATA_HOME="$test_root/data home"
 export XDG_STATE_HOME="$test_root/state"
 export RD_LAUNCH_LOG="$test_root/engine.log"
@@ -30,8 +32,10 @@ elif [[ "$*" == *" --import" ]]; then
     exit 0
   fi
   mkdir -p .godot/imported
-  touch .godot/global_script_class_cache.cfg .godot/imported/icon.svg-test.ctex
-  echo imported > .godot/uid_cache.bin
+  for file in .godot/global_script_class_cache.cfg .godot/uid_cache.bin \
+      .godot/imported/icon.svg-test.ctex .godot/imported/vent_bed.wav-test.sample; do
+    if [[ "$file" != "${RD_TEST_SKIP_OUTPUT:-}" ]]; then echo imported > "$file"; fi
+  done
 fi
 ENGINE
 chmod +x -- "$test_root/snap-dispatch"
@@ -39,7 +43,7 @@ ln -s ../snap-dispatch "$test_root/snap bin/godot"
 ln -s ../snap-dispatch "$test_root/snap bin/godot-compatible"
 cd -- "$test_root/other directory"
 export PATH="$test_root/snap bin:$PATH"
-unset GODOT_BIN
+unset GODOT_BIN RD_TEST_SKIP_OUTPUT
 if "$root/packaging/linux/install" > "$test_root/incompatible" 2>&1; then
   exit 1
 fi
@@ -64,6 +68,28 @@ test "$(grep -c -- ' --import$' "$RD_LAUNCH_LOG")" -eq 3
 rm -- "$root/.godot/uid_cache.bin"
 "$installed" --headless --quit-after 1
 test "$(grep -c -- ' --import$' "$RD_LAUNCH_LOG")" -eq 4
+sample=.godot/imported/vent_bed.wav-test.sample
+rm -- "$root/$sample"
+"$installed" --headless --quit-after 1
+test -s "$root/$sample"
+: > "$root/$sample"
+"$installed" --headless --quit-after 1
+test -s "$root/$sample"
+touch "$root/.godot/imported/vent_bed.wav-test.md5"
+"$installed" --headless --quit-after 1
+test "$(grep -c -- ' --import$' "$RD_LAUNCH_LOG")" -eq 6
+# A successful exit from the importer alone cannot authorize gameplay.
+for file in "$sample" .godot/imported/icon.svg-test.ctex .godot/uid_cache.bin .godot/global_script_class_cache.cfg; do
+  if [[ "$file" == "$sample" ]]; then : > "$root/$file"; else rm -- "$root/$file"; fi
+  if RD_TEST_SKIP_OUTPUT="$file" "$installed" --headless --quit-after 1 > "$test_root/incomplete" 2>&1; then exit 1; fi
+  grep -qF "$file" "$root/.godot/rd-import.log"
+  grep -qF 'Project import failed' "$test_root/incomplete"
+  test ! -e "$root/.godot/rd-import.signature"
+  "$installed" --headless --quit-after 1
+  test -s "$root/$file"
+done
+test "$(grep -c -- ' --import$' "$RD_LAUNCH_LOG")" -eq 14
+test "$(grep -c -- ' --quit-after 1$' "$RD_LAUNCH_LOG")" -eq 11
 "$root/packaging/linux/install" --remove
 test ! -e "$XDG_DATA_HOME/applications/org.tamhiding.RequisitionDenied.desktop"
 printf '%s\n' 'RD-016A launcher: compatible and incompatible dispatch checks passed'

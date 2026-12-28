@@ -19,8 +19,27 @@ var _tilt_hold := 0.0
 func active() -> bool:
 	return connected
 
+# Scene groups and item serials span sessions. Resolve the nearest registered
+# Facility on each side, including when staging beneath an existing scene.
+static func _facility(node: Node) -> Node:
+	var facility: Node
+	while node != null:
+		if node.is_queued_for_deletion(): return null
+		if facility == null and node.has_meta(WorldEntities.AUTHORED):
+			facility = node
+		node = node.get_parent()
+	return facility
+
+static func can_link(source: Node3D, item: ObservationProbe) -> bool:
+	if not is_instance_valid(source) or not is_instance_valid(item) or not source.is_inside_tree() or not item.is_inside_tree():
+		return false
+	if not item.deployable() or source.get_world_3d() != item.get_world_3d():
+		return false
+	var facility := _facility(source)
+	return facility != null and facility.world_ready and facility == _facility(item)
+
 func start(item: ObservationProbe) -> bool:
-	if connected or not actor.controls_enabled or not is_instance_valid(item) or actor.vehicle_seated or actor.physical_grip.active or actor.placement.is_active() or actor.locomotion.climbing or not item.deployable(): return false
+	if connected or not can_link(actor, item) or not actor.controls_enabled or actor.vehicle_seated or actor.physical_grip.active or actor.placement.is_active() or actor.locomotion.climbing: return false
 	var ui := actor.get_parent().get_node("InteractionUI")
 	if ui.crane_control.active() or ui.strap_mode.active or actor.equipment.dumping or actor.view_camera.orbiting:
 		return false
@@ -89,7 +108,7 @@ func route(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		finish()
 		return
-	if not is_instance_valid(probe) or not probe.deployable():
+	if not can_link(actor, probe):
 		finish()
 		return
 	if event is InputEventMouseMotion:
@@ -151,7 +170,7 @@ func _update_bank(delta: float) -> void:
 
 func tick(delta := 1.0 / 60.0) -> void:
 	if not connected: return
-	if not is_instance_valid(probe) or not probe.deployable() or (nesting and probe.mode=="nested"):
+	if not can_link(actor, probe) or (nesting and probe.mode=="nested"):
 		finish()
 		return
 	if nesting and probe.mode == "flight": nesting = false

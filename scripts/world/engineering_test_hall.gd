@@ -22,6 +22,8 @@ const STORAGE_CELL_SIZE := Vector3(4.0, 2.80, 5.0)
 ## Offsets from the right wall keep the stair and rail slot aligned on resize.
 @export var stair_center_inset := 1.994
 
+var storage_bounds: Array[AABB] = []
+
 var concrete := FacilityPalette.architecture("concrete", true)
 var wall := FacilityPalette.architecture("concrete_light", true)
 var dado := FacilityPalette.architecture("teal")
@@ -140,6 +142,14 @@ func build_storage_cell(parent: Node3D, letter: String, door: Vector3, yaw: floa
 	# The cell's +Z axis points away from the hall. The existing wall forms
 	# its front; its floor starts at the hall slab edge, through the opening.
 	var outside_face := inside_face + WALL_THICKNESS
+	# Only the clear opening connects the slab to the full cell interior.
+	# Both cell frames are axis-aligned in the Hall. Match its 100 mm floor
+	# allowance and overlap the two volumes by 1 mm at the far jamb.
+	storage_bounds.append(cell.transform * AABB(
+		Vector3(-STORAGE_DOOR_WIDTH / 2, -0.1, 0),
+		Vector3(STORAGE_DOOR_WIDTH, STORAGE_DOOR_HEIGHT + 0.1, outside_face + 0.001)))
+	storage_bounds.append(cell.transform * AABB(
+		Vector3(-clear_size.x / 2, -0.1, outside_face), clear_size + Vector3.UP * 0.1))
 	var outside_back := outside_face + clear_size.z + WALL_THICKNESS
 	var outside_width := clear_size.x + WALL_THICKNESS * 2
 	box(cell, "CellFloor", Vector3(outside_width, 0.30, outside_back - inside_face),

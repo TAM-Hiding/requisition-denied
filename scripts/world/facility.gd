@@ -55,11 +55,13 @@ func location_at(point: Vector3) -> FacilityRoom:
 			return room
 	return null
 
-func register_room(title: String, id: String, parent: Node3D, region: AABB) -> void:
+func register_room(title: String, id: String, parent: Node3D, region: AABB,
+		extensions: Array[AABB] = []) -> void:
 	var room := FacilityRoom.new()
 	room.title = title
 	room.room_id = id
 	room.bounds = region
+	room.extensions = extensions
 	parent.add_child(room)
 	rooms.append(room)
 
@@ -67,7 +69,8 @@ func _ready() -> void:
 	var hall := $EngineeringTestHall
 	register_room("SYSTEMS TEST CHAMBER", "RD-001", self, AABB(Vector3(-6.2, -0.1, -6.2), Vector3(12.4, 4.2, 12.4)))
 	register_room("ENGINEERING TEST HALL", "ENG-02", hall,
-		AABB(Vector3(-hall.width / 2.0, -0.1, 0), Vector3(hall.width, hall.ceiling_height + 0.1, hall.depth)))
+		AABB(Vector3(-hall.width / 2.0, -0.1, 0), Vector3(hall.width, hall.ceiling_height + 0.1, hall.depth)),
+		hall.storage_bounds)
 	$Otis.chassis = AndroidChassis.generate(randi() if chassis_seed == null else int(chassis_seed), true)
 	var floor_mat := FacilityPalette.architecture("slate")
 	var wall_mat := FacilityPalette.architecture("concrete_light")
