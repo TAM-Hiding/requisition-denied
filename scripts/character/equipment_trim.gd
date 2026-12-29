@@ -21,7 +21,9 @@ func satchel(shell: Node3D) -> void:
 	var key := "SatchelTrim"
 	if MachineSkin.cached(shell,"SatchelTrim",key): return
 	# Folded lid with bound edge, gussets, boot and stitched document pocket.
-	part(Vector3(620,87,248),Vector3(0,-153,1),WEB,21)
+	# The shell ends at ±125 mm. Keep the boot proud of both faces,
+	# including when the empty bag compresses the whole trim stack.
+	part(Vector3(620,87,260),Vector3(0,-153,0),WEB,21)
 	part(Vector3(612,116,257),Vector3(0,143,4),OLIVE,19)
 	part(Vector3(600,17,9),Vector3(0,88,134),WEB,5)
 	part(Vector3(285,139,19),Vector3(0,-21,132),CAST,19)
@@ -35,7 +37,7 @@ func satchel(shell: Node3D) -> void:
 		part(Vector3(31,325,217),Vector3(side*294,5,1),OLIVE,11)
 		part(Vector3(11,272,8),Vector3(side*304,3,104),WEB,3)
 		part(Vector3(43,387,10),Vector3(x,1,136),WEB,6)
-		part(Vector3(34,39,248),Vector3(x,181,1),WEB,4)
+		part(Vector3(34,39,265),Vector3(x,181,3),WEB,4)
 		part(Vector3(57,56,14),Vector3(x,50,147),STEEL,9)
 		part(Vector3(44,38,8),Vector3(x,50,155),WEB,4)
 		part(Vector3(24,14,7),Vector3(x,49,161),SIGNAL,2)

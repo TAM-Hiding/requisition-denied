@@ -5,6 +5,10 @@ Find the low green press by the curved wall. Move onto its striped plate with **
 | Default control | Action |
 | --- | --- |
 | **E** on the plate | Dock. The panel opens on the first failed drive or the left ankle. |
+| **Drag a library card onto its highlighted joint** | Fit the stocked part or manufacture and fit it with the indicated materials. |
+| **Click a card** | Compare the specification and recipe, then click **Fit from stock** or **Make + fit**. |
+| **Load from pad** | Feed the loose material on the pad or in the precision grip into the press. |
+| **Right click** | Cancel a drag. |
 | **↑ ↓** | Inspect the five installed drives, their serials and operating states. |
 | **← →** | Compare compatible stock for the selected joint. |
 | **Enter** | Command one exchange. The ram takes about 1.35 seconds. |
@@ -14,6 +18,22 @@ Find the low green press by the curved wall. Move onto its striped plate with **
 The original rough ankle still runs. Replacing it removes the irregular sound and restores 0.35 m/s of rated walking speed. A clean descent also allows keeping it. The left forearm accepts a standard drive or the visibly different service forearm, which adds 250 N of manipulation force and 2 kg of chassis mass.
 
 Six protected rack positions supply all five drives plus the optional power grip. To hand-feed a found spare, aim at a yellow-banded carrier and hold **Shift + G** for precision placement. Bring it close to the press and dock with **E**, or set it on the plate first. Check the selected drive and spare before pressing **Enter**. The empty steel carrier stays in the department.
+
+## Build a lift leg
+
+Pull a medium round tube and medium square tube onto the marked floor. Look for the straight **800 mm round** and **750 mm square** pieces among the settling hardware. Bring them one at a time if convenient. Hold **Shift + G** for precision placement. Step on the pad with the piece or leave it on the stripes. Use **E** and click **Load from pad**. Only loose compatible material within the pad or currently in the precision grip can enter the feed bin. The press takes all eligible pieces indicated in the count. They stay in the bin until spent. You cannot unload a piece in this build.
+
+Choose a left or right lift leg. The card shows which pieces you have and what is missing. Drag it onto the matching shin or choose **Make + fit**. The panel shrinks while the arm works. Forming adds 1.15 seconds to the 1.35-second exchange. **Esc** before the latch cancels without spending the recipe. The protected spares are still available if you cannot gather material.
+
+| Part | Steel feed per part | Effect |
+| --- | --- | --- |
+| Forearm, either side | Round tube 400 mm + rod 350 mm | Standard hand drive |
+| Power grip, left | Square tube 400 mm + rod 350 mm | +250 N grip, +2 kg |
+| Shin, either side | Square tube 750 mm + rod 350 mm | Standard walking drive |
+| Lift leg, either side | Round tube 800 mm + square tube 750 mm | +18 kg lift with working arms, +4 kg mass, −0.30 m/s walking with both legs online |
+| Ankle, left | Flat bar 320 mm + rod 350 mm | Quiet, recovers the original rough drive's speed penalty |
+
+A complete part in reach has priority. Its recipe is shown for reference and uses no stock. Left and right lift legs share a feed bin. Making either one updates both cards. This is a fixed recipe press with internal tooling. It tracks whole pieces and cartridge identities. It does not model cutting waste or loose subcomponents.
 
 ## What the press checks
 

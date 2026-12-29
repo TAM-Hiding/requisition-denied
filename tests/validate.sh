@@ -319,3 +319,11 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/rep
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/replay.gd -- --restore
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/fall.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/fall.gd -- --restore
+
+# RD-031B.1a · Recovery bay, motion, service library and observation links
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/berths.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/swimming.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/links.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/satchel_band.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/fabrication.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/fabrication.gd -- --restore

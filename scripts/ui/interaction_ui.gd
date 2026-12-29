@@ -1,5 +1,6 @@
 extends CanvasLayer
 var probe_remote := ProbeRemote.new()
+var link_strip: Control
 var service := InteractionService.new()
 var assembly_view := preload("res://scripts/ui/fabrication_inspector.gd").new()
 var inspector_interval := 0.0
@@ -297,7 +298,25 @@ func save_operator_and_quit() -> void:
 func vehicle_operation() -> VehicleOperation:
 	return get_parent().get("vehicle_operation") as VehicleOperation
 
+func _links_allowed() -> bool:
+	if not application_focused or not otis.awakening or not get_parent().world_ready: return false
+	var opening = get_parent().wake
+	if not opening.consumed or opening.service.docked or get_tree().paused: return false
+	if menu_open or layout_editor.active or inventory.active or container_search.visible or active_station()!=null: return false
+	if get_parent().optics.active() or otis.vehicle_seated or crane_control.active() or strap_mode.active: return false
+	var focus:=get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit: return false
+	if probe_remote.active(): return true
+	return gameplay_input_allowed() and not otis.physical_grip.active and not otis.physical_grip.pending \
+		and not otis.placement.is_active() and not otis.equipment.holster.active() and not otis.equipment.dumping and not otis.view_camera.orbiting
+
 func _physics_process(delta: float) -> void:
+	if otis.awakening:
+		if not link_strip:
+			link_strip=preload("res://scripts/probe/link_strip.gd").new()
+			hud.add_child(link_strip)
+			tool_readout.position.y=44
+		link_strip.refresh(probe_remote,_links_allowed(),delta)
 	comms_time = maxf(0, comms_time - delta)
 	comms.visible = comms_time > 0
 	if not get_parent().optics or not get_parent().optics.pilot.control: mounted.hide()
@@ -343,6 +362,10 @@ func _physics_process(delta: float) -> void:
 			prompt.text = op.status
 			help.text = "WASD Move   LMB / RMB Down / Up   Shift Boost   Ctrl Precision   Q / R or wheel tilt Roll\nE Attach / Detach   Space Jump   N Nest   V Optics profile   C Camera   Esc Return"
 			tool_readout.text = "OP/01   %s   ·   %s" % [op.mode.to_upper(), "FPV" if probe_remote.fpv else "Inspection"]
+			if otis.awakening:
+				var slot := probe_remote.channel(op)
+				tool_readout.text += "   /   " + ("SHIFT + %d"%((slot+1)%10) if slot>=0 else "UNASSIGNED")
+				help.text += "   Shift+1–0 Switch   F2 Links"
 			wrench_meter.hide()
 			return
 	var operation := vehicle_operation()
@@ -437,6 +460,8 @@ func _physics_process(delta: float) -> void:
 			help.text += "  •  L Layout"
 		if strap_mode.can_enter():
 			help.text = "H Strap Mode  •  " + help.text
+	if otis.awakening and _links_allowed():
+		help.text = "Shift+1–0 OP/01   •   F2 Links   •   " + help.text
 	status.visible = feedback_time > 0 or tool != null or not placing or not otis.placement.valid or socket != null
 	advance_hold(delta)
 	if gameplay_input_allowed():
@@ -497,6 +522,8 @@ func _physics_process(delta: float) -> void:
 		if not placement.alignment.feedback.is_empty(): prompt.text += "  ·  " + placement.alignment.feedback
 	elif target != null and not otis.view_camera.orbiting:
 		prompt.text = "[E] Equip service belt  •  [Shift+E] Options" if otis.equipment.workshop.can_wear_from_world(target) else "[E]  " + target.definition.display_name
+		if otis.awakening and target is ObservationProbe:
+			prompt.text += "\nCtrl+Shift+digit   Bind link"
 	else:
 		prompt.text = ""
 	if not placing and not otis.physical_grip.active and not otis.view_camera.orbiting and otis.equipment.held_item() == null and otis.physical_grip.in_reach(hit):
@@ -731,6 +758,9 @@ func _input(event: InputEvent) -> void:
 	if get_parent().get("robotics") != null and is_instance_valid(get_parent().robotics.editing) and get_parent().robotics.editing.visible:
 		return
 	if probe_remote.consume_pilot_release(event):
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and _links_allowed() and probe_remote.link_key(event):
 		get_viewport().set_input_as_handled()
 		return
 	if probe_remote.active():

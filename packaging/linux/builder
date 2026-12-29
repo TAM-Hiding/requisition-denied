@@ -13,7 +13,7 @@ else
 fi
 profile="${XDG_DATA_HOME:-$HOME/.local/share}/requisition-denied-playtests/rd031a"
 if [[ "${RD_PLAYTEST:-}" == rd031b1 ]]; then
-    profile="${profile%/*}/rd031b1"
+    profile="${profile%/*}/rd031b1-bay"
     case "${1:-}" in
         "") args=(-- --facility-builder --awakening) ;;
         --start|--continue|--builder) args=(-- --facility-builder --awakening "$1") ;;

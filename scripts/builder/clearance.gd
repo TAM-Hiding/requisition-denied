@@ -82,6 +82,7 @@ static func inspect(doc: Dictionary) -> Array:
 	var planes := []
 	var boxes := []
 	var arcs := {}
+	var berths := {}
 	var spawns := 0
 	var terminals := 0
 	for r: Dictionary in doc.rooms:
@@ -93,6 +94,16 @@ static func inspect(doc: Dictionary) -> Array:
 				var pt := origin*Vector3(v.x,0,v.y)
 				polygon.append(Vector2(pt.x,pt.z))
 			arcs[r.id] = polygon
+			if r.get("berths",false):
+				const Berths = preload("res://scripts/awakening/berths.gd")
+				berths[r.id] = []
+				for slot: Array in Berths.reservations(doc,r):
+					var size:Vector3 = slot[1]
+					var fixture:Transform3D = origin*slot[0].translated_local(Vector3.BACK*size.z*.5)
+					berths[r.id].append({"base":fixture.origin.y,"top":fixture.origin.y+size.y,
+						"name":slot[2],"polygon":_rect(fixture,size.x,size.z)})
+				if berths[r.id].is_empty():
+					_report(out,r.id,r.name+" · Wall cradles need 10 m clear diameter and height and room between ribs.",true)
 		planes.append({"polygon":polygon,"y":origin.origin.y})
 	for l: Dictionary in doc.links:
 		if l.b!="" and l.kind in ["door","opening"]:
@@ -118,6 +129,11 @@ static func inspect(doc: Dictionary) -> Array:
 		if it.y+size.y>room.h+.001 or it.y<-.001:
 			_report(out,it.id,"%s · outside floor/ceiling by %.0f mm" % [it.name,1000*maxf(-it.y,it.y+size.y-room.h)],true)
 		var foot := _rect(pose,size.x,size.z)
+		for berth: Dictionary in berths.get(room.id,[]):
+			if base+size.y<=berth.base+EPS or base>=berth.top-EPS: continue
+			if Geometry2D.intersect_polygons(foot,berth.polygon).size():
+				_report(out,it.id,it.name+" · inside a "+berth.name,true)
+				break
 		if arcs.has(room.id) or it.get("floating",false):
 			var boundary:PackedVector2Array = arcs[room.id] if arcs.has(room.id) else _rect(Plan.frame(doc,room.id),room.w,room.d)
 			var lost := _covered(foot,0.,[{"polygon":boundary,"y":0.}])

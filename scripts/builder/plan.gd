@@ -135,7 +135,7 @@ const REQUIRED := {
 }
 const LIMIT := {"floors":32,"rooms":96,"items":2000,"links":384}
 const STRING_FIELDS := ["id","name","floor","a","b","kind","side","room","group","mounted","recipe","notes","shape","slot","spare","finish"]
-const ROOM_OPTIONS := ["shape","wake","window"]
+const ROOM_OPTIONS := ["shape","wake","window","berths"]
 const ITEM_OPTIONS := ["vx","vy","vz","floating","spare","finish","slot"]
 const OPTIONAL := ["pitch","roll","group","energy","charge","recipe","mounted"]
 
@@ -160,7 +160,7 @@ static func _shape(record:Dictionary, key:String, hint:String) -> String:
 				return "%s · invalid %s" % [hint,field]
 			if field=="recipe" and not _valid_id(v): return "%s · invalid recipe" % hint
 			if field=="group" and v!="" and not _valid_id(v): return "%s · invalid group" % hint
-		elif field in ["open","floating","wake"]:
+		elif field in ["open","floating","wake","berths"]:
 			if typeof(v)!=TYPE_BOOL: return "%s · %s must be true or false" % [hint,field]
 		elif not _number(v) and not (field=="charge" and typeof(v) in [TYPE_INT,TYPE_FLOAT] and is_finite(v)):
 			return "%s · %s must be finite and within ±10000" % [hint,field]
@@ -170,6 +170,7 @@ static func _shape(record:Dictionary, key:String, hint:String) -> String:
 		if record.get("shape","box") not in ["box","cylinder"]: return "%s · unknown room shape" % hint
 		if record.get("shape")=="cylinder" and (absf(record.d-record.w)>EPS or record.w<2.):
 			return "%s · use equal W and D of at least 2 m for a cylinder" % hint
+		if record.get("berths",false) and record.get("shape")!="cylinder": return "%s · berth rails require a cylinder" % hint
 		if record.get("window",8.)<1. or record.get("window",8.)>120.:
 			return "%s · set the free drift window to 1–120 s" % hint
 		if minf(record.w,record.d)<.25: return "%s · w and d must be at least 250 mm" % hint

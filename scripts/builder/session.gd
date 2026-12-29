@@ -106,7 +106,7 @@ func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(world):
 		return_to_edit()
 
-const OPENING := "res://data/builder/RD-Stage01-First-Awakening-v02.rdplan"
+const OPENING := "res://data/builder/RD-Stage01-First-Awakening-v03.rdplan"
 var front: CanvasLayer
 
 func launch_opening(mode:String) -> void:

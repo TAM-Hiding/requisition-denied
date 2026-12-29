@@ -116,10 +116,14 @@ static func carriage(stand: Node3D) -> Node3D:
 
 static func cartridge(kind: String, condition: String) -> Node3D:
 	var unit := Node3D.new()
-	var accent := "yellow" if kind=="grip" else "ivory"
+	var heavy:=kind.begins_with("lift_")
+	var accent := "yellow" if heavy or kind=="grip" else "ivory"
 	var jacket := "service_green" if kind.ends_with("leg") else "slate"
-	var size := .19 if kind.ends_with("leg") else .16 if kind!="ankle" else .092
+	var size := .21 if heavy else .19 if kind.ends_with("leg") else .16 if kind!="ankle" else .092
 	roller(unit,.058,size,Vector3.ZERO,jacket)
+	if heavy:
+		for x in [-.06,.06]:
+			box(unit,Vector3(.018,.156,.041),Vector3(x,0,0),"yellow")
 	for side in [-1.,1.]:
 		roller(unit,.062,.014,Vector3.UP*(size*.5-.008)*side,"aluminum")
 		roller(unit,.04,.021,Vector3.UP*(size*.5+.011)*side,"cast")
@@ -184,3 +188,17 @@ static func reach(tool: Node3D, base_point: Vector3, goal: Vector3, up: Vector3)
 	tool.get_node("Rod").position.y = travel*.775
 	tool.get_node("Seal").position.y = travel*.55
 	tool.get_node("Clamp").position.y = span.length()
+
+static func lift_kit(limb:Node3D, active:bool) -> void:
+	var housing:=limb.get_node_or_null("ReductionGear") as Node3D
+	if not housing and active:
+		housing=Node3D.new()
+		housing.name="ReductionGear"
+		limb.add_child(housing)
+		roller(housing,.076,.165,Vector3(0,-.237,0),"graphite")
+		for at in [-.311,-.17]:
+			roller(housing,.081,.025,Vector3(0,at,0),"yellow")
+		for x in [-.075,.075]:
+			roller(housing,.015,.206,Vector3(x,-.238,0),"machined")
+			box(housing,Vector3(.034,.082,.045),Vector3(x,-.228,0),"service_green")
+	if housing: housing.visible=active

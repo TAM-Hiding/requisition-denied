@@ -124,7 +124,10 @@ func tick() -> void:
 		cycle.world.aurora.cognition.scripted_exchange=false
 	prompt.text=""
 	diagnostic.text=""
-	subtitle.offset_left=-116 if cycle.service.docked else -325
+	# Keep the complete caption beside the parts board at 1280×720.
+	var beside:bool=cycle.service.docked and not cycle.service.busy
+	subtitle.offset_left=154 if beside else -325
+	subtitle.offset_right=610 if beside else 325
 	if cycle.service.docked:
 		if line=="cradle":
 			voices.speaker.stop()
