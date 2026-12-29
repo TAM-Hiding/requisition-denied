@@ -96,6 +96,11 @@ static func validate_data(doc: Dictionary, data: Dictionary) -> String:
 	var issue := WorldEnvironmentState.validate_actors(data.environment,false,rooms,rooms)
 	if issue.is_empty(): issue = _doors(doc,data)
 	if issue.is_empty(): issue = _equipment(doc,data)
+	if issue.is_empty() and expected==WAKE_VERSION:
+		if data.wake.has("links"):
+			issue = ProbeRemote.validate_links(data.wake.links,data.entities.records)
+		if issue.is_empty():
+			issue = preload("res://scripts/awakening/press_stock.gd").validate_owners(data)
 	if issue.is_empty(): issue = WorldAdministration.validate(data.administration)
 	return issue
 

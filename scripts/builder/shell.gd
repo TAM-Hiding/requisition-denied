@@ -237,6 +237,7 @@ static func _cylinder(node:Node3D,doc:Dictionary,r:Dictionary) -> void:
 			var at := (a+b)*.5+inward*.09
 			_sign(node,at+Vector3.UP*1.56,"%02d" % ((i-first)/6+1),basis.get_euler().y,.0023)
 	_casting(node,"Liner",groups)
+	if r.get("berths",false): preload("res://scripts/awakening/berths.gd").build(node,doc,r)
 
 static func _conduit(node:Node3D,size:Vector3) -> void:
 	var proxy := BoxShape3D.new()

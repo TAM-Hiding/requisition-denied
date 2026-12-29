@@ -50,6 +50,8 @@ func _velocity(item: Dictionary) -> Vector3:
 func begin(saved: Dictionary) -> String:
 	if not saved.is_empty():
 		start = saved.start
+		if saved.has("links"):
+			world.get_node("InteractionUI").probe_remote.restore_links(saved.links)
 		air_start = not saved.gravity
 		var issue: String = service.restore(saved.service)
 		if issue!="": return issue
@@ -129,4 +131,5 @@ func refusal() -> String:
 	return ""
 
 func snapshot() -> Dictionary:
-	return {"room":room.id,"gravity":restored_gravity,"consumed":consumed,"start":start,"service":service.snapshot()}
+	return {"room":room.id,"gravity":restored_gravity,"consumed":consumed,"start":start,"service":service.snapshot(),
+		"links":world.get_node("InteractionUI").probe_remote.snapshot_links()}

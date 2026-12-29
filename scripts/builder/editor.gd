@@ -486,6 +486,7 @@ func apply_record(id: String, changes: Dictionary, mode: String) -> void:
 	# Do not upgrade an existing rectangular document for ordinary edits.
 	if rec.has("floor"):
 		if rec.get("shape")=="box": rec.erase("shape")
+		if not rec.get("berths",false) or rec.get("shape")!="cylinder": rec.erase("berths")
 		if not rec.get("wake",false):
 			rec.erase("wake")
 			rec.erase("window")

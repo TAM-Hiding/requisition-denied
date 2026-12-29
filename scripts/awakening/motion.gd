@@ -32,6 +32,10 @@ var _roll_rate := 0.
 var _fore := 0.
 var _ready_stance := false
 var _free := false
+var _swim_phase := 0.
+var _swim := 0.
+var _launch_yaw := 0.
+var _launched := false
 
 func setup(_world: Node,body: OtisController) -> void:
 	actor = body
@@ -125,6 +129,14 @@ func articulate(axis:Vector2,delta:float) -> void:
 	var effort := axis.length() if _free else 0.
 	_effort = move_toward(_effort,effort,delta*4.)
 	_wave += delta*(2.2+4.6*_effort)
+	# Start already floating. Keep the hips up through a catch until the
+	# load arrives. Pulling on an object is still owned by PhysicalGrip.
+	if zero_g and not _launched:
+		_launched = true
+		_swim = 1.
+		_launch_yaw = actor.rotation.y
+	_swim = move_toward(_swim,1. if zero_g else 0.,delta/.55)
+	_swim_phase += delta*(2.32+3.45*_effort+.24*sin(_wave*.59))
 	var target := -axis.x*(.26 if zero_g else 1.46) if _free else 0.
 	_roll_rate += ((target-_roll)*21.-5.6*_roll_rate)*delta
 	_roll = clampf(_roll+_roll_rate*delta,-1.72,1.72)
@@ -134,16 +146,85 @@ func articulate(axis:Vector2,delta:float) -> void:
 		actor.camera.v_offset = -.043*sin(_load_age*15.)*exp(-_load_age*4.2)
 	else: actor.camera.v_offset = 0.
 
-## Applied after ordinary IK. The hands stay under grip ownership. The driver
-## camera inherits neither roll nor the counter-rotation of the shoulders.
+## Pivot around the existing shoulder reference, not the feet. The view
+## stays independent. A shoulder roll and a slightly delayed alternating kick
+## follow the reach. Swimming never writes to the hull, velocity or camera.
+func _float_pose(body:WayfarerRig,blend:float,holding:bool) -> void:
+	var w := _swim_phase
+	var look := angle_difference(_launch_yaw,actor.rotation.y)
+	var twist := (-.16*sin(w)+.045*sin(2.1*w))*_effort+.04*sin(w)
+	var pitch := -1.25+.035*sin(1.48*w)+.052*_fore
+	var frame := Basis(Vector3.UP,-look*blend)
+	if gripping():
+		frame = Basis(Vector3.UP,body.core.rotation.y)
+		twist = 0.
+		look = 0.
+	var pivot := Vector3.UP*1.465
+	var motion := Basis(Vector3.RIGHT,pitch*blend)*Basis(Vector3.UP,twist*blend)
+	var basis := frame*motion
+	if gripping(): basis = basis*frame.inverse()
+	body.transform = Transform3D(basis,pivot-basis*pivot)
+	var gaze := Basis(Vector3.UP,clampf(look,-1.4,1.4))*Basis(Vector3.RIGHT,clampf(actor.camera.rotation.x,-.56,.44))
+	var head_target := motion.inverse()*gaze
+	body.head.basis = body.head.basis.orthonormalized().slerp(head_target.orthonormalized(),blend).orthonormalized()
+	for limb in body.limbs:
+		var side:float = limb.side
+		var phase := w + (PI if side<0. else 0.) + side*.105*sin(w*.78)
+		var kick := 2.*w+side*PI*.5+.33*sin(1.28*w)
+		var force := .31+.69*_effort
+		var thigh := Vector3(.115+.29*force*sin(kick),0.,side*(.115+.07*force*cos(phase)))
+		var shin := Vector3(-.20-.50*force*(.5+.5*sin(kick-.78)),0.,0.)
+		var foot := Vector3(-.54+.19*force*sin(kick-1.1),0.,0.)
+		limb.thigh.rotation = limb.thigh.rotation.lerp(thigh,blend)
+		limb.shin.rotation = limb.shin.rotation.lerp(shin,blend)
+		limb.foot.rotation = limb.foot.rotation.lerp(foot,blend)
+		if not gripping() and not holding and not actor.placement.is_active():
+			_stroke(body,limb,frame,phase,blend)
+
+## An elliptical wrist path drives the rigid upper arm and forearm. The
+## elbow leads on recovery and bends under the chest during the pull.
+func _stroke(body:WayfarerRig,limb:Dictionary,frame:Basis,phase:float,blend:float) -> void:
+	var reach := cos(phase)
+	var pull := sin(phase)
+	var side:float = limb.side
+	var power := .44+.56*_effort
+	var offset := Vector3(side*(.032-.069*pull+.042*(1.-reach)),
+		-.133+.132*reach-.247*power*pull,-.164-(.21+.185*_effort)*reach)
+	var shoulder:Node3D = limb.shoulder
+	var elbow:Node3D = limb.forearm
+	var hand:Node3D = limb.hand
+	var a := shoulder.basis
+	var b := elbow.basis
+	var c := hand.basis
+	var space := actor.global_basis*frame
+	var start := shoulder.global_position
+	var axis := space*offset.normalized()
+	var pole := (space*Vector3(side*.57,-.53-.38*pull,.41)).slide(axis).normalized()
+	var first := start.distance_to(elbow.global_position)
+	var second := elbow.global_position.distance_to(hand.global_position)
+	var distance := clampf(offset.length(),absf(first-second)+.005,first+second-.003)
+	var along := (first*first+distance*distance-second*second)/(2.*distance)
+	body.aim_link(shoulder,elbow,start+axis*along+pole*sqrt(maxf(0.,first*first-along*along)))
+	body.aim_link(elbow,hand,start+axis*distance)
+	var y := hand.global_position.direction_to(elbow.global_position)
+	var x := y.cross(space*Vector3(-side*.25,1.,-.35*pull)).normalized()
+	hand.global_basis = Basis(x,y,x.cross(y))
+	if blend<1.:
+		shoulder.basis = a.orthonormalized().slerp(shoulder.basis.orthonormalized(),blend).orthonormalized()
+		elbow.basis = b.orthonormalized().slerp(elbow.basis.orthonormalized(),blend).orthonormalized()
+		hand.basis = c.orthonormalized().slerp(hand.basis.orthonormalized(),blend).orthonormalized()
+
+## The final grip solve runs after the shoulder pivot, keeping both palms
+## on the surface while the trailing legs swing under the hands.
 func pose(body: WayfarerRig,holding:bool) -> bool:
 	if actor.vehicle_seated: return false
 	var weight := _effort
 	var w := _wave
 	var airborne := _free and actor.locomotion.posture == OtisLocomotion.Posture.STANDING
+	var blend := smoothstep(0.,1.,_swim) if airborne or gripping() else 0.
 	var shock := 0. if zero_g or not gripping() else sin(_load_age*13.)*exp(-_load_age*3.6)
 	if airborne:
-		body.core.rotation = Vector3(.13*_fore-.03*sin(w),-.09*weight*cos(w),_roll+.08*weight*sin(w+.8))
+		body.core.rotation = Vector3(.13*_fore-.03*sin(w),-.09*weight*cos(w),_roll+.08*weight*sin(w+.8))*(1.-blend)
 	for i in 2:
 		var limb := body.limbs[i]
 		var side: float = limb.side
@@ -170,15 +251,19 @@ func pose(body: WayfarerRig,holding:bool) -> bool:
 			limb.thigh.rotation = Vector3(.04 if down else .37,0,side*.07)
 			limb.shin.rotation = Vector3(-.14 if down else -.86,0,0)
 			limb.foot.rotation = Vector3(.18,0,0)
+	if blend>0.: _float_pose(body,blend,holding)
 	if legs_out == 2 and body.posture_path.phase == 1. and not holding:
 		_kneel(body)
-	if airborne:
+	# A mobile handhold can fall with Otis. Keep its load-bearing feet in
+	# the sweep, even if the hands stay attached all the way to the floor.
+	var riding := gripping() and actor.physical_grip._solver is RigidBody3D and not actor.is_on_floor()
+	if airborne or riding:
 		# Align the lowest posed pad with the base of the movement hull.
 		# Rotation never changes the simulated centre's trajectory.
 		var bottom := INF
 		for pad in Survey.pads(body):
 			bottom = minf(bottom,pad.point.y-pad.radius-actor.global_position.y)
-		body.position.y -= bottom
+		body.position.y -= bottom*(1.-blend)
 	return airborne and not holding
 
 ## Brace on the palms when the full horizontal hull cannot yet unfold.
@@ -236,6 +321,11 @@ func resolve(hits:Array,step:float,delta:float) -> void:
 		if traces.size()<48 or hit.has("lost"): traces.append(hit)
 
 func after_slide(_delta:float) -> void:
+	# The contact survey samples before sliding. After root movement re-seat
+	# the wrists on the same anchors for the rendered frame.
+	if gripping() and actor.physical_grip.attachment_valid():
+		for limb in rig.limbs:
+			rig.pose_grip_arm(limb,actor.physical_grip.hand_point(limb.side))
 	if actor.is_on_floor() and absf(actor.velocity.y)<.05 and not zero_g:
 		_quiet += 1
 		if _quiet>=12: _committed = true
@@ -244,6 +334,7 @@ func after_slide(_delta:float) -> void:
 ## A settled checkpoint already consumed the incident. Do not classify the
 ## first floor snap during rehydration as another fall.
 func restore_settled() -> void:
+	_swim = 0.
 	zero_g = false
 	_committed = true
 	_load_age = 2.

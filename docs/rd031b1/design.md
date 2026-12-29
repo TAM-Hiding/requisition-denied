@@ -2,6 +2,8 @@
 
 Run `bash Play.bash --builder` in the extracted package or `bash packaging/linux/awakening --builder` from a source checkout. Builder frames the wake chamber on the Recovery floor. Use **File → Save As** to start your own revision. **Open → Examples** also contains the original First Descent v01.
 
+The default v03 copy adds a wall equipment option, elevates the rear brace by 450 mm and moves the loose bar 115 mm toward the side for stroke clearance. Two medium round tubes replace two short pieces. A second probe sits beside the original at the transfer table. Chamber floor, stair, doors, landing, terminal and hall remain in place. The **berths** switch places eleven wall fixtures, including nine dormant frames, on an eligible cylinder at least 10 m across and 10 m tall. The frames have no active inventory, flight or pilot control. Plain v02 remains in Examples.
+
 ## Reposition the start
 
 1. Select **Otis · Wake** in the level list. Drag in Plan or use the arrow keys. The conduit and rear push-off bar move with him. Hold **Shift** to bypass geometry snaps or to nudge by 10 mm with the arrows. **Alt + click** selects one member. Inspector fields always edit the last selection.

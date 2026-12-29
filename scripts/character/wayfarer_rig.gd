@@ -136,6 +136,7 @@ func advance_pose(delta: float) -> void:
 	_waist_mounts.clear()
 	var held := actor.equipment.held_item()
 	var holding := is_instance_valid(held) and not actor.equipment.placing
+	if actor.awakening: transform = Transform3D.IDENTITY
 	animate(delta, holding and not actor.equipment.holster.left_carry(), actor.placement.is_active())
 	var prone_tool := holding and actor.locomotion.posture == OtisLocomotion.Posture.PRONE
 	var show_aim_arm := prone_tool and actor.camera.is_current() and actor.controls_enabled and held is FasteningTool \
@@ -149,11 +150,12 @@ func advance_pose(delta: float) -> void:
 		var right := actor.physical_grip.shoulder_axis()
 		var yaw := actor.global_basis.x.signed_angle_to(right, Vector3.UP)
 		core.global_basis = Basis(Vector3.UP, yaw) * core.global_basis
+	var reaching: bool = actor.awakening != null and actor.awakening.pose(self,holding)
+	if gripping:
 		for limb in limbs:
 			for joint: Node3D in [limb.shoulder,limb.forearm,limb.hand]:
 				_pre_grip_bases[joint] = joint.basis
 			pose_grip_arm(limb, actor.physical_grip.hand_point(limb.side))
-	var reaching: bool = actor.awakening != null and actor.awakening.pose(self,holding)
 	update_eye_arm(show_aim_arm or ((gripping or reaching) and actor.camera.is_current()), gripping or reaching)
 	if not actor.view_camera.is_current():
 		var remote := is_instance_valid(remote_camera) and remote_camera.is_current()

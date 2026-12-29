@@ -649,7 +649,10 @@ func _inspect() -> void:
 		_choice("Level","floor",levels,rec.floor)
 		_choice("Shape","shape",{"box":"Rectangular","cylinder":"Cylinder"},rec.get("shape","box"))
 		_values(rec,["x","z","yaw","w","d","h","t","slab"])
-		if rec.get("shape")=="cylinder": _explain("Set W and D to the clear diameter. One centred tangent opening.")
+		if rec.get("shape")=="cylinder":
+			_explain("Set W and D to the clear diameter. One centred tangent opening.")
+			_toggle("berths","Wall cradles",rec.get("berths",false))
+			_explain("Dormant ICF units, air returns and supply trays. Minimum 10 m diameter and height.")
 		_toggle("wake","Zero gravity at wake",rec.get("wake",false))
 		_entry("Drift time s","window",number_text(rec.get("window",8.)))
 		_explain("Seconds after the warning until gravity returns. Mark the start and loose articles as floating.")

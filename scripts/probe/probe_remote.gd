@@ -201,3 +201,131 @@ func tick(delta := 1.0 / 60.0) -> void:
 			var up := look.y if absf(sight.dot(look.y)) < .99 else look.x
 			look = Basis.looking_at(sight,up)
 	camera.global_transform = Transform3D(look,eye)
+
+# A department owns its own ten channels. The save records identities only.
+# Resolve live bodies from this department again on every request, including
+# after retrieving a probe from a satchel, or replacing a world on Continue.
+const CHANNELS := 10
+var _links: Array = []
+var link_message := ""
+var link_notice := 0.0
+var show_links := false
+
+static func validate_links(value: Variant, records: Dictionary) -> String:
+	if not value is Array or value.size()!=CHANNELS:
+		return "Expected ten OP/01 link slots."
+	var seen := {}
+	for serial in value:
+		if not serial is String: return "Invalid OP/01 serial."
+		if serial=="": continue
+		var row: Variant = records.get(serial)
+		if seen.has(serial) or not row is Dictionary or row.get("definition")!="op01" or not row.get("probe") is Dictionary:
+			return "Unknown or repeated OP/01 link."
+		seen[serial]=true
+	return ""
+
+func _index_probes() -> void:
+	if not _links.is_empty(): return
+	var world := _facility(actor)
+	if not world or not world.get("wake"): return
+	_links.resize(CHANNELS)
+	_links.fill("")
+	var index := 0
+	for item in world.builder_items.values():
+		if not is_instance_valid(item) or not item is ObservationProbe: continue
+		var id := WorldEntities.id_for(item)
+		if id.is_empty() or id in _links: continue
+		_links[index] = id
+		index += 1
+		if index == CHANNELS: break
+
+func snapshot_links() -> Array:
+	_index_probes()
+	return _links.duplicate()
+
+func restore_links(value: Array) -> void:
+	# The checkpoint reader has already checked these against the inventory.
+	_links=value.duplicate()
+
+func channel(item: ObservationProbe) -> int:
+	_index_probes()
+	var serial := WorldEntities.id_for(item)
+	return -1 if serial.is_empty() else _links.find(serial)
+
+func _resolve(id: String) -> ObservationProbe:
+	if id.is_empty(): return null
+	var world := _facility(actor)
+	if not world or not world.world_ready or not world.get("wake"): return null
+	for item in world.builder_items.values():
+		if not is_instance_valid(item) or not item is ObservationProbe or WorldEntities.id_for(item)!=id: continue
+		if _facility(item)!=world or not item.is_inside_tree() or item.get_world_3d()!=actor.get_world_3d(): return null
+		return item
+	return null
+
+func availability(id: String) -> String:
+	if id=="": return "EMPTY"
+	var item := _resolve(id)
+	if not item: return "OFFLINE"
+	if item == probe: return "PILOT"
+	if item.storage_owner == actor.equipment.container: return "SATCHEL"
+	if item.storage_owner: return "STORED"
+	if item == actor.equipment.held_item(): return "IN HAND"
+	if not item.deployable(): return "BUSY"
+	return "READY" if item.mode=="idle" else item.mode.to_upper()
+
+func _assign(index: int) -> String:
+	var item := probe if active() else actor.target_hit().get("collider") as ObservationProbe
+	if not can_link(actor,item): return "Aim at an OP/01 in reach or pilot one to assign it."
+	var id := WorldEntities.id_for(item)
+	if _resolve(id)!=item: return "Unavailable in this department."
+	var before := _links.find(id)
+	if before==index:
+		_links[index]=""
+		return "Link cleared. The probe stays in place."
+	if before>=0: _links[before]=_links[index]
+	_links[index]=id
+	return "Assigned %s. F7 saves after returning to Otis." % id
+
+func _select_link(index: int) -> String:
+	var id: String = _links[index]
+	if id=="": return "Unassigned. Aim at an OP/01 and press Ctrl+Shift+%d."%((index+1)%10)
+	var item := _resolve(id)
+	if not item: return "Signal lost. Check the probe in this department."
+	if item==probe:
+		finish()
+		return "Returned to Otis."
+	var in_bag := item.storage_owner == actor.equipment.container
+	var held := item == actor.equipment.held_item()
+	if in_bag or held:
+		if active(): return "Return to Otis to deploy this unit."
+		if actor.get_tree().current_scene!=_facility(actor): return "Deployment unavailable."
+		if actor.awakening.arms_out==2: return "Service a hand drive to deploy this unit."
+		if in_bag and actor.equipment.held_item(): return "Free your hand to deploy this unit."
+		# Use the ordinary hand or inventory transaction. A swept path and
+		# clearance check succeed before ownership changes. Remote containers
+		# are deliberately excluded. No spare instance is created.
+		var outcome := actor.equipment.retrieve(item) if in_bag else actor.equipment.drop()
+		if not outcome.ok: return outcome.message
+	if not can_link(actor,item):
+		return "Retrieve this probe at its container." if item.storage_owner else "Release the probe into clear space."
+	if active(): finish()
+	if not start(item): return "Finish the current interaction first."
+	return "Linked to %s." % id
+
+func link_key(event: InputEvent) -> bool:
+	if not event is InputEventKey or not event.pressed or event.alt_pressed or event.meta_pressed: return false
+	var key := _key(event)
+	if key==KEY_F2 and not event.shift_pressed and not event.ctrl_pressed:
+		if not event.echo:
+			show_links=not show_links
+			link_notice=0.
+		return true
+	if not event.shift_pressed or key<KEY_0 or key>KEY_9: return false
+	if event.echo: return true
+	_index_probes()
+	if _links.size()!=CHANNELS: return false
+	var index := 9 if key==KEY_0 else key-KEY_1
+	var message := _assign(index) if event.ctrl_pressed else _select_link(index)
+	link_message = "%02d     %s"%[index+1,message]
+	link_notice = 3.
+	return true

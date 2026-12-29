@@ -95,3 +95,7 @@ core rd031b1/design
 mechanical rd031b1/contacts rd031b1/service
 world rd031b1/route rd031b1/lifetime
 save rd031b1/replay rd031b1/fall
+world rd031b1/berths rd031b1/links
+mechanical rd031b1/swimming
+visual rd031b1/satchel_band
+save rd031b1/fabrication

@@ -1,5 +1,9 @@
 # Hands, falling and impact
 
+## Weightless posture
+
+In the unpowered chamber the chassis floats belly down. Opposing hand sweeps, bent elbows, flutter kicks and shoulder roll react to input. Movement of the limbs alone gives no thrust. The eye still has independent look control. Catching the pipe loads the wrists and swings the hips below the hands. The old v02 inspection figures below are comparison data. The v03 swim test also exercises the relocated loose bar and measures palm contact during restoration.
+
 ## Try the two routes
 
 Leave the view centered, or turn back to the yellow riser after looking around. Hold **G** until both hands plant. The grip stays on when you release the key. Once the load comes on, hold **Shift + S** to slide, let go of movement to brake, then tap **G** to release. The stock two-hand controls also allow slow upward travel. These are the default bindings. During the weightless interval **Space** pushes off a gripped surface. A mobile article receives the opposite impulse. The nearby loose tube can come down with you.

@@ -8,6 +8,11 @@ const SLOTS := ["left_arm","right_arm","left_leg","right_leg","ankle"]
 const TITLES := {"left_arm":"L  /  Forearm", "right_arm":"R  /  Forearm", "left_leg":"L  /  Shin",
 	"right_leg":"R  /  Shin", "ankle":"L  /  Ankle", "grip":"L  /  Power grip"}
 const CYCLE := 1.35
+const MILL_TIME := 1.15
+const Stock = preload("res://scripts/awakening/press_stock.gd")
+var mill := Stock.new()
+var pick := ""
+var before_mouse := Input.MOUSE_MODE_CAPTURED
 var world
 var actor: OtisController
 var motion
@@ -30,13 +35,8 @@ var _stage := {}
 var _elapsed := 0.
 var _selected := 0
 var _choice := 0
-var _panel := ColorRect.new()
+var _panel := preload("res://scripts/awakening/press_board.gd").new()
 var _hint := Label.new()
-var _rows := []
-var _compare: Label
-var _status: Label
-var _fill: ColorRect
-var _controls: Label
 var _message := ""
 var _interact := "E"
 var _consume := false
@@ -44,6 +44,7 @@ var _consume := false
 func setup(owner_world: Node3D, player: OtisController, body_motion: Node) -> void:
 	world = owner_world
 	actor = player
+	mill.setup(world.builder_doc)
 	motion = body_motion
 	for i in SLOTS.size():
 		var serial := "ICF-01-%02d" % (i+1)
@@ -95,7 +96,7 @@ func setup(owner_world: Node3D, player: OtisController, body_motion: Node) -> vo
 	if cradle: _build_panel()
 
 static func _slot(kind: String) -> String:
-	return "left_arm" if kind=="grip" else kind
+	return Stock.slot(kind)
 
 func _joint(slot: String) -> Node3D:
 	var limb: Dictionary = actor.equipment.rig().limbs[1 if slot.begins_with("right") else 0]
@@ -110,6 +111,19 @@ func _apply() -> void:
 	for slot in SLOTS:
 		if condition[installed[slot]]=="offline": failed.append(slot)
 	motion.set_condition(failed,condition[installed.ankle]=="rough",_kind[installed.left_arm]=="grip")
+	var active:=0
+	var mass:=0
+	for slot in ["left_leg","right_leg"]:
+		var lift:bool=_kind[installed[slot]].begins_with("lift_")
+		Model.lift_kit(_joint(slot),lift)
+		if lift:
+			mass+=4
+			if slot not in failed: active+=1
+	var spec:=AndroidChassis.Attribute
+	actor.chassis.set_contribution(&"icf01.reduction",{
+		spec.LIFT_KG:18.*active if motion.arms_out==0 else 0.,
+		spec.WALK_MPS:-.30*active if motion.legs_out==0 else 0.,
+		spec.MASS_KG:float(mass)})
 	_fit()
 
 func _fit() -> void:
@@ -146,7 +160,7 @@ func snapshot() -> Dictionary:
 	if _changed():
 		_read_motion()
 		_fit()
-	return {"version":1,"installed":installed.duplicate(),"tray":tray.duplicate(),
+	return {"version":2,"bins":mill.bins.duplicate(),"work":mill.work.duplicate(true),"installed":installed.duplicate(),"tray":tray.duplicate(),
 		"stock":stock.duplicate(),"condition":condition.duplicate()}
 
 static func validate_manifest(doc: Dictionary, data: Dictionary) -> String:
@@ -157,8 +171,10 @@ static func validate_manifest(doc: Dictionary, data: Dictionary) -> String:
 	for item: Dictionary in doc.items:
 		if item.kind=="mount": kinds["M-"+item.id] = item.slot
 		elif item.has("spare"): kinds["K-"+item.id] = item.spare
-	if not WorldEntitySchema.integer(data.get("version"),1,1) or not data.get("installed") is Dictionary or not data.get("tray") is Array or not data.get("stock") is Array or not data.get("condition") is Dictionary:
+	if not WorldEntitySchema.integer(data.get("version"),1,2) or not data.get("installed") is Dictionary or not data.get("tray") is Array or not data.get("stock") is Array or not data.get("condition") is Dictionary:
 		return "Invalid Wayfarer service record."
+	var problem:=Stock.validate(doc,data,kinds)
+	if not problem.is_empty(): return problem
 	if data.tray.size()>20 or data.installed.size()!=SLOTS.size() or data.condition.size()!=kinds.size():
 		return "Incomplete cartridge record."
 	var seen := {}
@@ -174,7 +190,7 @@ static func validate_manifest(doc: Dictionary, data: Dictionary) -> String:
 		seen[serial] = true
 		var status = data.condition.get(serial)
 		if status not in ["online","offline","rough"]: return "Invalid drive condition."
-		if serial in data.stock and (serial.begins_with("ICF-01-") or status!="online"):
+		if serial in data.stock and (serial.begins_with("ICF-01-") or serial.begins_with("FAB-") or status!="online"):
 			return "Invalid stock ownership."
 		if (status=="rough")!=(serial=="ICF-01-05") or (status=="offline" and kinds[serial]=="ankle"):
 			return "Invalid ankle condition."
@@ -185,6 +201,8 @@ func restore(data: Dictionary) -> String:
 	if busy or docked: return "Release the cradle before loading."
 	var issue := validate_manifest(world.builder_doc,data)
 	if not issue.is_empty(): return issue
+	mill.restore(self,data)
+	for i in mill.work.size(): _kind[Stock.serial(i)]=mill.work[i].kind
 	installed = data.installed.duplicate()
 	tray = data.tray.duplicate()
 	stock = data.stock.duplicate()
@@ -200,7 +218,9 @@ func on_pad() -> bool:
 func _available() -> bool:
 	if actor.placement.is_grabbing():
 		var kit = _carrier.find_key(actor.placement._grab)
-		if kit==null or kit not in stock or not _reachable(kit): return false
+		if kit==null:
+			if not mill.can_load(self,actor.placement._grab): return false
+		elif kit not in stock or not _reachable(kit): return false
 	if not on_pad() or not actor.controls_enabled or actor.vehicle_seated or actor.physical_grip.active or actor.locomotion.climbing or actor.equipment.placing: return false
 	var ui = world.get_node("InteractionUI")
 	return ui.application_focused and not (ui.menu_open or ui.inventory.active or ui.container_search.visible or ui.active_station() or ui.probe_remote.active() or world.optics.active())
@@ -236,13 +256,20 @@ func dock() -> bool:
 	_read_motion()
 	_selected = SLOTS.find(motion.failed[0]) if not motion.failed.is_empty() else SLOTS.find("ankle")
 	_choice = 0
-	_message = "Pressure plate engaged. Select a drive."
+	_message = "Drag a part onto a drive or select a part to compare."
+	before_mouse=Input.mouse_mode
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	if actor.placement.is_grabbing():
 		var kit = _carrier.find_key(actor.placement._grab)
-		var slot := _slot(_kind[kit])
-		_selected = SLOTS.find(slot)
-		_choice = offers(slot).find(kit)
-		_message = "Hand feed   /   "+kit
+		if kit!=null:
+			var slot := _slot(_kind[kit])
+			_selected = SLOTS.find(slot)
+			_choice = offers(slot).find(kit)
+			_message = "Hand feed   /   "+kit
+		else:
+			_message="Load the held stock into the feed bin."
+	_select_offer()
+	_panel.cancel_drag()
 	_panel.show()
 	_hint.hide()
 	_refresh()
@@ -252,6 +279,8 @@ func dock() -> bool:
 func release() -> void:
 	if busy: _reset_cycle()
 	docked = false
+	_panel.cancel_drag()
+	Input.mouse_mode=before_mouse
 	if actor.placement.is_grabbing(): actor.placement.set_input_suspended(false)
 	actor.controls_enabled = true
 	_panel.hide()
@@ -261,11 +290,14 @@ func _park() -> void:
 	_shuttle.position = Vector3(0,.533,.226)
 	_ram.hide()
 
-func _clear(slot: String, serial: String) -> String:
+func _clear(slot: String, serial: String, recipe: String="") -> String:
 	if not docked or not on_pad(): return "Step onto the striped pad."
-	if slot not in SLOTS or serial not in stock or _slot(_kind[serial])!=slot:
+	if not recipe.is_empty():
+		if not Stock.RECIPES.has(recipe) or _slot(recipe)!=slot: return "Wrong drive interface."
+		if mill.ingredients(recipe).size()!=Stock.RECIPES[recipe].size(): return "Load the missing stock first."
+	elif slot not in SLOTS or serial not in stock or _slot(_kind[serial])!=slot:
 		return "Drive unavailable or wrong interface."
-	if not _reachable(serial): return "Bring the kit onto the striped pad."
+	elif not _reachable(serial): return "Bring the kit onto the striped pad."
 	if tray.size()>=20: return "Return drawer full."
 	# A clearance check at both ends of the stroke keeps a new obstruction
 	# from turning a pending command into a destructive partial exchange.
@@ -289,41 +321,60 @@ func _clear(slot: String, serial: String) -> String:
 	if space.cast_motion(query)[0]<.999: return "Object in ram path. Shift on the pad."
 	return ""
 
-func request(slot: String, serial: String) -> String:
+func request(slot: String, serial: String, recipe: String="") -> String:
 	if busy: return "Press in motion."
-	var issue := _clear(slot,serial)
+	if not recipe.is_empty(): serial=Stock.serial(mill.work.size())
+	var issue := _clear(slot,serial,recipe)
 	if not issue.is_empty(): return issue
 	_read_motion()
 	busy = true
+	_panel.fraction=0.
 	_elapsed = 0.
-	_stage = {"slot":slot,"in":serial}
-	_drive = _display[serial]
+	_stage = {"slot":slot,"in":serial,"recipe":recipe}
+	if recipe.is_empty():
+		_drive = _display[serial]
+	else:
+		_drive = Model.cartridge(recipe,"online")
+		cradle.add_child(_drive)
+		_drive.position=Vector3(.43,.53,.26)
 	_stage.start = _drive.global_transform
 	_stage.parent = _drive.get_parent()
 	_stage.local = _drive.transform
-	_drive.reparent(cradle)
+	if _drive.get_parent()!=cradle: _drive.reparent(cradle)
 	_old = Model.cartridge(_kind[installed[slot]],condition[installed[slot]])
 	cradle.add_child(_old)
 	_old.global_position = _joint(slot).global_position
 	FacilitySound.play(cradle,&"motor_start",.54)
-	_message = "Retracting drive     /     "+installed[slot]
+	_message = ("Retracting   /   "+installed[slot]) if recipe.is_empty() else "Forming   /   "+Stock.NAMES[recipe]
 	_refresh()
 	return ""
 
 func _reset_cycle() -> void:
 	if not busy: return
-	_drive.reparent(_stage.parent)
-	_drive.transform = _stage.local
+	if _stage.recipe=="":
+		_drive.reparent(_stage.parent)
+		_drive.transform = _stage.local
+	else:
+		_drive.free()
 	_old.free()
 	_park()
 	_stage.clear()
 	busy = false
 	_elapsed = 0.
-	_fill.size.x = 0.
+
 
 func _advance(delta: float) -> void:
 	_elapsed += delta
-	var phase := minf(1.,_elapsed/CYCLE)
+	var recipe:String = _stage.recipe
+	var start_at:=0. if recipe.is_empty() else MILL_TIME
+	_panel.fraction=clampf(_elapsed/(CYCLE+start_at),0.,1.)
+	_panel.queue_redraw()
+	if _elapsed<start_at:
+		_shuttle.position.x=.39*sin(PI*_elapsed/start_at)
+		_drive.position.z=lerpf(.13,.26,_elapsed/start_at)
+		return
+	_shuttle.position.x=0.
+	var phase := minf(1.,(_elapsed-start_at)/CYCLE)
 	var serial: String = _stage["in"]
 	var slot: String = _stage.slot
 	var start: Transform3D = _stage.start
@@ -336,10 +387,9 @@ func _advance(delta: float) -> void:
 	if phase>.45 and phase<.60:
 		target = _old.global_position.lerp(_drive.global_position,smoothstep(.45,.60,phase))
 	Model.reach(_ram,_shuttle.global_position,target,cradle.global_basis.y)
-	_fill.size.x = 416.*phase
-	if phase>=.55: _status.text = "Seating drive     /     "+serial
+	_message=("Seating   /   "+serial) if phase>=.55 else ("Retracting   /   "+installed[slot])
 	if phase<1.: return
-	var issue := _clear(slot,serial)
+	var issue := _clear(slot,serial,recipe)
 	var removed: String = installed[slot]
 	_reset_cycle()
 	if issue.is_empty():
@@ -352,37 +402,24 @@ func _advance(delta: float) -> void:
 			actor.placement.cancel()
 			actor.placement.set_input_suspended(false)
 		tray.append(removed)
-		stock.erase(serial)
+		if recipe.is_empty():
+			stock.erase(serial)
+		else:
+			serial=mill.fabricate(recipe)
+			_kind[serial]=recipe
+			condition[serial]="online"
 		installed[slot] = serial
 		_apply()
 		_message = "Tray %02d   /   %s   ·   %s" % [tray.size(),removed,condition[removed]]
 		_choice = 0
 		if motion.failed.size()>0: _selected = SLOTS.find(motion.failed[0])
+		_select_offer()
 		FacilitySound.play(cradle,&"latch",.92)
 		completed.emit()
 	else:
 		_message = issue
 		FacilitySound.play(cradle,&"denied",.58)
 	_refresh()
-
-func _label(parent: Node, origin: Vector2, width: int, text: String, size: int, color: String) -> Label:
-	var label := Label.new()
-	label.position = origin
-	label.size.x = width
-	label.clip_text = true
-	label.text = text
-	label.add_theme_font_size_override("font_size",size)
-	label.add_theme_color_override("font_color",Color(color))
-	parent.add_child(label)
-	return label
-
-func _bar(parent: Node, position: Vector2, size: Vector2, tint: String) -> ColorRect:
-	var bar := ColorRect.new()
-	bar.position = position
-	bar.size = size
-	bar.color = Color(tint)
-	parent.add_child(bar)
-	return bar
 
 func _build_panel() -> void:
 	for event in InputMap.action_get_events("interact"):
@@ -406,59 +443,58 @@ func _build_panel() -> void:
 	_hint.text = "%s     /     Dock at Wayfarer service cradle" % _interact
 	_hint.hide()
 	canvas.add_child(_panel)
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	_panel.offset_left = 32
-	_panel.offset_right = 496
-	_panel.offset_top = -252
-	_panel.offset_bottom = 252
-	_panel.color = Color("#0d1c1cf9")
-	_bar(_panel,Vector2.ZERO,Vector2(464,4),"#a3d7ca")
-	_label(_panel,Vector2(24,19),416,"ICF–01     /     WAYFARER                              SERVICE",16,"#a3d7ca")
-	_label(_panel,Vector2(24,56),416,"Drive exchange",27,"#f0ebd8")
-	_bar(_panel,Vector2(24,106),Vector2(416,1),"#385656")
-	for i in SLOTS.size():
-		var band := _bar(_panel,Vector2(16,116+32*i),Vector2(432,31),"#0d1c1c")
-		var title := _label(band,Vector2(8,4),114,TITLES[SLOTS[i]],15,"#f0ebd8")
-		var identity := _label(band,Vector2(127,4),202,"",15,"#b8ceca")
-		var state := _label(band,Vector2(334,4),88,"",15,"#b8ceca")
-		state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_rows.append([band,title,identity,state])
-	_bar(_panel,Vector2(24,286),Vector2(416,1),"#385656")
-	_compare = _label(_panel,Vector2(24,298),416,"",16,"#f0ebd8")
-	_status = _label(_panel,Vector2(24,369),416,"",15,"#f6ce7a")
-	_bar(_panel,Vector2(24,405),Vector2(416,3),"#385656")
-	_fill = _bar(_panel,Vector2(24,405),Vector2(0,3),"#f6ce7a")
-	_controls = _label(_panel,Vector2(24,426),416,"",16,"#a3d7ca")
+	_panel.service=self
 	_panel.hide()
 
-func _spec(kind: String) -> String:
-	if kind=="grip": return "Power grip   ·   +250 N   /   +2 kg"
-	if kind=="ankle": return "Quiet drive   ·   restores 0.35 m/s"
-	if kind.ends_with("arm"): return "Standard grip   ·   base force and mass"
-	return "Standard leg   ·   gait and sprint drive"
+func _select_offer() -> void:
+	var slot:String=SLOTS[_selected]
+	var available:=offers(slot)
+	_choice=posmod(_choice,available.size()) if available else 0
+	pick=_kind[available[_choice]] if available else slot
 
 func _refresh() -> void:
-	for i in SLOTS.size():
-		var row: Array = _rows[i]
-		var serial: String = installed[SLOTS[i]]
-		var state: String = condition[serial]
-		row[0].color = Color("#28524d") if i==_selected else Color("#0d1c1c")
-		row[2].text = serial
-		row[3].text = state.to_upper()
-		row[3].add_theme_color_override("font_color",Color("#ff967c") if state=="offline" else Color("#f6ce7a") if state=="rough" else Color("#a3d7ca"))
-	var slot: String = SLOTS[_selected]
-	var available := offers(slot)
-	if available.is_empty():
-		_compare.text = "No compatible stock here.\nBring a matching yellow kit onto the pad."
+	if docked: _panel.update_board()
+
+func choose(part:String) -> void:
+	if not Stock.RECIPES.has(part): return
+	_selected=SLOTS.find(_slot(part))
+	_choice=0
+	pick=part
+	_message="Drag onto the highlighted drive or use the fit button."
+	_refresh()
+
+func select_slot(index:int) -> void:
+	_selected=index
+	_choice=0
+	_select_offer()
+	_message="Fitted   /   "+Stock.NAMES[_kind[installed[SLOTS[index]]]]
+	_refresh()
+
+func ready_part(kind:String) -> String:
+	var spares:=offers(_slot(kind))
+	if _choice>=0 and _choice<spares.size() and _kind[spares[_choice]]==kind:
+		return spares[_choice]
+	for serial in spares:
+		if _kind[serial]==kind: return serial
+	return ""
+
+func install_choice(slot:String) -> void:
+	if busy: return
+	if _slot(pick)!=slot:
+		_message="Wrong side or interface. Use the highlighted drive."
 	else:
-		_choice = posmod(_choice,available.size())
-		var next: String = available[_choice]
-		var source := "Hand feed" if _carrier.has(next) else "Rack"
-		var spec := _spec(_kind[next])
-		if slot=="ankle" and not motion.noisy: spec = "Quiet drive   ·   identical rating"
-		_compare.text = "%s   %d/%d    ·    %s\n%s" % [source,_choice+1,available.size(),next,spec]
-	_status.text = _message
-	_controls.text = "Esc    Abort and release" if busy else "↑  ↓    Drive          ←  →    Spare\nEnter    Exchange           %s / Esc    Release" % _interact
+		var serial:=ready_part(pick)
+		var issue:=request(slot,serial,pick if serial.is_empty() else "")
+		if issue!="": _message=issue
+	_refresh()
+
+func load_material(ids:Array) -> void:
+	var n:=mill.feed(self,ids)
+	_message="Loaded %d piece%s into the bin." % [n,"" if n==1 else "s"] if n else "Place loose stock on the striped pad first."
+	if n:
+		FacilitySound.play(cradle,&"latch",.74)
+		completed.emit()
+	_refresh()
 
 func _input(event: InputEvent) -> void:
 	if not world or not world.world_ready: return
@@ -473,28 +509,23 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.physical_keycode in [KEY_F6,KEY_F7]: return
 	get_viewport().set_input_as_handled()
+	if event is InputEventMouse:
+		if not busy: _panel.pointer(event)
+		return
 	if not event.is_pressed() or event.is_echo(): return
 	if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
 		_consume = event.is_action_pressed("interact")
 		release()
 		return
 	if busy: return
+	_panel.cancel_drag()
 	if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
-		_selected = posmod(_selected+(-1 if event.is_action_pressed("ui_up") else 1),SLOTS.size())
-		_choice = 0
-		var current: String = installed[SLOTS[_selected]]
-		if condition[current]=="offline": _message = "Fitted   /   Drive offline. No joint authority."
-		elif condition[current]=="rough": _message = "Fitted   /   Ankle chatter   ·   −0.35 m/s"
-		elif SLOTS[_selected]=="ankle": _message = "Fitted   /   Quiet drive"
-		else: _message = "Fitted   /   "+_spec(_kind[current])
+		select_slot(posmod(_selected+(-1 if event.is_action_pressed("ui_up") else 1),SLOTS.size()))
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 		_choice += -1 if event.is_action_pressed("ui_left") else 1
+		_select_offer()
 	elif event.is_action_pressed("ui_accept"):
-		var slot: String = SLOTS[_selected]
-		var available := offers(slot)
-		var issue := "Bring compatible stock."
-		if not available.is_empty(): issue = request(slot,available[posmod(_choice,available.size())])
-		if not issue.is_empty(): _message = issue
+		install_choice(SLOTS[_selected])
 	else: return
 	_refresh()
 
