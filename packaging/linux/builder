@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Also shipped as Play.bash alongside game/ and Godot.
+set -euo pipefail
+here="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
+if [[ -f "$here/game/project.godot" ]]; then
+    project="$here/game"
+    export GODOT_BIN="$here/Godot"
+    for exe in "$GODOT_BIN" "$project/packaging/linux/launch" "$project/packaging/linux/refresh-imports"; do
+        if [[ ! -x "$exe" ]]; then chmod u+x -- "$exe"; fi
+    done
+else
+    project="$(cd -- "$here/../.." && pwd)"
+fi
+profile="${XDG_DATA_HOME:-$HOME/.local/share}/requisition-denied-playtests/rd031a"
+case "${1:-}" in
+    "") args=(-- --facility-builder) ;;
+    --menu) args=() ;;
+    --hall-layout) args=(-- --workshop-layout) ;;
+    --check) args=(--headless --fixed-fps 60 --quit-after 30 -- --facility-builder) ;;
+    --walkthrough|--replay)
+        mkdir -p -- "$profile"
+        profile="$(mktemp -d "$profile/replay-XXXXXXXX")"
+        args=(--fixed-fps 60 --script tests/fixtures/rd031a/editor.gd -- --snapshots)
+        if [[ $1 == --walkthrough ]]; then args+=(--step); fi
+        ;;
+    *) printf '%s\n' "Use no arguments for Builder or --menu, --hall-layout, --check, --walkthrough or --replay." >&2; exit 2 ;;
+esac
+export XDG_DATA_HOME="$profile/data" XDG_CONFIG_HOME="$profile/config"
+export XDG_CACHE_HOME="$profile/cache" XDG_STATE_HOME="$profile/state"
+folder="$XDG_DATA_HOME/godot/app_userdata/Requisition Denied/builder"
+mkdir -p -- "$folder/Examples" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+exec 8>"$profile/builder.lock"
+flock -n 8 || { echo 'A playtest is already using this profile.' >&2; exit 1; }
+for plan in "$project"/data/builder/*.rdplan; do
+    target="$folder/Examples/${plan##*/}"
+    if [[ ! -e "$target" ]]; then cp -n -- "$plan" "$target"; fi
+done
+printf 'Facility Builder  /  RD-031A\nDesigns and exports   %s\n' "$folder"
+if [[ ${1:-} == --walkthrough || ${1:-} == --replay ]]; then
+    printf 'UI captures   %s/walkthrough\n' "$folder"
+fi
+unset RD_DESKTOP_LAUNCH
+exec "$project/packaging/linux/launch" "${args[@]}"
