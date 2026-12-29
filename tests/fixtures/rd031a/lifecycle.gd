@@ -97,8 +97,9 @@ func prepare(file:String) -> void:
 	start=Time.get_ticks_usec()
 	ed.rebuild()
 	sample("committed_rebuild",start)
-	ed.surface.set_view("Perspective")
+	ed.surface.set_view("Orbit")
 	ed.surface.frame()
+	check(ed.surface.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"Orbit camera active")
 	check(ed.history.size()==1 and ed.doc.links[0].w==2.25,"Accepted preview")
 	await pacing("editor_frames")
 
