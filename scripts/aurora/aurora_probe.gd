@@ -147,6 +147,9 @@ func command(action: StringName) -> void:
 	cognition.command(action)
 
 func room(point: Vector3) -> String:
+	if is_inside_tree() and get_parent().has_meta("builder_world"):
+		var space: FacilityRoom = get_parent().location_at(point)
+		return space.room_id if space else ""
 	return "hall" if point.z > 6.2 else "chamber"
 
 func set_goal(mode: String, title: String, point: Vector3, look: Vector3) -> void:
@@ -163,7 +166,9 @@ func follow() -> void:
 	var eye := actor.camera.global_position
 	var offset := actor.global_basis * Vector3(follow_side * 1.45, 0.22, 0.9)
 	var goal := eye + offset
-	if room(eye) != room(global_position) or (absf(global_position.z - 6.2) < 1.15 and absf(eye.z - 6.2) > 2):
+	if is_inside_tree() and get_parent().has_meta("builder_world"):
+		goal = get_parent().survey_target(global_position,goal,eye)
+	elif room(eye) != room(global_position) or (absf(global_position.z - 6.2) < 1.15 and absf(eye.z - 6.2) > 2):
 		var side := 1.0 if global_position.z > 6.2 else -1.0
 		var next_side := -side if room(eye) != room(global_position) else side
 		if absf(global_position.x) > 0.48 and absf(global_position.z - 6.2) > 0.75:
@@ -240,6 +245,10 @@ func speak(kind: String) -> void:
 func ordinary_activity() -> void:
 	var facility := get_parent()
 	var points: Array[Dictionary] = []
+	if facility.has_meta("builder_world"):
+		set_goal("Observe","Otis",global_position,actor.camera.global_position)
+		dwell_until = age + 8.
+		return
 	if room(global_position) == "chamber":
 		points.append({"title": "auxiliary generator", "point": facility.generator.global_position + Vector3.BACK})
 		points.append({"title": "administration terminal", "point": facility.get_node("Terminal").global_position + Vector3.UP})
@@ -259,7 +268,7 @@ func ordinary_activity() -> void:
 
 func decide() -> void:
 	var crane: BridgeCrane = get_parent().overhead_crane
-	var moving := absf(crane.bridge.velocity) + absf(crane.trolley.velocity) > 0.18
+	var moving := crane != null and absf(crane.bridge.velocity) + absf(crane.trolley.velocity) > 0.18
 	if moving and not crane_moving:
 		notice("crane", crane.hook.global_position)
 	crane_moving = moving

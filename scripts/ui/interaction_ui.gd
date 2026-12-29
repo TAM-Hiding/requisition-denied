@@ -261,7 +261,7 @@ func open_operator_menu() -> void:
 		resume.pressed.connect(close_operator_menu)
 		column.add_child(resume)
 		var save_quit := Button.new()
-		save_quit.text = "Save and Quit"
+		save_quit.text = "Save Test" if get_parent().has_meta("builder_world") else "Save and Quit"
 		save_quit.pressed.connect(save_operator_and_quit)
 		column.add_child(save_quit)
 	var operation := vehicle_operation()
@@ -285,6 +285,9 @@ func save_operator_and_quit() -> void:
 		operator_menu_message.text = issue
 		return
 	var facility := get_parent()
+	if facility.has_meta("builder_world"):
+		operator_menu_message.text = facility.save_world()
+		return
 	var result := WorldPersistence.save(facility, facility.world_save_path)
 	if result.ok:
 		get_tree().quit()
@@ -394,9 +397,9 @@ func _physics_process(delta: float) -> void:
 		if not tool.removing and tool.rounds.is_empty():
 			guidance = "MAGAZINE EMPTY"
 		tool_readout.text += "\n" + guidance
-		if ram.drive != StructuralTestRam.Drive.IDLE:
+		if ram and ram.drive != StructuralTestRam.Drive.IDLE:
 			tool_readout.text += "\n" + ram.hud_text()
-	elif ram.drive != StructuralTestRam.Drive.IDLE or debug_visible:
+	elif ram and (ram.drive != StructuralTestRam.Drive.IDLE or debug_visible):
 		tool_readout.text = ram.hud_text() + "\nF5 Drive  •  F6 / Shift+F6 Force  •  F7 Reset"
 	else:
 		tool_readout.text = ""
@@ -542,7 +545,9 @@ func _physics_process(delta: float) -> void:
 		"%.2f m" % target_distance if target_id != &"none" else "—", str(actions), otis.knowledge.inspected_object_count()]
 	if debug_visible and get_parent().aurora != null:
 		debug_label.text += "\n" + get_parent().aurora.diagnostics()
-		if OS.is_debug_build():
+		if get_parent().has_meta("builder_world"):
+			debug_label.text += "\nF6  Edit   ·   F7  Save Test"
+		elif OS.is_debug_build():
 			debug_label.text += "\nF6  Save Facility state   ·   F9  Audition Aurora"
 			debug_label.text += "\nCtrl+F10  Hall motion stations   ·   F11  Movement trace   ·   F12  Export"
 	var held := otis.equipment.held_item()
@@ -617,12 +622,12 @@ func inspect_assembly(part: PhysicsBody3D, delta: float) -> String:
 			handling = "Placing"
 		var crane: BridgeCrane = facility.overhead_crane
 		var rigging := "No sling"
-		if crane.rigged_body() == assembly_view.solver:
+		if crane and crane.rigged_body() == assembly_view.solver:
 			rigging = "Leg 1 %.0f N" % crane.rigging.first_tension_n
 			if crane.rigging.second_length_m > 0:
 				rigging += "  ·  Leg 2 %.0f N" % crane.rigging.second_tension_n
 		inspector_text = assembly_view.summary + "\n" + handling + "  ·  " + rigging
-		inspector_text += "\n" + crane.lift_diagnostic(part)
+		if crane: inspector_text += "\n" + crane.lift_diagnostic(part)
 		inspector_text += "\nBolt endpoints   cyan · parts     amber · fixed"
 	return inspector_text
 
@@ -1021,7 +1026,7 @@ func handle_fastening_input(event: InputEvent) -> bool:
 		otis.equipment.drop()
 		return true
 	var ram: StructuralTestRam = get_parent().test_ram
-	if ram.handle_shortcut(event):
+	if ram and ram.handle_shortcut(event):
 		show_feedback(ram.hud_text())
 	elif tool == null:
 		return false

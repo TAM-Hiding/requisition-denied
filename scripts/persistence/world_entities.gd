@@ -112,7 +112,7 @@ static func storage_id(source: InventoryContainer, equipment: EquipmentControlle
 		return ""
 	return SATCHEL if source == equipment.container else id_for(source.get_parent())
 
-static func capture(facility: Node) -> Dictionary:
+static func capture(facility: Node, authored_profile: Dictionary = {}) -> Dictionary:
 	var known: Dictionary = facility.get_meta(AUTHORED, {})
 	var ui := facility.get_node("InteractionUI")
 	for view: BagView in [ui.inventory.bag, ui.container_search.bag]:
@@ -139,7 +139,8 @@ static func capture(facility: Node) -> Dictionary:
 			continue
 		if node is InteractableObject:
 			all.append(node)
-		elif node != facility.overhead_crane.hook and node != facility.welder and node.get_world_3d() == facility.get_world_3d():
+		elif node != facility.welder and node.get_world_3d() == facility.get_world_3d() \
+				and (facility.overhead_crane == null or node != facility.overhead_crane.hook):
 			return {"issue":"Unsupported physical world body: " + String(node.name)}
 	var sources: Array[InventoryContainer] = [equipment.container]
 	var storage_entries := {}
@@ -252,7 +253,7 @@ static func capture(facility: Node) -> Dictionary:
 			data.removed.append(id)
 	for key in shop.bindings:
 		data.bindings[str(key)] = String(shop.bindings[key])
-	var issue := validate(data)
+	var issue := WorldEntitySchema.validate(data, authored_profile)
 	return data if issue.is_empty() else {"issue":issue}
 
 static func rounds(tool: InteractableObject, entries: Array[InstalledFastener]) -> Array:
@@ -301,11 +302,11 @@ static func validate(data: Dictionary) -> String:
 static func vector(value: Array) -> Vector3:
 	return Vector3(value[0], value[1], value[2])
 
-static func restore(facility: Node, data: Dictionary) -> String:
+static func restore(facility: Node, data: Dictionary, authored_profile: Dictionary = {}) -> String:
 	if data.get("grapple_lane",false):
 		var bay := preload("res://scripts/scrap/grapple_bay.gd")
 		if not bay.install(facility,bay.pose(facility)): return "Could not restore grapple lane"
-	var issue := validate(data)
+	var issue := WorldEntitySchema.validate(data, authored_profile)
 	if not issue.is_empty():
 		return issue
 	var known: Dictionary = facility.get_meta(AUTHORED, {})

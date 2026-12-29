@@ -55,7 +55,9 @@ static func link_parent(id: String) -> String:
 	var parent := id.left(-3)
 	return parent if stock_serial(parent) > 0 else ""
 
-static func validate(data: Dictionary) -> String:
+# Only a caller staging a Builder world supplies a trusted profile from its
+# design. The ordinary reader still requires one of the fixed v1 catalogs.
+static func validate(data: Dictionary, authored_profile: Dictionary = {}) -> String:
 	if not data.get("records") is Dictionary or not data.get("authored") is Dictionary or not data.get("removed") is Array \
 			or not data.get("bindings") is Dictionary or not data.get("hand_origin") is String or not integer(data.get("next_scrap_id"), 1, MAX_ID):
 		return "Invalid world entity manifest."
@@ -72,7 +74,10 @@ static func validate(data: Dictionary) -> String:
 			return "Invalid authored definition."
 		signature.append(id + "=" + authored[id])
 	signature.sort()
-	if not CATALOGS.has("\n".join(signature).sha256_text()):
+	if not authored_profile.is_empty():
+		if authored != authored_profile:
+			return "Builder checkpoint fixtures do not match this department."
+	elif not CATALOGS.has("\n".join(signature).sha256_text()):
 		return "Authored Facility definitions do not match this world format."
 	var removed := {}
 	for id in data.removed:

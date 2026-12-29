@@ -30,6 +30,7 @@ func configure(actor: OtisController, hall: Node3D) -> void:
 func can_enter() -> bool:
 	if not is_instance_valid(_hall) or not is_instance_valid(_actor):
 		return false
+	if is_instance_valid(_hall.get_parent()) and _hall.get_parent().has_meta("builder_world"): return false
 	var at := _hall.to_local(_actor.global_position)
 	return absf(at.x) < float(_hall.get("width")) * 0.5 and at.z >= 0.0 and at.z < float(_hall.get("depth"))
 

@@ -75,6 +75,10 @@ func _connect_sources() -> void:
 	facility.fastening.bolt_failed.connect(_broken)
 	facility.scrap_supply.delivered.connect(_delivery)
 	var crane: BridgeCrane = facility.overhead_crane
+	if not crane:
+		facility.get_node("InteractionUI").container_search.opened_container.connect(_container)
+		_available = true
+		return
 	crane.maintenance.event_recorded.connect(_crane_failure)
 	for component: MaintenanceComponent in crane.maintenance.components.values():
 		component.repaired.connect(_maintenance)
@@ -176,6 +180,7 @@ func _sample_idle() -> void:
 
 func _sample_crane() -> void:
 	var crane: BridgeCrane = facility.overhead_crane
+	if not crane: return
 	var category := ""
 	var load_body := crane.rigged_body()
 	var point := crane.hook.global_position
@@ -299,6 +304,7 @@ func recently_saw(kinds: Array, room: String, seconds: float) -> bool:
 	return false
 
 func _record(kind: String, entity: String, source: String, room: String) -> bool:
+	if room.is_empty(): return false
 	if source == "felt":
 		counts.received += 1
 	counts[source] += 1
@@ -444,14 +450,14 @@ func persistent_state() -> Dictionary:
 		items.append({"kind":row.kind, "entity":row.entity, "room":row.room, "count":row.count, "age":clampf(clock-float(row.at), 0, MEMORY_LIFETIME)})
 	return {"records":items}
 
-static func valid_state(value: Variant) -> bool:
+static func valid_state(value: Variant, rooms: Array = ["hall", "chamber"]) -> bool:
 	if not value is Dictionary or not value.get("records") is Array or value.records.size() > MEMORY_LIMIT:
 		return false
 	var seen := {}
 	for row in value.records:
 		if not row is Dictionary or row.size() != 5 or not row.get("kind") is String or not FACT.has(row.kind) or not row.get("entity") is String or row.entity.length() > 96:
 			return false
-		if row.get("room") not in ["hall", "chamber"] or not WorldEntitySchema.integer(row.get("count"), 1, 255) or not WorldPersistence.number(row.get("age"), 0.0, MEMORY_LIFETIME):
+		if row.get("room") not in rooms or not WorldEntitySchema.integer(row.get("count"), 1, 255) or not WorldPersistence.number(row.get("age"), 0.0, MEMORY_LIFETIME):
 			return false
 		var key := JSON.stringify([row.kind, row.entity, row.room])
 		if seen.has(key):
@@ -459,7 +465,7 @@ static func valid_state(value: Variant) -> bool:
 		seen[key] = true
 	return true
 
-func restore_state(state: Dictionary) -> void:
+func restore_state(state: Dictionary, rooms: Array = ["hall", "chamber"]) -> void:
 	memories.clear()
 	recent.clear()
 	_vehicle_states.clear()
@@ -471,7 +477,7 @@ func restore_state(state: Dictionary) -> void:
 	_last_contact = probe.recover_until
 	_idle_seconds = 0.0
 	_idle_anchor = Vector3.INF
-	if not valid_state(state):
+	if not valid_state(state, rooms):
 		return
 	for row in state.records:
 		if _entity_present(row.entity) and row.age < MEMORY_LIFETIME:
