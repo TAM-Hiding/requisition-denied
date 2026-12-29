@@ -459,14 +459,14 @@ func persistent_state() -> Dictionary:
 	return {"perception":perception.persistent_state(), "recent":recent.duplicate(true),
 		"topics":remaining, "consecutive":_consecutive, "ambient":maxf(0, _ambient_until - probe.age)}
 
-static func valid_state(value: Variant) -> bool:
+static func valid_state(value: Variant, rooms: Array = ["hall", "chamber"]) -> bool:
 	if value is not Dictionary:
 		return false
 	if value.is_empty():
 		return true
 	if value.size() != 4 + int(value.has("ambient")) or not MechanicalInteractionSettings.numeric_in_range(value.get("ambient", 0.0), 0, 1800):
 		return false
-	if not AuroraPerception.valid_state(value.get("perception")) or value.get("recent") is not Array or value.recent.size() > AuroraDialogue.MAX_RECENT:
+	if not AuroraPerception.valid_state(value.get("perception"), rooms) or value.get("recent") is not Array or value.recent.size() > AuroraDialogue.MAX_RECENT:
 		return false
 	for entry in value.recent:
 		if entry is not Dictionary or entry.size() != 3 or not AuroraDialogue.valid_line(entry.get("text")):
@@ -481,7 +481,7 @@ static func valid_state(value: Variant) -> bool:
 			return false
 	return WorldEntitySchema.integer(value.get("consecutive"), 0, 32)
 
-func restore_state(value: Dictionary) -> void:
+func restore_state(value: Dictionary, rooms: Array = ["hall", "chamber"]) -> void:
 	_drop_generation()
 	synthesis.cancel()
 	_reset_voice()
@@ -499,9 +499,9 @@ func restore_state(value: Dictionary) -> void:
 	last_suppression = ""
 	last_decision = "listening"
 	perception.restore_state({})
-	if not valid_state(value) or value.is_empty():
+	if not valid_state(value, rooms) or value.is_empty():
 		return
-	perception.restore_state(value.perception)
+	perception.restore_state(value.perception, rooms)
 	recent.assign(value.recent.duplicate(true))
 	for key: String in value.topics:
 		_topic_until[key] = probe.age + float(value.topics[key])

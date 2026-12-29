@@ -74,9 +74,26 @@ func _ready() -> void:
 	menu.add_child(status)
 	add_button(menu, "New Game", start.bind(false, false))
 	add_button(menu, "Engineering Test Hall", start.bind(true, false)).grab_focus()
+	if OS.is_debug_build():
+		add_button(menu,"Facility Builder",open_builder).tooltip_text = "Design, try and share a department"
+		if OS.get_cmdline_user_args().has("--facility-builder") and not get_tree().has_meta("builder_launch_used"):
+			get_tree().set_meta("builder_launch_used",true)
+			open_builder.call_deferred()
 	settings_button = add_button(menu, "Settings", open_settings)
 	add_button(menu, "Quit", func() -> void: get_tree().quit())
 	menu.add_child(InventoryScreen.label("BUILD %s  /  DEVELOPMENT" % ProjectSettings.get_setting("application/config/version"), 13))
+
+func open_builder() -> void:
+	if launching or not OS.is_debug_build(): return
+	launching = true
+	_enter_builder.call_deferred()
+
+func _enter_builder() -> void:
+	var tree := get_tree()
+	var session: Control = load("res://scripts/builder/session.gd").new()
+	tree.root.add_child(session)
+	tree.current_scene = session
+	queue_free()
 
 func add_button(parent: Control, title: String, action: Callable) -> Button:
 	var button := Button.new()

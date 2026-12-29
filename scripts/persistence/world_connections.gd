@@ -4,6 +4,19 @@ extends RefCounted
 ## after ownership, component mounts and individual body poses have been applied.
 
 static func capture(facility: Node3D) -> Dictionary:
+	var data := capture_joints(facility)
+	if data.has("error"): return data
+	var welding := WorldWelding.capture(facility)
+	if welding.has("error"): return welding
+	var crane_data := _capture_crane(facility.overhead_crane)
+	if crane_data.has("error"): return crane_data
+	data.welding = welding
+	data.crane = crane_data
+	return data
+
+# Builder uses the same joint identities and endpoint checks without the Hall's
+# dedicated crane and welding stations. Full v1 worlds still require both.
+static func capture_joints(facility: Node3D) -> Dictionary:
 	var system: FasteningSystem = facility.fastening
 	var records := []
 	var latches := []
@@ -28,13 +41,7 @@ static func capture(facility: Node3D) -> Dictionary:
 		if not issue.is_empty():
 			return {"error":issue}
 		records.append(row)
-	var welding := WorldWelding.capture(facility)
-	if welding.has("error"):
-		return welding
-	var crane_data := _capture_crane(facility.overhead_crane)
-	if crane_data.has("error"):
-		return crane_data
-	return {"latches":latches,"welding": welding, "bolts": records, "crane": crane_data, "next_bolt":system._next_bolt, "next_group":system._next_group}
+	return {"latches":latches, "bolts":records, "next_bolt":system._next_bolt, "next_group":system._next_group}
 
 static func _resolved_endpoint(facility: Node, body: PhysicsBody3D) -> bool:
 	var id := WorldEntities.id_for(body)
@@ -169,8 +176,16 @@ static func _bolt_issue(bolt: Dictionary) -> String:
 	return ""
 
 static func validate(data: Variant, entities: Dictionary) -> String:
+	if not data is Dictionary or not data.get("crane") is Dictionary:
+		return "World fastener or crane table is missing or exceeds the format limit."
+	var roots := {}
+	var issue := validate_joints(data, entities, roots)
+	if not issue.is_empty(): return issue
+	return _validate_crane(data.crane, entities, roots)
+
+static func validate_joints(data: Variant, entities: Dictionary, roots: Dictionary = {}) -> String:
 	if not data is Dictionary or not data.get("bolts") is Array or data.bolts.size() > 10000 \
-			or not data.get("crane") is Dictionary or not entities.get("records") is Dictionary \
+			or not entities.get("records") is Dictionary \
 			or not EquipmentCheckpoint.integer(data.get("next_bolt"), 1, 2147483647) or not EquipmentCheckpoint.integer(data.get("next_group"), 1, 2147483647):
 		return "World fastener or crane table is missing or exceeds the format limit."
 	var issued := {}
@@ -188,7 +203,6 @@ static func validate(data: Variant, entities: Dictionary) -> String:
 					issued[id] = true
 	var groups := {}
 	var pairs := {}
-	var roots := {}
 	var edges := {}
 	for bolt in data.bolts:
 		if not bolt is Dictionary:
@@ -274,9 +288,7 @@ static func validate(data: Variant, entities: Dictionary) -> String:
 					queue.append(neighbor)
 		if not found:
 			return "Missing root in fastened assembly."
-	var issue := WorldRobotics.validate_islands(roots,entities.records)
-	if not issue.is_empty(): return issue
-	return _validate_crane(data.crane, entities, roots)
+	return WorldRobotics.validate_islands(roots,entities.records)
 
 static func _validate_crane(data: Dictionary, entities: Dictionary, roots: Dictionary) -> String:
 	for key in ["bridge", "trolley"]:
@@ -369,9 +381,16 @@ static func validate_service_event(index: int, event: Variant) -> String:
 	return ""
 
 static func restore(facility: Node3D, data: Dictionary) -> String:
-	var system: FasteningSystem = facility.fastening
 	var crane: BridgeCrane = facility.overhead_crane
-	if not system.connections.is_empty() or not system.failed.is_empty() or not system.failed_welds.is_empty() or crane.rigging.is_attached():
+	if crane.rigging.is_attached():
+		return "World connections require a fresh staging Facility."
+	var issue := restore_joints(facility, data)
+	if not issue.is_empty(): return issue
+	return _restore_crane(facility, crane, data.crane)
+
+static func restore_joints(facility: Node3D, data: Dictionary) -> String:
+	var system: FasteningSystem = facility.fastening
+	if not system.connections.is_empty() or not system.failed.is_empty() or not system.failed_welds.is_empty():
 		return "World connections require a fresh staging Facility."
 	var groups := {}
 	var preferred_roots := {}
@@ -457,7 +476,7 @@ static func restore(facility: Node3D, data: Dictionary) -> String:
 			if facility.is_ancestor_of(part) and part.module_kind==&"fork":
 				preload("res://scripts/scrap/fork_carrier.gd").restore(facility.scrap_supply)
 				break
-	return _restore_crane(facility, crane, data.crane)
+	return ""
 
 static func _restore_crane(facility: Node3D, crane: BridgeCrane, data: Dictionary) -> String:
 	for axis_record in [[crane.bridge, data.bridge, crane.bridge_speed], [crane.trolley, data.trolley, crane.trolley_speed]]:

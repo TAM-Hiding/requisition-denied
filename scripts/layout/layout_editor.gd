@@ -31,6 +31,7 @@ var dialog: FileDialog
 
 func configure(hall: Node3D, otis: OtisController) -> void:
 	actor = otis
+	if is_instance_valid(hall.get_parent()) and hall.get_parent().has_meta("builder_world"): _development_access = false
 	workspace = LayoutWorkspace.new()
 	workspace.name = "EquipmentLayout"
 	workspace.actor = otis

@@ -17,6 +17,17 @@ static func actor_pose(actor: OtisController) -> Transform3D:
 	return pose
 
 static func capture(facility: Node3D, operator_room := "") -> Dictionary:
+	var data := capture_actors(facility, operator_room)
+	if data.has("issue"): return data
+	var editor: LayoutEditor = facility.get_node("InteractionUI").layout_editor
+	data.cleared_bench = facility.cleared_bench
+	data.layout = JSON.parse_string(LayoutStorage.encode(editor.workspace.records()))
+	data.selection = editor.workspace.active_id
+	data.grid = editor.snap_enabled
+	data.step = editor.snap_step
+	return data
+
+static func capture_actors(facility: Node3D, operator_room := "") -> Dictionary:
 	var actor: OtisController = facility.get_node("Otis")
 	var probe: AuroraProbe = facility.aurora
 	var editor: LayoutEditor = facility.get_node("InteractionUI").layout_editor
@@ -36,9 +47,7 @@ static func capture(facility: Node3D, operator_room := "") -> Dictionary:
 	for attribute in AndroidChassis.NOMINAL.size():
 		build.append(actor.chassis.base(attribute))
 	return {
-		"cleared_bench": facility.cleared_bench,
-		"layout": JSON.parse_string(LayoutStorage.encode(editor.workspace.records())),
-		"doors": hinges, "selection": editor.workspace.active_id, "grid": editor.snap_enabled, "step": editor.snap_step,
+		"doors": hinges,
 		"otis": {"id": "ICF-01", "room": operator_room if not operator_room.is_empty() else _room(facility, actor), "pose": InventoryItem.transform_array(actor_pose(actor)),
 			"posture": int(actor.locomotion.posture), "pitch": actor.camera.rotation.x, "build_revision": actor.chassis.build_revision, "build": build},
 		"aurora": {"id": "RD018-AURORA", "room": _room(facility, probe), "pose": InventoryItem.transform_array(probe.global_transform),
@@ -67,20 +76,28 @@ static func validate(data: Dictionary, seated := false) -> String:
 		if record.type not in ["storage_cabinet", "lockers"]:
 			continue
 		count += 1
-		var leaves: Variant = data.doors.get(record.id)
-		if not leaves is Dictionary or leaves.size() != 2:
-			return "Missing hinge state for %s." % record.id
-		for side: String in ["left", "right"]:
-			var leaf: Variant = leaves.get(side)
-			var low := -deg_to_rad(115.01) if side == "right" else -0.0001
-			var high := 0.0001 if side == "right" else deg_to_rad(115.01)
-			if not leaf is Dictionary or not _range(leaf.get("angle"), low, high) or not _range(leaf.get("target"), low, high) or not leaf.get("moving") is bool:
-				return "Invalid %s hinge on %s." % [side, record.id]
+		var hinge_issue := validate_hinges(data.doors,record.id)
+		if not hinge_issue.is_empty(): return hinge_issue
 	if data.doors.size() != count or not selected_found:
 		return "Layout references missing furniture."
+	return validate_actors(data, seated, [CHAMBER, HALL])
+
+static func validate_hinges(doors: Dictionary, id: String) -> String:
+	var leaves: Variant = doors.get(id)
+	if not leaves is Dictionary or leaves.size() != 2:
+		return "Missing hinge state for %s." % id
+	for side: String in ["left", "right"]:
+		var leaf: Variant = leaves.get(side)
+		var low := -deg_to_rad(115.01) if side == "right" else -0.0001
+		var high := 0.0001 if side == "right" else deg_to_rad(115.01)
+		if not leaf is Dictionary or not _range(leaf.get("angle"), low, high) or not _range(leaf.get("target"), low, high) or not leaf.get("moving") is bool:
+			return "Invalid %s hinge on %s." % [side, id]
+	return ""
+
+static func validate_actors(data: Dictionary, seated: bool, rooms: Array, memory_rooms: Array = ["hall", "chamber"]) -> String:
 	for key: String in ["otis", "aurora"]:
 		var item: Variant = data.get(key)
-		if not item is Dictionary or item.get("room") not in [CHAMBER, HALL]:
+		if not item is Dictionary or item.get("room") not in rooms:
 			return "Invalid %s room." % key
 		var pose: Variant = InventoryItem.parse_pose(item.get("pose"))
 		if pose == null or not pose.is_finite() or not pose.basis.is_equal_approx(pose.basis.orthonormalized()):
@@ -94,7 +111,7 @@ static func validate(data: Dictionary, seated := false) -> String:
 	if AndroidChassis.decode_build(o.get("build"), o.get("build_revision", 1)).is_empty():
 		return "Invalid Otis manufacturing value or build revision."
 	var a: Dictionary = data.aurora
-	if a.has("cognition") and not AuroraCognition.valid_state(a.cognition):
+	if a.has("cognition") and not AuroraCognition.valid_state(a.cognition,memory_rooms):
 		return "Invalid Aurora cognitive state."
 	if a.get("id") != "RD018-AURORA" or a.get("mode") not in MODES or not a.get("target") is String or not a.get("layout_id") is String:
 		return "Invalid Aurora identity or activity."
@@ -130,13 +147,7 @@ static func restore_layout(facility: Node3D, data: Dictionary) -> String:
 	var issue := workspace.replace_all(layout.records, transient)
 	if not issue.is_empty():
 		return "Facility layout: " + issue
-	for id in data.doors:
-		for door in workspace.items[id].doors:
-			var state: Dictionary = data.doors[id][_leaf(door)]
-			door.rotation.y = state.angle
-			door.target_angle = state.target
-			door.set_physics_process(state.moving)
-			facility.fastening.sync_body_transform(door)
+	restore_hinges(facility, data.doors)
 	workspace.select(data.selection)
 	editor.snap_enabled = data.grid
 	editor.snap_step = data.step
@@ -146,7 +157,17 @@ static func restore_layout(facility: Node3D, data: Dictionary) -> String:
 		editor.refresh_list()
 	return ""
 
-static func restore(facility: Node3D, data: Dictionary, seated := false) -> String:
+static func restore_hinges(facility: Node3D, doors: Dictionary) -> void:
+	var workspace: LayoutWorkspace = facility.get_node("InteractionUI").layout_editor.workspace
+	for id in doors:
+		for door in workspace.items[id].doors:
+			var state: Dictionary = doors[id][_leaf(door)]
+			door.rotation.y = state.angle
+			door.target_angle = state.target
+			door.set_physics_process(state.moving)
+			facility.fastening.sync_body_transform(door)
+
+static func restore(facility: Node3D, data: Dictionary, seated := false, memory_rooms: Array = ["hall", "chamber"]) -> String:
 	var actor: OtisController = facility.get_node("Otis")
 	var probe: AuroraProbe = facility.aurora
 	var o: Dictionary = data.otis
@@ -206,7 +227,7 @@ static func restore(facility: Node3D, data: Dictionary, seated := false) -> Stri
 	probe.contact_comment_at = probe.age + a.contact
 	probe.next_optic_reaction = probe.age + a.optic
 	probe.last_line = a.last_line
-	probe.cognition.restore_state(a.get("cognition", {}))
+	probe.cognition.restore_state(a.get("cognition", {}),memory_rooms)
 	var workspace: LayoutWorkspace = facility.get_node("InteractionUI").layout_editor.workspace
 	var goal := _v(a.goal)
 	if (not a.layout_id.is_empty() and not workspace.items.has(a.layout_id)) or facility.location_at(goal) == null:

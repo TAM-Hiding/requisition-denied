@@ -39,15 +39,16 @@ static func validate(data: Dictionary) -> String:
 				return "Invalid inspection record."
 	return ""
 
-static func restore(facility: Node, data: Dictionary) -> void:
+static func restore(facility: Node, data: Dictionary, has_screen := true) -> void:
 	var session: AdministrativeSession = facility.administration
 	session._messages.assign(data.messages)
 	session._requests.assign(data.requests)
 	session._events.assign(data.events)
 	session._elapsed_seconds = float(data.elapsed) / 1000.0
-	var screen: TerminalDisplay = facility.terminal_session.screen_ui
-	screen.brightness.set_value_no_signal(data.brightness)
-	screen._set_brightness(data.brightness)
+	if has_screen:
+		var screen: TerminalDisplay = facility.terminal_session.screen_ui
+		screen.brightness.set_value_no_signal(data.brightness)
+		screen._set_brightness(data.brightness)
 	var actor: OtisController = facility.get_node("Otis")
 	for id in data.inspections:
 		for record: Dictionary in data.inspections[id]:

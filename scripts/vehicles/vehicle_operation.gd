@@ -76,7 +76,7 @@ func service_crawl(cluster: VehicleModule) -> String:
 	forward = forward.slide(Vector3.UP).normalized()
 	var target := cluster.global_position + forward*1.52
 	var room: FacilityRoom = facility.location_at(cluster.global_position)
-	if room == null or room.room_id != "ENG-02" or forward.is_zero_approx():
+	if room == null or (room.room_id != "ENG-02" and not room.has_meta("builder_room")) or forward.is_zero_approx():
 		return "Select an upright vehicle in the Hall."
 	# Navigation only senses obstacles along the Hall floor. Exclude raised
 	# worktops and suspended carriers even when a wheel still sees support.
@@ -526,7 +526,7 @@ func route(event: InputEvent) -> bool:
 
 func hall_floor(hit: Dictionary) -> bool:
 	var room: FacilityRoom = facility.location_at(hit.position + Vector3.UP * 0.08)
-	if room == null or room.room_id != "ENG-02" or not hit.collider is StaticBody3D: return false
+	if room == null or (room.room_id != "ENG-02" and not room.has_meta("builder_room")) or not hit.collider is StaticBody3D: return false
 	# This controller supports the hall floor. An elevated bench or mezzanine
 	# may share the room and normal, but has no floor route from this chassis.
 	return absf(room.to_local(hit.position).y) < 0.16
@@ -570,7 +570,7 @@ func navigate(cluster: VehicleModule, entry: Dictionary) -> void:
 		# Wheel contact can settle a few millimetres outside the arrival ring.
 		var settled_at_target := speed < 0.05 and distance <= stop + 0.005
 		var target_room: FacilityRoom = facility.location_at(target + Vector3.UP * 0.08)
-		if target_room == null or target_room.room_id != "ENG-02" or absf(target_room.to_local(target).y) > 0.65:
+		if target_room == null or (target_room.room_id != "ENG-02" and not target_room.has_meta("builder_room")) or absf(target_room.to_local(target).y) > 0.65:
 			state = "Target outside accessible hall floor"
 		elif distance <= stop or settled_at_target:
 			state = "Holding follow distance" if entry.mode == "follow" else "Destination reached"
@@ -667,7 +667,7 @@ func navigation_path(cluster: VehicleModule, entry: Dictionary, direct: Vector3,
 	var steady_basis := Basis(Vector3.UP,cluster.global_basis.get_euler().y)
 	var center: Vector3 = cluster.to_global(entry.center)
 	var room: FacilityRoom = facility.location_at(cluster.global_position)
-	if room == null or room.room_id != "ENG-02": return Vector3.ZERO
+	if room == null or (room.room_id != "ENG-02" and not room.has_meta("builder_room")): return Vector3.ZERO
 	# A loose crate on the deck must not be mistaken for the ground under
 	# the vehicle. Sample the accepted hall-floor band from below the deck.
 	var ground := Vector3(center.x,room.global_position.y,center.z)
