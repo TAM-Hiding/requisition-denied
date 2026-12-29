@@ -5,7 +5,9 @@ extends RefCounted
 
 const SIDES := ["E","W","S","N"]
 const NORMAL := {"E":Vector3.RIGHT,"W":Vector3.LEFT,"S":Vector3.BACK,"N":Vector3.FORWARD}
-const PLANT := ["spawn","terminal","light","column","beam","partition","landing","stair","rail","duct","bend","stock","gun","probe","receiver","pack"]
+const WAKE_PLANT := ["conduit","cradle","mount"]
+const SPARES := {"left_arm":"Left arm","right_arm":"Right arm","left_leg":"Left leg","right_leg":"Right leg","ankle":"Ankle drive","grip":"Heavy grip"}
+const PLANT := ["conduit","cradle","mount","spawn","terminal","light","column","beam","partition","landing","stair","rail","duct","bend","stock","gun","probe","receiver","pack"]
 const EPS := .001 # Face tolerance in metres.
 const FRAME := .06
 
@@ -88,6 +90,42 @@ static func neighbor(doc:Dictionary, id:String, side:String, offset:=0.0) -> Str
 		if not j.is_empty() and offset>=j.lo-EPS and offset<=j.hi+EPS: return b.id
 	return ""
 
+## The same surveyed polygon drives both slab faces, every arc panel,
+## Builder clearance, picking and the runtime room test. The first and
+## last points close on the tangent face when the room has a doorway.
+const FACETS := 72
+
+static func throat(doc:Dictionary, r:Dictionary) -> Dictionary:
+	for l:Dictionary in doc.links:
+		if r.id!=l.a and r.id!=l.b: continue
+		if l.b=="" and l.kind!="window": continue
+		var local := frame(doc,r.id).affine_inverse()*portal(doc,l)
+		var normal := local.basis.z * (1.0 if r.id==l.a else -1.0)
+		return {"normal":normal,"half":l.w*.5+.32,"link":l}
+	return {}
+
+static func outline(doc:Dictionary, r:Dictionary) -> PackedVector2Array:
+	var radius:float = r.w*.5
+	var port := throat(doc,r)
+	var edge := PackedVector2Array()
+	var n:Vector3 = port.get("normal",Vector3.RIGHT)
+	var axis := Vector2(n.x,n.z).normalized()
+	var cut := 0.
+	if not port.is_empty():
+		cut = asin(clampf(port.half/radius,0.,1.))
+		edge.append(axis*radius+axis.orthogonal()*-port.half)
+	for i in range(FACETS+int(not port.is_empty())):
+		edge.append(axis.rotated(cut+(TAU-cut*2)*i/FACETS)*radius)
+	if not port.is_empty(): edge.append(axis*radius+axis.orthogonal()*port.half)
+	return edge
+
+static func inside_room(r:Dictionary, local:Vector3, edge:=PackedVector2Array()) -> bool:
+	if local.y<-.08 or local.y>=r.h: return false
+	if r.get("shape","box")!="cylinder":
+		return local.x>=-r.w*.5 and local.x<r.w*.5 and local.z>=-r.d*.5 and local.z<r.d*.5
+	var at := Vector2(local.x,local.z)
+	return Geometry2D.is_point_in_polygon(at,edge) if not edge.is_empty() else at.length()<=r.w*.5
+
 # JSON validation before all derived geometry. No resource or script paths.
 const REQUIRED := {
 	"floors":["id","name","y"],
@@ -96,7 +134,9 @@ const REQUIRED := {
 	"items":["id","name","kind","room","x","y","z","yaw","w","h","d"]
 }
 const LIMIT := {"floors":32,"rooms":96,"items":2000,"links":384}
-const STRING_FIELDS := ["id","name","floor","a","b","kind","side","room","group","mounted","recipe","notes"]
+const STRING_FIELDS := ["id","name","floor","a","b","kind","side","room","group","mounted","recipe","notes","shape","slot","spare","finish"]
+const ROOM_OPTIONS := ["shape","wake","window"]
+const ITEM_OPTIONS := ["vx","vy","vz","floating","spare","finish","slot"]
 const OPTIONAL := ["pitch","roll","group","energy","charge","recipe","mounted"]
 
 static func _number(value:Variant) -> bool:
@@ -113,24 +153,53 @@ static func _shape(record:Dictionary, key:String, hint:String) -> String:
 		if not record.has(field): return "%s · missing %s" % [hint,field]
 	for field in record:
 		var v:Variant = record[field]
-		if field not in REQUIRED[key] and field!="notes" and not (key=="items" and field in OPTIONAL):
+		if field not in REQUIRED[key] and field!="notes" and not (key=="items" and (field in OPTIONAL or field in ITEM_OPTIONS)) and not (key=="rooms" and field in ROOM_OPTIONS):
 			return "%s · unknown field %s" % [hint,field]
 		if field in STRING_FIELDS:
 			if not v is String or v.length()>512 or (field=="name" and v.strip_edges().is_empty()):
 				return "%s · invalid %s" % [hint,field]
 			if field=="recipe" and not _valid_id(v): return "%s · invalid recipe" % hint
 			if field=="group" and v!="" and not _valid_id(v): return "%s · invalid group" % hint
-		elif field=="open":
-			if typeof(v)!=TYPE_BOOL: return "%s · open must be true or false" % hint
+		elif field in ["open","floating","wake"]:
+			if typeof(v)!=TYPE_BOOL: return "%s · %s must be true or false" % [hint,field]
 		elif not _number(v) and not (field=="charge" and typeof(v) in [TYPE_INT,TYPE_FLOAT] and is_finite(v)):
 			return "%s · %s must be finite and within ±10000" % [hint,field]
 		elif field in ["w","d","h","t","slab"] and (v<.005 or v>200):
 			return "%s · %s outside 0.005–200 m" % [hint,field]
 	if key=="rooms":
+		if record.get("shape","box") not in ["box","cylinder"]: return "%s · unknown room shape" % hint
+		if record.get("shape")=="cylinder" and (absf(record.d-record.w)>EPS or record.w<2.):
+			return "%s · use equal W and D of at least 2 m for a cylinder" % hint
+		if record.get("window",8.)<1. or record.get("window",8.)>120.:
+			return "%s · set the free drift window to 1–120 s" % hint
 		if minf(record.w,record.d)<.25: return "%s · w and d must be at least 250 mm" % hint
 		if minf(record.t,record.slab)<.04: return "%s · t and slab must be at least 40 mm" % hint
 		if record.h<.1: return "%s · h must be at least 100 mm" % hint
 	if key=="items":
+		if record.has("slot") and record.kind!="mount" or record.kind=="mount" and not SPARES.has(record.get("slot","")):
+			return "%s · choose a known fixture slot" % hint
+		if record.has("spare") and (record.kind!="stock" or not SPARES.has(record.spare)):
+			return "%s · unknown spare" % hint
+		if record.has("spare") and record.get("recipe")!="solid_block_130mm":
+			return "%s · a spare kit needs a 130 mm block carrier" % hint
+		if record.kind in ["mount","cradle"]:
+			var envelope := Vector3(.36,.88,.42) if record.kind=="mount" else Vector3(1.6,.85,.76)
+			if not envelope.is_equal_approx(Vector3(record.w,record.h,record.d)):
+				return "%s · use the standard protective housing" % hint
+		if record.has("finish"):
+			var prefix:String = {"stud":"steel_rod_","ram":"round_tube_"}.get(record.finish,"")
+			if record.kind!="stock" or prefix=="" or not record.get("recipe","").begins_with(prefix) or record.has("spare"):
+				return "%s · use a steel rod for studs or round tubing for actuators" % hint
+		if record.kind in WAKE_PLANT or record.get("floating",false) and record.kind=="spawn":
+			if not is_zero_approx(record.get("pitch",0.)) or not is_zero_approx(record.get("roll",0.)):
+				return "%s · install upright" % hint
+		if record.kind=="conduit" and (absf(record.w-record.d)>EPS or record.w<.055 or record.w>.24 or record.h<.4):
+			return "%s · conduit width and depth must match at 55–240 mm" % hint
+		if record.has("floating") or record.has("vx") or record.has("vy") or record.has("vz"):
+			if record.kind not in ["spawn","stock"]: return "%s · only stock or a start can float" % hint
+			var velocity := Vector3(record.get("vx",0),record.get("vy",0),record.get("vz",0))
+			if velocity.length()>1. or not record.get("floating",false) and not velocity.is_zero_approx():
+				return "%s · enable floating before adding drift up to 1 m/s" % hint
 		if record.kind not in PLANT and not LayoutCatalog.DEFINITIONS.has(record.kind):
 			return "%s · unknown kind %s" % [hint,record.kind]
 		if record.get("charge",0)<0 or record.get("charge",0)>12000: return "%s · charge outside pack range" % hint
@@ -146,7 +215,7 @@ static func _shape(record:Dictionary, key:String, hint:String) -> String:
 static func validate(doc:Dictionary) -> String:
 	if not doc.get("format") is String or doc.get("format")!="rd-department": return "Department · unsupported format"
 	for key in ["version","catalog"]:
-		if not _number(doc.get(key)) or doc[key]!=1: return "Department · unsupported %s" % key
+		if not _number(doc.get(key)) or (doc[key]!=1 and not (key=="version" and doc[key]==2)): return "Department · unsupported %s" % key
 	if not _valid_id(doc.get("id")): return "Department · invalid id"
 	for key in doc:
 		if key not in ["version","catalog","id","name","format","floors","rooms","items","links","seed","type","generator","notes"]:
@@ -167,13 +236,28 @@ static func validate(doc:Dictionary) -> String:
 			ids[r.id] = key
 			var problem := _shape(r,key,hint)
 			if problem!="": return problem
+			if doc.version==1 and key in ["rooms","items"]:
+				if r.get("kind") in WAKE_PLANT: return "%s · requires plan v2" % hint
+				for field in (ROOM_OPTIONS if key=="rooms" else ITEM_OPTIONS):
+					if r.has(field): return "%s · %s requires plan v2" % [hint,field]
 			i += 1
 	if doc.floors.is_empty(): return "Department · missing floor datum"
+	var wake := ""
 	for r:Dictionary in doc.rooms:
+		if r.get("wake",false):
+			if wake!="": return "%s · only one wake room per department" % r.id
+			wake = r.id
 		if ids.get(r.floor)!="floors": return "%s · unknown floor %s" % [r.id,r.floor]
 	var occupied := {}
+	var service := ""
 	for r:Dictionary in doc.items:
 		if ids.get(r.room)!="rooms": return "%s · unknown room %s" % [r.id,r.room]
+		if r.kind=="cradle":
+			if service!="": return "%s · one personal service cradle per test" % r.id
+			service = r.id
+		if (r.kind in ["mount","cradle"] or r.has("spare")) and r.room!=wake:
+			return "%s · personal service requires a wake room" % r.id
+		if r.get("floating",false) and r.room!=wake: return "%s · enable zero gravity on this room first" % r.id
 		if r.get("mounted","")!="":
 			if r.kind!="pack" or ids.get(r.mounted)!="items" or get_record(doc,r.mounted).kind!="receiver":
 				return "%s · mounted receiver %s is missing" % [r.id,r.mounted]
@@ -186,6 +270,18 @@ static func validate(doc:Dictionary) -> String:
 		if l.kind not in ["door","window","opening","vent"]: return "%s · unknown opening kind %s" % [l.id,l.kind]
 		var issue := _join_issue(doc,l)
 		if issue!="": return "%s · %s" % [l.id,issue]
+	for room:Dictionary in doc.rooms:
+		if room.get("shape")!="cylinder": continue
+		var used := false
+		for l:Dictionary in doc.links:
+			if room.id!=l.a and room.id!=l.b: continue
+			if used: return "%s · a cylinder supports one tangent opening" % room.id
+			used = true
+			var t := frame(doc,room.id).affine_inverse()*portal(doc,l)
+			if absf(t.origin.dot(t.basis.x))>EPS or l.w+.8>room.w:
+				return "%s · centre the opening and allow 400 mm either side" % l.id
+			if l.b!="" and get_record(doc,l.a).get("shape")=="cylinder" and get_record(doc,l.b).get("shape")=="cylinder":
+				return "%s · join cylinders through a flat bay" % l.id
 	return _interference(doc)
 
 static func _join_issue(doc:Dictionary, l:Dictionary) -> String:
@@ -286,6 +382,9 @@ static func resize(doc:Dictionary, id:String, side:String, amount:float) -> Stri
 		var dimension := "w" if wall in ["E","W"] else "d"
 		if r[dimension]+shift<.25: return "%s · %s wall leaves less than 250 mm" % [owner,wall]
 		r[dimension] += shift
+		# A cylindrical face movement changes the diameter, retaining the
+		# opposite tangent. Validation checks all dependent joints together.
+		if r.get("shape")=="cylinder": r["d" if dimension=="w" else "w"] = r[dimension]
 		r.x += move.x
 		r.z += move.z
 		for obj:Dictionary in staged.items:
@@ -333,7 +432,7 @@ static func snaps(doc:Dictionary, ports_only:=false) -> Array:
 			var mid := t.origin+outward*half_depth(r,side)
 			points.append(_target(r.id,side+" edge midpoint",mid,outward))
 			points.append(_target(r.id,side+" face",mid+Vector3.UP*r.h*.5,outward))
-			if side in ["E","W"]:
+			if side in ["E","W"] and r.get("shape")!="cylinder":
 				for sign_z in [-1,1]:
 					points.append(_target(r.id,side+" corner "+("N" if sign_z<0 else "S"),mid+t.basis.z*r.d*.5*sign_z))
 	for l:Dictionary in doc.links:

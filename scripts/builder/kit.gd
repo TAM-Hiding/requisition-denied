@@ -146,6 +146,7 @@ static func install(world: Node3D, doc: Dictionary, restoring := false) -> Dicti
 		var part := supply.create_article(entry,supply.next_id,pose)
 		part.set_meta("design_id",item.id)
 		part.lock_rotation = false
+		_finish_stock(part,item)
 		if item.kind == "gun":
 			world.equipment_bench.register_item(part)
 			if world.bolt_tool == null: world.bolt_tool = part
@@ -201,6 +202,37 @@ static func preview(parent: Node3D, doc: Dictionary) -> void:
 				for shape in entry.shapes:
 					if shape[1] != null: _stock(node,shape[1],shape[2])
 				if entry.has("mesh"): _stock(node,entry.mesh,Transform3D.IDENTITY)
+				_finish_stock(node,item)
+
+## The existing rod and hollow tube recipes own the mass, shoulder grip,
+## serial, save graph and collision. The turned and hex sections are skins.
+static func _finish_stock(holder: Node3D, item: Dictionary) -> void:
+	if not item.has("finish"): return
+	var half:float = item.w*.5
+	var sections := []
+	if item.finish=="stud":
+		sections = [[.032,.025,half-.013,6,"cast"],[.027,.014,.031-half,6,"galvanized"],
+			[.032,.005,.041-half,20,"graphite"]]
+		for n in 7: sections.append([.018,.0018,.004+n*.003-half,16,"graphite"])
+	else:
+		sections = [[.053,item.w*.58,-item.w*.10,24,"teal"],
+			[.058,.030,-half+.018,24,"cast"],[.047,.01,half-.006,24,"machined"]]
+		for n in [-1.,1.]:
+			sections.append([.057,.022,item.w*(n*.285-.1),24,"graphite"])
+			sections.append([.058,.012,item.w*(n*.285-.1),24,"yellow"])
+	for row in sections:
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = row[0]
+		mesh.bottom_radius = row[0]
+		mesh.height = row[1]
+		mesh.radial_segments = row[3]
+		mesh.rings = 1
+		var part := MeshInstance3D.new()
+		part.mesh = mesh
+		part.material_override = FacilityPalette.get_surface(row[4])
+		part.position.x = row[2]
+		part.rotation.z = PI*.5
+		holder.add_child(part)
 
 static func _stock(node: Node3D, mesh: Mesh, pose: Transform3D) -> void:
 	var visual := MeshInstance3D.new()

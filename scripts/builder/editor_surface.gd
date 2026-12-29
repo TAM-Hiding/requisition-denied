@@ -192,7 +192,12 @@ func envelope(data: Dictionary, rec: Dictionary) -> Dictionary:
 		if rec.kind == "pack" and rec.get("mounted","") != "":
 			t = Kit.article_pose(data,rec)
 	var half := dimensions*.5
-	return {"frame":t,"size":dimensions,"box":AABB(Vector3(-half.x,0,-half.z),dimensions)}
+	var anchor := t.origin
+	if rec.get("kind")=="stock" and rec.get("floating",false):
+		# The authored datum is the bottom of the rotated envelope. The
+		# visual box extends equally either side of the actual mass origin.
+		t = Kit.article_pose(data,rec).translated_local(Vector3.DOWN*half.y)
+	return {"frame":t,"anchor":anchor,"size":dimensions,"box":AABB(Vector3(-half.x,0,-half.z),dimensions)}
 
 func frame(all := false) -> void:
 	var data: Dictionary = host.current()
@@ -346,8 +351,31 @@ func _room_at(p: Vector3) -> String:
 	for room in data.rooms:
 		if room.floor != host.active_floor: continue
 		var v := Plan.frame(data,room.id).affine_inverse()*p
-		if absf(v.x) <= room.w*.5+.001 and absf(v.z) <= room.d*.5+.001: return room.id
+		var edge := Plan.outline(data,room) if room.get("shape")=="cylinder" else PackedVector2Array()
+		if Plan.inside_room(room,v,edge): return room.id
 	return ""
+
+# A bounding box alone would select the four empty corners. Intersect
+# the projected ray with the same footprint between the floor and roof.
+func _arc_hit(data:Dictionary, room:Dictionary, eye:Vector3, dir:Vector3) -> float:
+	var edge := Plan.outline(data,room)
+	var ray := Vector2(dir.x,dir.z)
+	var best := INF
+	if absf(dir.y)>.00001:
+		for y in [0.,room.h]:
+			var d:float = (y-eye.y)/dir.y
+			if d>=0. and Geometry2D.is_point_in_polygon(Vector2(eye.x,eye.z)+d*ray,edge):
+				best = minf(best,d)
+	for i in edge.size():
+		var span := edge[i]-edge[i-1]
+		var den := ray.cross(span)
+		if absf(den)<.00001: continue
+		var gap := edge[i-1]-Vector2(eye.x,eye.z)
+		var u := gap.cross(ray)/den
+		var d := gap.cross(span)/den
+		var y := eye.y+dir.y*d
+		if u>=0. and u<=1. and d>=0. and y>=0. and y<=room.h: best = minf(best,d)
+	return best
 
 func _pick() -> String:
 	var ray := camera.project_ray_origin(cursor)
@@ -366,6 +394,8 @@ func _pick() -> String:
 			if hit == null: continue
 			var depth: float = hit.distance_to(local * ray)
 			if key=="rooms":
+				if r.get("shape")=="cylinder":
+					depth = _arc_hit(data,r,local*ray,local.basis*dir)
 				if depth < far_room:
 					far_room = depth
 					fallback = r.id
@@ -392,18 +422,23 @@ func _update_cursor() -> void:
 	if move:
 		var rec: Dictionary = host.selected()
 		if rec.is_empty(): return
-		var origin: Vector3 = envelope(host.current(),rec).frame.origin
+		var origin: Vector3 = envelope(host.current(),rec).anchor
 		raw = origin + raw-drag_start
 		if host.axis == "Y": raw = origin+UP*(down_at.y-cursor.y)*_units()
 		point = raw
 	var enabled: bool = host.snapping and not shift
 	var use_geometry: bool = enabled and (host.tool!="Select" or move)
+	# A plan projection collapses every elevation onto one pixel. A vertical
+	# drag must remain independent of the snap points sharing that column.
+	var suspended:bool = move and (host.selected().get("floating",false) or host.selected().get("kind")=="conduit")
+	if suspended and view=="Plan" and host.axis=="Y": use_geometry=false
 	if enabled:
 		var step: float = host.grid
 		point.x = snappedf(point.x,step)
 		point.z = snappedf(point.z,step)
 		if view in ["Front","Side"] or (move and host.axis=="Y"):
-			point.y = snappedf(point.y,step)
+			var level:float = host.floor_y() if suspended else 0.
+			point.y = level+snappedf(point.y-level,step)
 	nearby.clear()
 	hint = ""
 	connection_error = ""
@@ -431,9 +466,9 @@ func _update_cursor() -> void:
 				connection_error = _join(hit)
 				if connection_error!="": hint = hit.label+"  ·  "+connection_error
 	if move:
-		var start: Vector3 = envelope(host.current(),host.selected()).frame.origin
+		var start: Vector3 = envelope(host.current(),host.selected()).anchor
 		delta_world = point-start
-		if view=="Plan" and nearby.is_empty() and host.axis!="Y": delta_world.y = 0
+		if view=="Plan" and (nearby.is_empty() or suspended) and host.axis!="Y": delta_world.y = 0
 		if AXES.has(host.axis): delta_world *= AXES[host.axis]
 		if host.selected().has("floor"): delta_world.y = 0.0
 		point = start+delta_world
@@ -559,7 +594,22 @@ func _guides() -> void:
 			var t: Transform3D = e.frame
 			var c: Color = faults.get(rec.id,CYAN if selected else Color("d1e3df7f"))
 			if selected and host.draft_error!="": c = BAD
-			if selected or faults.has(rec.id):
+			if rec.get("shape")=="cylinder" and host.draft_error=="":
+				var contour := Plan.outline(data,rec)
+				var height:Vector3 = UP*rec.h
+				for i in contour.size():
+					var a:Vector3 = t*Vector3(contour[i-1].x,0,contour[i-1].y)
+					var b:Vector3 = t*Vector3(contour[i].x,0,contour[i].y)
+					if selected or view=="Plan": _line(a,b,c,2.2 if selected else 1.)
+					if selected and view!="Plan":
+						_line(a+height,b+height,c,1.8)
+						if i%9==0: _line(a,a+height,c,1.)
+					if selected and dragging: _line(a+delta_world,b+delta_world,GOLD,2.)
+				if selected: _tag(camera.unproject_position(t.origin),"Ø %.3f m   /   H %.3f m" % [rec.w,rec.h],c)
+			elif selected or faults.has(rec.id):
+				if selected and rec.get("floating",false) and not camera.is_position_behind(t.origin):
+					var lift:float = rec.y+(delta_world.y if dragging else 0.)
+					_tag(camera.unproject_position(t.origin)+Vector2(0,-26),"Base %+.3f m" % lift,c)
 				_wire(t,e.size,c,2.2,selected and host.selection.size()==1)
 				if selected and dragging and host.tool=="Select":
 					_wire(t.translated(delta_world),e.size,GOLD,2)
@@ -577,7 +627,7 @@ func _guides() -> void:
 		var room := _room_at(point)
 		if room!="":
 			var ghost: Dictionary = host.fill_item(point,room,"ghost")
-			_wire(Plan.pose(data,ghost),host.catalog[host.placement].size,CYAN if connection_error=="" else BAD,2.0,true)
+			_wire(Plan.pose(data,ghost),Vector3(ghost.w,ghost.h,ghost.d),CYAN if connection_error=="" else BAD,2.0,true)
 		else: _tag(cursor-Vector2(0,22),"Outside the active room",BAD)
 	if down and host.tool == "Draw":
 		var whd := (point-drag_start).abs()

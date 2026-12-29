@@ -91,3 +91,7 @@ world rd031a/geometry rd031a/lifecycle rd031a/generation
 visual rd031a/editor
 save rd031a/checkpoint
 mechanical rd031a/carry
+core rd031b1/design
+mechanical rd031b1/contacts rd031b1/service
+world rd031b1/route rd031b1/lifetime
+save rd031b1/replay rd031b1/fall

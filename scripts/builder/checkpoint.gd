@@ -4,6 +4,7 @@ extends RefCounted
 ## then restore existing instances, their owners, physical links and actors.
 const Kit = preload("res://scripts/builder/kit.gd")
 const VERSION := 1
+const WAKE_VERSION := 2
 
 # The trusted set is derived from runtime construction, never from the file.
 static func _profile(doc: Dictionary) -> Dictionary:
@@ -72,7 +73,21 @@ static func _equipment(doc: Dictionary, data: Dictionary) -> String:
 	return WorldRobotics.validate(data)
 
 static func validate_data(doc: Dictionary, data: Dictionary) -> String:
-	if not WorldEntitySchema.integer(data.get("version"),VERSION,VERSION):
+	var expected := VERSION
+	for r: Dictionary in doc.rooms:
+		if r.get("wake",false):
+			expected = WAKE_VERSION
+			var saved: Variant = data.get("wake")
+			if not saved is Dictionary or saved.get("room")!=r.id or not saved.get("service") is Dictionary:
+				return "Missing wake room or service manifest."
+			var manifest_issue: String = preload("res://scripts/awakening/service.gd").validate_manifest(doc,saved.service)
+			if manifest_issue!="": return manifest_issue
+			if not saved.get("start") is String or not saved.get("gravity") is bool or not saved.get("consumed") is bool or saved.gravity!=saved.consumed:
+				return "Cannot restore a transient power cycle."
+			var start := preload("res://scripts/builder/plan.gd").get_record(doc,str(saved.get("start","")))
+			if not saved.gravity and (not start.get("floating",false) or start.get("kind")!="spawn" or start.get("room")!=r.id):
+				return "Missing airborne start."
+	if not WorldEntitySchema.integer(data.get("version"),expected,expected):
 		return "Unsupported test checkpoint version."
 	for key in ["entities","environment","doors","connections","items","administration"]:
 		if not data.get(key) is Dictionary: return "Missing test checkpoint section %s." % key
@@ -109,6 +124,9 @@ static func validate(world: Node3D, doc: Dictionary, data: Dictionary) -> String
 
 static func capture(world: Node3D, doc: Dictionary) -> Dictionary:
 	if not world.world_ready: return {"error":"Wait for the department to finish loading."}
+	if world.wake:
+		var reason: String = world.wake.refusal()
+		if reason!="": return {"error":reason}
 	var actor: OtisController = world.get_node("Otis")
 	if actor.placement.is_active() or actor.equipment.dumping or actor.equipment.placing or actor.locomotion.climbing:
 		return {"error":"Finish climbing or placing equipment before saving."}
@@ -137,6 +155,9 @@ static func capture(world: Node3D, doc: Dictionary) -> Dictionary:
 	var data := {"version":VERSION,"robotics_version":1,"items":_serials(doc),
 		"doors":doors,"entities":entities,"environment":environment,"connections":connections,
 		"administration":WorldAdministration.capture(world)}
+	if world.wake:
+		data.version = WAKE_VERSION
+		data.wake = world.wake.snapshot()
 	var issue := validate(world,doc,data)
 	return data if issue.is_empty() else {"error":issue}
 

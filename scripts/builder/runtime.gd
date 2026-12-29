@@ -10,6 +10,8 @@ const Checkpoint = preload("res://scripts/builder/checkpoint.gd")
 const OTIS = preload("res://scenes/otis.tscn")
 const UI = preload("res://scripts/ui/interaction_ui.gd")
 
+var wake: Node
+var wake_room := {}
 var builder_doc := {}
 var builder_items := {}
 var builder_doors := {}
@@ -119,6 +121,13 @@ func _stage() -> void:
 	if builder_items.get("error") is String:
 		_complete(builder_items.error)
 		return
+	if not wake_room.is_empty():
+		# Hold the articles over the Jolt staging step. Only an explicit
+		# floating start runs the power cycle. A floor test remains supported.
+		wake = load("res://scripts/awakening/cycle.gd").new()
+		wake.name = "Awakening"
+		add_child(wake)
+		wake.stage(self,wake_room)
 	_install_terminal()
 	await get_tree().physics_frame
 	if not is_inside_tree(): return
@@ -132,13 +141,18 @@ func _stage() -> void:
 	WorldEntities.register_authored(self)
 	if not _test.is_empty():
 		issue = Checkpoint.restore(self,doc,_test)
-		_test.clear()
+	if issue.is_empty() and wake:
+		issue = wake.begin(_test.get("wake",{}))
+	_test.clear()
 	_complete(issue)
 
 func _index_rooms() -> void:
 	for r: Dictionary in builder_doc.rooms:
 		register_room(r.name,r.id,self,AABB(Vector3(-r.w*.5,-.08,-r.d*.5),Vector3(r.w,r.h+.08,r.d)))
 		var room: FacilityRoom = rooms.back()
+		if r.get("shape")=="cylinder":
+			room.footprint = Plan.outline(builder_doc,r)
+		if r.get("wake",false): wake_room=r
 		room.transform = Plan.frame(builder_doc,r.id)
 		room.sector = builder_doc.name
 		room.set_meta("builder_room",true)
@@ -241,6 +255,11 @@ func _survey_start() -> Vector3:
 	shape.radius = .32
 	query.shape = shape
 	query.collision_mask = 19
+	if wake and wake.air_start:
+		for sign_x in [1.,-1.]:
+			var pos := _start * Vector3(sign_x*1.12,1.4,-1.78)
+			query.transform = Transform3D(Basis.IDENTITY,pos)
+			if location_at(pos) and get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): return pos
 	for side in [1.,-1.]:
 		for angle in [1.1,1.9,.5,2.8]:
 			var point := _start.origin + Vector3(1.38*side,1.56,0).rotated(Vector3.UP,angle)
@@ -263,6 +282,8 @@ func check_spawn(t: Transform3D) -> String:
 		while not target.has_meta("design_id") and target.get_parent()!=self and target.get_parent()!=null:
 			target=target.get_parent()
 		return "Start %s blocked at %.3f m by %s." % [start_id,t.origin.y,target.get_meta("design_id",target.name)]
+	if wake and wake.air_start and _start.is_equal_approx(t):
+		return ""
 	query.motion = Vector3.DOWN*.025
 	var cast := space.cast_motion(query)
 	if cast[0]>=1: return "Start %s has no support at %.3f m." % [start_id,t.origin.y]

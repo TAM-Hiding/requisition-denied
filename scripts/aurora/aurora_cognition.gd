@@ -11,6 +11,7 @@ const FRESH_MS := 27000
 const COUNTERS := {"relevant":0,"disabled":0,"range":0,"attention":0,"cooldown":0,"busy":0,"submitted":0,
 	"preempted":0,"model_silent":0,"invalid":0,"unavailable":0,"timeout":0,"unsupported":0,"repetition":0,"stale":0,
 	"synth_failed":0,"generated":0,"fallback":0,"played":0,"presented":0}
+var scripted_exchange := false
 var counts := COUNTERS.duplicate()
 var last_suppression := ""
 
@@ -140,6 +141,7 @@ func _chance(event: Dictionary) -> float:
 	return chance
 
 func request_observation(event: Dictionary) -> void:
+	if scripted_exchange: return
 	var cfg := options()
 	if not cfg.enhanced or (not cfg.subtitles and not cfg.voice):
 		_skip("disabled")
@@ -264,6 +266,7 @@ func _accept(kind: String, text: String, entity: String, id: String, origin: Str
 	_present(kind, text, id, entity)
 
 func authored(kind: String, text: String) -> void:
+	if scripted_exchange: return
 	# Existing authored scheduler already selected the text and its cooldown.
 	if generation.active():
 		stale_count += 1
@@ -273,6 +276,7 @@ func authored(kind: String, text: String) -> void:
 	_present(kind, text, "")
 
 func command(action: StringName) -> void:
+	if scripted_exchange: return
 	if not (options().enhanced or options().voice) or not _nearby():
 		return
 	var text: String = AuroraDialogue.COMMANDS.get(String(action), "")

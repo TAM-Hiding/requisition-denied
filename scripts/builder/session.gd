@@ -20,6 +20,12 @@ func _ready() -> void:
 	editor.play_requested.connect(play)
 	editor.leave_requested.connect(_back)
 	add_child(editor)
+	var args:=OS.get_cmdline_user_args()
+	if args.has("--awakening"):
+		var mode := "menu"
+		for option in ["start","continue","builder"]:
+			if args.has("--"+option): mode=option
+		launch_opening.call_deferred(mode)
 
 func _back() -> void:
 	if not busy and not world:
@@ -54,6 +60,7 @@ func _start(id: String, state: Dictionary) -> void:
 	var controls := Controls.new()
 	controls.name = "PlayControls"
 	controls.return_requested.connect(return_to_edit)
+	controls.retry_requested.connect(retry)
 	world.add_child(controls)
 	busy = false
 
@@ -64,6 +71,7 @@ func return_to_edit() -> void:
 
 func _retire(issue: String) -> void:
 	var start := Time.get_ticks_usec()
+	get_tree().paused=false
 	var ui = world.get_node("InteractionUI")
 	if world.world_ready:
 		if ui.active_station(): ui.active_station().leave()
@@ -97,3 +105,38 @@ func _retire(issue: String) -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(world):
 		return_to_edit()
+
+const OPENING := "res://data/builder/RD-Stage01-First-Awakening-v02.rdplan"
+var front: CanvasLayer
+
+func launch_opening(mode:String) -> void:
+	var doc := Files.snapshot() if mode=="continue" else Files.read_plan(OPENING)
+	if doc.has("error"):
+		editor.notice(doc.error)
+		return
+	editor.load_plan(doc)
+	if mode=="builder": return
+	if mode=="menu":
+		editor.hide()
+		editor.process_mode=Node.PROCESS_MODE_DISABLED
+		front=preload("res://scripts/awakening/console.gd").new()
+		add_child(front)
+		front.setup(false,not Files.snapshot().has("error"))
+		front.selected.connect(_command,CONNECT_ONE_SHOT)
+	else: editor.play(mode=="continue")
+
+func _command(command:String) -> void:
+	front.queue_free()
+	editor.show()
+	editor.process_mode=Node.PROCESS_MODE_INHERIT
+	editor.resume_edit()
+	if command=="continue": launch_opening(command)
+	elif command=="start": editor.play()
+
+func retry() -> void:
+	if busy or not is_instance_valid(world): return
+	busy=true
+	var id: String=world.wake.start
+	if id=="@point" and not editor.test_point.is_finite(): id=""
+	await _retire("")
+	editor.play(false,id)

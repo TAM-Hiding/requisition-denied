@@ -92,10 +92,13 @@ static func _wall(node:Node3D, doc:Dictionary, r:Dictionary, side:String) -> voi
 	var span := Plan.half_span(r,side)
 	var pieces := [{"rect":Rect2(-span,0,span*2,r.h),"depth":r.t}]
 	for peer:Dictionary in doc.rooms:
+		# A neighbouring flat bay owns its continuous tangent wall. The
+		# cylinder supplies only the exposed portion outside the shared area.
+		if peer.get("shape")=="cylinder": continue
 		var j := Plan.joint(doc,r,side,peer,true)
 		if j.is_empty(): continue
 		var region := Rect2(j.lo,j.bottom,j.hi-j.lo,j.top-j.bottom)
-		pieces = _cut(pieces,region,j.gap if r.id<peer.id else 0.0)
+		pieces = _cut(pieces,region,j.gap if r.id<peer.id and r.get("shape")!="cylinder" else 0.0)
 	var basis := Basis.looking_at(-Plan.NORMAL[side],Vector3.UP)
 	var depth := Plan.half_depth(r,side)
 	var inward := node.transform.affine_inverse()
@@ -124,7 +127,147 @@ static func _wall(node:Node3D, doc:Dictionary, r:Dictionary, side:String) -> voi
 				at.y = (a+b)*.5
 				_panel(node,"Dado",Vector3(size.x,b-a,.004),at,band[2],basis)
 
+## Accumulate the exact triangles sent to both the renderer and Jolt.
+## Godot front faces use clockwise winding. Each surface has one finish.
+static func _face(faces:PackedVector3Array,a:Vector3,b:Vector3,c:Vector3,n:Vector3) -> void:
+	faces.append(a)
+	if (c-a).cross(b-a).dot(n)>0:
+		faces.append(b)
+		faces.append(c)
+	else:
+		faces.append(c)
+		faces.append(b)
+
+static func _quad(faces:PackedVector3Array,a:Vector3,b:Vector3,c:Vector3,d:Vector3,n:Vector3) -> void:
+	_face(faces,a,b,c,n)
+	_face(faces,c,d,a,n)
+
+static func _casting(parent:Node3D,title:String,groups:Dictionary) -> StaticBody3D:
+	var mesh := ArrayMesh.new()
+	var collision := PackedVector3Array()
+	for finish:String in groups:
+		var vertices:PackedVector3Array = groups[finish]
+		if vertices.is_empty(): continue
+		collision.append_array(vertices)
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		surface.set_material(FacilityPalette.architecture(finish,finish.begins_with("concrete")))
+		for i in range(0,vertices.size(),3):
+			var n := (vertices[i+2]-vertices[i]).cross(vertices[i+1]-vertices[i]).normalized()
+			for j in 3:
+				surface.set_normal(n)
+				surface.add_vertex(vertices[i+j])
+		surface.commit(mesh)
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(collision)
+	var body := _solid(parent,title,Transform3D.IDENTITY,shape)
+	body.set_meta(PhysicalContactSound.MATERIAL,&"concrete")
+	var skin := MeshInstance3D.new()
+	skin.mesh = mesh
+	body.add_child(skin)
+	return body
+
+static func _slab(node:Node3D,edge:PackedVector3Array,base:float,depth:float,roof:bool) -> void:
+	var polygon := PackedVector2Array()
+	var faces := PackedVector3Array()
+	var offset := Vector3.UP*base
+	var height := Vector3.UP*depth
+	for i in edge.size():
+		var a := edge[i-1]+offset
+		var b := edge[i]+offset
+		polygon.append(Vector2(b.x,b.z))
+		_quad(faces,a,b,b+height,a+height,Vector3.UP.cross(b-a))
+	# A fan would bridge the two concave corners of the flat approach.
+	var triangles := Geometry2D.triangulate_polygon(polygon)
+	for i in range(0,triangles.size(),3):
+		var a := edge[triangles[i]]+offset
+		var b := edge[triangles[i+1]]+offset
+		var c := edge[triangles[i+2]]+offset
+		_face(faces,a,b,c,Vector3.DOWN)
+		_face(faces,a+height,b+height,c+height,Vector3.UP)
+	var slab := _casting(node,"Roof" if roof else "Slab",{"slate" if roof else "concrete_sealed":faces})
+	if roof: slab.add_to_group(&"builder_roof")
+	else: slab.set_meta(&"layout_support",true)
+
+static func _cylinder(node:Node3D,doc:Dictionary,r:Dictionary) -> void:
+	var port := Plan.throat(doc,r)
+	var edge := PackedVector3Array()
+	for p in Plan.outline(doc,r): edge.append(Vector3(p.x,0,p.y))
+	_slab(node,edge,-r.slab,r.slab,false)
+	_slab(node,edge,r.h,r.slab,true)
+	var groups := {"concrete_light":PackedVector3Array(),"graphite":PackedVector3Array(),
+		"teal":PackedVector3Array(),"ivory":PackedVector3Array(),"slate":PackedVector3Array()}
+	var up:Vector3 = Vector3.UP*r.h
+	var outer := PackedVector3Array()
+	var first := 0
+	if not port.is_empty():
+		var side := Plan.side_of(doc,r.id,Plan.frame(doc,r.id).basis*port.normal)
+		_wall(node,doc,r,side)
+		first = 1 # The tangent wall and the open pocket own the closing edge.
+	for i in edge.size():
+		var a := edge[i]
+		var before := Vector3.UP.cross(a-edge[i-1]).normalized()
+		var after := Vector3.UP.cross(edge[(i+1)%edge.size()]-a).normalized()
+		var miter := (before+after).normalized()
+		if first and (i==0 or i==edge.size()-1):
+			miter = after if i==0 else before
+		outer.append(a+miter*r.t/maxf(.1,miter.dot(after if i==0 else before)))
+	for i in range(first,edge.size()):
+		var a := edge[i-1]
+		var b := edge[i]
+		var c := outer[i]
+		var d := outer[i-1]
+		var inward := (b-a).cross(Vector3.UP).normalized()
+		_quad(groups.slate,a,b,c,d,Vector3.DOWN)
+		_quad(groups.slate,a+up,b+up,c+up,d+up,Vector3.UP)
+		_quad(groups.slate,c,d,d+up,c+up,-inward)
+		# Adjacent pours meet at one edge. Paint bands replace faces directly.
+		for band in [[0.,.16,"graphite"],[.16,.90,"teal"],[.90,.955,"ivory"],[.955,r.h,"concrete_light"]]:
+			var low := Vector3.UP*minf(r.h,band[0])
+			var high := Vector3.UP*minf(r.h,band[1])
+			if low!=high: _quad(groups[band[2]],a+low,b+low,b+high,a+high,inward)
+		if (i-first)%6==3 and r.w>=4 and r.h>=2.:
+			var basis := Basis.looking_at(-inward,Vector3.UP)
+			var mid := (a+b+up)*.5
+			var rib := _box(node,"HoopRib",Vector3(.135,r.h,.088),mid+inward*.041,"slate",basis)
+			_panel(rib,"Channel",Vector3(.082,r.h,.012),Vector3(0,0,.046),"graphite")
+			for y:float in [.14,.50,.86]:
+				_panel(rib,"Tie",Vector3(.166,.076,.108),Vector3(0,(y-.5)*r.h,0),"cast")
+				_panel(rib,"Index",Vector3(.06,.026,.005),Vector3(0,(y-.5)*r.h,.057),"ivory")
+			var at := (a+b)*.5+inward*.09
+			_sign(node,at+Vector3.UP*1.56,"%02d" % ((i-first)/6+1),basis.get_euler().y,.0023)
+	_casting(node,"Liner",groups)
+
+static func _conduit(node:Node3D,size:Vector3) -> void:
+	var proxy := BoxShape3D.new()
+	proxy.size = size
+	var body := _solid(node,"Riser",Transform3D(Basis.IDENTITY,Vector3.UP*size.y*.5),proxy)
+	body.set_meta(&"wake_conduit",true)
+	var radius := size.x*.54
+	# Keep the purchase continuous. Only the deck and roof get deep fittings.
+	var bands := [[0.,size.y,radius,"yellow"]]
+	for end in [-1.,1.]:
+		bands.append([end*(size.y*.5-.027),.054,radius*1.72,"graphite"])
+		bands.append([end*(size.y*.5-.067),.026,radius*1.18,"machined"])
+	for n in range(1,ceili(size.y)):
+		bands.append([n-size.y*.5,.026,radius+.001,"graphite"])
+		bands.append([n-size.y*.5+.028,.007,radius+.001,"ivory"])
+	for band in bands:
+		var mesh := CylinderMesh.new()
+		mesh.radial_segments = 32
+		mesh.top_radius = band[2]
+		mesh.bottom_radius = band[2]
+		mesh.height = band[1]
+		var part := MeshInstance3D.new()
+		part.mesh = mesh
+		part.material_override = FacilityPalette.get_surface(band[3])
+		part.position.y = band[0]
+		body.add_child(part)
+
 static func _room(node:Node3D, doc:Dictionary, r:Dictionary) -> void:
+	if r.get("shape")=="cylinder":
+		_cylinder(node,doc,r)
+		return
 	var size := Vector3(r.w,r.slab,r.d)
 	var floor_body := _box(node,"Slab",size,-Vector3.UP*r.slab*.5,"concrete_sealed")
 	floor_body.set_meta(&"layout_support",true)
@@ -309,6 +452,11 @@ static func _feature(node:Node3D, item:Dictionary) -> void:
 	var size := Vector3(item.w,item.h,item.d)
 	var middle := Vector3.UP*size.y*.5
 	match item.kind:
+		"conduit": _conduit(node,size)
+		"cradle","mount":
+			_box(node,"ServiceEnvelope",size,middle,"teal" if item.kind=="cradle" else "slate")
+			_panel(node,"Front",Vector3(size.x,.035,.032),Vector3(0,size.y-.04,size.z*.5),"yellow")
+			_sign(node,Vector3(0,size.y*.6,size.z*.5+.01),item.name,0,.001)
 		"landing":
 			var deck := _box(node,"Landing",size,middle,"slate")
 			deck.set_meta(&"layout_support",true)
@@ -350,6 +498,6 @@ static func build(parent:Node3D, doc:Dictionary, preview:=false) -> Dictionary:
 		_opening(parent,doc,link,preview,doors)
 	for item:Dictionary in doc.items:
 		if item.kind not in Plan.PLANT or item.kind in ["stock","gun","probe","receiver","pack"]: continue
-		if not preview and item.kind in ["spawn","terminal"]: continue
+		if not preview and item.kind in ["spawn","terminal","cradle","mount"]: continue
 		_feature(_owner(parent,item.id,Plan.pose(doc,item)),item)
 	return doors

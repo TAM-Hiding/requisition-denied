@@ -119,6 +119,11 @@ func load_plan(value: Dictionary, source := "") -> void:
 	surface.reset_measure()
 	rebuild()
 	surface.frame(true)
+	for room in doc.rooms:
+		if room.get("wake",false):
+			select_record(room.id)
+			surface.frame()
+			break
 	notice("Draw on the grid or use + Room to enter exact sizes." if doc.rooms.is_empty() else
 		("Opened  " + source if not source.is_empty() else "Choose a start in the tree or press F6 to play."))
 
@@ -445,6 +450,8 @@ func fill_item(p: Vector3, room_id: String, id: String) -> Dictionary:
 	var record := Plan.item(id,placement,room_id,local.x,local.y,local.z,s.x,s.y,s.z)
 	record.name = catalog[placement].name
 	record.yaw = _insert_yaw
+	if placement=="mount": record.slot = "ankle"
+	if placement=="conduit": record.h = Plan.get_record(doc,room_id).h
 	if placement == "light" and local.y < .001:
 		record.y = maxf(0.0,Plan.get_record(doc,room_id).h-s.y-.1)
 	var recipes := Kit.recipes(placement)
@@ -458,6 +465,7 @@ func place(p: Vector3, room_id: String) -> void:
 	var candidate := doc.duplicate(true)
 	var entry := fill_item(p,room_id,Library.uid())
 	candidate.items.append(entry)
+	if entry.kind in Plan.WAKE_PLANT: candidate.version = 2
 	preview(candidate,[entry.id],"Place fitting")
 
 func apply_record(id: String, changes: Dictionary, mode: String) -> void:
@@ -466,12 +474,28 @@ func apply_record(id: String, changes: Dictionary, mode: String) -> void:
 	if rec.is_empty(): return
 	if rec.has("travel") and changes.has("w") and changes.w != rec.w and is_equal_approx(changes.travel, rec.travel) and is_equal_approx(rec.travel, rec.w/2.0+.04):
 		changes.travel = changes.w/2.0+.04
+	if changes.get("spare","")!="":
+		changes.recipe = "solid_block_130mm"
+		changes.finish = ""
 	if changes.has("recipe") and changes.recipe != rec.get("recipe",""):
 		var recipe: Dictionary = Kit.recipes(rec.kind)[changes.recipe]
 		var s: Vector3 = recipe.size
 		changes.merge({"w":s.x,"h":s.y,"d":s.z},true)
 		if changes.has("charge"): changes.charge = minf(changes.charge,recipe.capacity)
 	rec.merge(changes,true)
+	# Do not upgrade an existing rectangular document for ordinary edits.
+	if rec.has("floor"):
+		if rec.get("shape")=="box": rec.erase("shape")
+		if not rec.get("wake",false):
+			rec.erase("wake")
+			rec.erase("window")
+		if rec.has("shape") or rec.has("wake"): candidate.version = 2
+	if rec.has("room"):
+		if not rec.get("floating",false):
+			for key in ["floating","vx","vy","vz"]: rec.erase(key)
+		for key in ["spare","finish"]:
+			if rec.get(key,"")=="": rec.erase(key)
+		if rec.has("floating") or rec.has("finish") or rec.has("spare"): candidate.version = 2
 	preview(candidate,selection,"Parameters")
 	if mode != "record":
 		selection_mode = mode

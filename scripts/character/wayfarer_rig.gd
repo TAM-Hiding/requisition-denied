@@ -112,6 +112,12 @@ func replace_forearm(side_index: int, definition: ChassisModuleDefinition) -> bo
 	return true
 
 func _process(delta: float) -> void:
+	if actor.awakening and not actor.vehicle_seated: return
+	advance_pose(delta)
+
+## During the awakening, sample once in the 60 Hz movement step. This is the
+## same skeleton used for presentation, including the fitted forearm.
+func advance_pose(delta: float) -> void:
 	if actor.equipment == null:
 		return
 	if not actor.equipment.changed.is_connected(refresh_belt):
@@ -147,10 +153,11 @@ func _process(delta: float) -> void:
 			for joint: Node3D in [limb.shoulder,limb.forearm,limb.hand]:
 				_pre_grip_bases[joint] = joint.basis
 			pose_grip_arm(limb, actor.physical_grip.hand_point(limb.side))
-	update_eye_arm(show_aim_arm or (gripping and actor.camera.is_current()), gripping)
+	var reaching: bool = actor.awakening != null and actor.awakening.pose(self,holding)
+	update_eye_arm(show_aim_arm or ((gripping or reaching) and actor.camera.is_current()), gripping or reaching)
 	if not actor.view_camera.is_current():
 		var remote := is_instance_valid(remote_camera) and remote_camera.is_current()
-		visible = remote or actor.probe_piloting or show_aim_arm or gripping
+		visible = remote or actor.probe_piloting or show_aim_arm or gripping or reaching
 	if prone_tool or not visible:
 		clear_display_item()
 	else:

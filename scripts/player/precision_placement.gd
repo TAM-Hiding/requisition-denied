@@ -181,6 +181,9 @@ func report_grab(message: String) -> void:
 		grab_feedback.emit(message)
 
 func begin_world(target: InteractableObject) -> bool:
+	if actor.awakening and actor.awakening.arms_out == 2:
+		report_grab("Both hand drives offline. Use the service cradle.")
+		return false
 	if actor.physical_grip.active or input_suspended or is_active():
 		report_grab("Finish the current interaction before moving another object.")
 		return false

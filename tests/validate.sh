@@ -308,3 +308,14 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/chec
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/checkpoint.gd -- --restore
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/generation.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/carry.gd
+
+# RD-031B.1 · appended after all 296 parent registrations
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/design.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/contacts.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/service.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/route.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/lifetime.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/replay.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/replay.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/fall.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031b1/fall.gd -- --restore
