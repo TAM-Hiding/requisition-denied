@@ -12,6 +12,21 @@ else
     project="$(cd -- "$here/../.." && pwd)"
 fi
 profile="${XDG_DATA_HOME:-$HOME/.local/share}/requisition-denied-playtests/rd031a"
+if [[ "${RD_PLAYTEST:-}" == rd031b1 ]]; then
+    profile="${profile%/*}/rd031b1"
+    case "${1:-}" in
+        "") args=(-- --facility-builder --awakening) ;;
+        --start|--continue|--builder) args=(-- --facility-builder --awakening "$1") ;;
+        --check) args=(--headless --fixed-fps 60 --quit-after 60 -- --facility-builder --awakening --start) ;;
+        --catch|--miss)
+            mkdir -p -- "$profile"
+            profile="$(mktemp -d "$profile/replay-XXXXXXXX")"
+            args=(--fixed-fps 60 --script tests/fixtures/rd031b1/replay.gd -- "$@")
+            if [[ " $* " == *" --headless "* ]]; then args=(--headless "${args[@]}"); fi
+            ;;
+        *) echo "Options: --start, --continue, --builder, --catch, --miss, --check" >&2; exit 2 ;;
+    esac
+else
 case "${1:-}" in
     "") args=(-- --facility-builder) ;;
     --menu) args=() ;;
@@ -25,6 +40,7 @@ case "${1:-}" in
         ;;
     *) printf '%s\n' "Use no arguments for Builder or --menu, --hall-layout, --check, --walkthrough or --replay." >&2; exit 2 ;;
 esac
+fi
 export XDG_DATA_HOME="$profile/data" XDG_CONFIG_HOME="$profile/config"
 export XDG_CACHE_HOME="$profile/cache" XDG_STATE_HOME="$profile/state"
 folder="$XDG_DATA_HOME/godot/app_userdata/Requisition Denied/builder"
@@ -35,7 +51,7 @@ for plan in "$project"/data/builder/*.rdplan; do
     target="$folder/Examples/${plan##*/}"
     if [[ ! -e "$target" ]]; then cp -n -- "$plan" "$target"; fi
 done
-printf 'Facility Builder  /  RD-031A\nDesigns and exports   %s\n' "$folder"
+printf 'Facility Builder  /  %s\nDesigns and exports   %s\n' "${RD_PLAYTEST:-RD-031A}" "$folder"
 if [[ ${1:-} == --walkthrough || ${1:-} == --replay ]]; then
     printf 'UI captures   %s/walkthrough\n' "$folder"
 fi

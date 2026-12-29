@@ -79,7 +79,11 @@ func held_guard() -> PhysicsBody3D:
 		return _member
 	return null
 
+func on_conduit() -> bool:
+	return actor.awakening != null and is_instance_valid(_member) and _member.get_meta(&"wake_conduit",false)
+
 func shoulder_axis() -> Vector3:
+	if on_conduit(): return Vector3.UP.cross(surface_normal()).normalized()
 	if not actor.is_on_floor() and is_instance_valid(_surface) and _surface.shape is BoxShape3D:
 		var along := (_surface.global_basis * _tangent).normalized()
 		if absf(along.y) <= .7:
@@ -140,6 +144,7 @@ func suitable(hit: Dictionary, shape: CollisionShape3D) -> bool:
 	return false
 
 func in_reach(hit: Dictionary) -> bool:
+	if actor.awakening and actor.awakening.arms_out: return false
 	return hit.has("position") and shoulders().distance_to(hit.position) <= MAX_REACH and suitable(hit, shape_from(hit))
 
 func begin(hit: Dictionary) -> bool:
@@ -164,10 +169,16 @@ func begin(hit: Dictionary) -> bool:
 	var along := dimensions.max_axis_index()
 	_tangent = Vector3.ZERO
 	_tangent[along] = 1.0
-	_spread = minf(0.16, maxf(0, bounds.size[along] * 0.5 - 0.005))
+	_spread = minf(.092 if on_conduit() else .16, maxf(0, bounds.size[along] * 0.5 - 0.005))
 	if (_surface.global_basis * _tangent).dot(actor.global_basis.x) < 0:
 		_tangent = -_tangent
 	_center[along] = clampf(_center[along], bounds.position[along] + _spread, bounds.end[along] - _spread)
+	if on_conduit():
+		# Keep both palms on the struck face within the actual rigid links.
+		if absf(_normal.y) > .1:
+			_forget()
+			return false
+		_center.y = clampf(_center.y,shape.to_local(shoulders()).y-.15,shape.to_local(shoulders()).y+.16)
 	if _member is CraneHook and shape.shape is CapsuleShape3D:
 		# A single rigid casting spans several capsule segments. Sample
 		# both sides of its bowl in the swivel frame.
@@ -302,7 +313,8 @@ func traverse(axis: Vector2, delta: float) -> void:
 		# Uprights retain the short, continuous climbing motion. A full new
 		# hand span above the upper hand can exceed reach before the feet lift.
 		var next := _center
-		next[along] = clampf(next[along] + input * _tangent[along] * TRAVEL_SPEED * delta,
+		var rate := 1.30 if on_conduit() and direction.y*input<0. and actor.gravity>.01 else TRAVEL_SPEED
+		next[along] = clampf(next[along] + input * _tangent[along] * rate * delta,
 			bounds.position[along] + _spread, bounds.end[along] - _spread)
 		var movement := _surface.global_basis * (next - _center)
 		if movement.is_zero_approx() or not reachable_pair(next) or actor.test_move(actor.global_transform, movement):
@@ -374,7 +386,18 @@ func update_motion(delta: float, axis: Vector2, reposition: bool) -> void:
 	var error := offset - actor.global_basis * _rest_offset
 	swing_input = move_toward(swing_input,-axis.y if not grounded and actor.gravity>.01 else 0.0, delta*5.0)
 	var pull := FREQUENCY * FREQUENCY * error + 2.0 * FREQUENCY * relative
-	if hanging:
+	if on_conduit():
+		# A compliant pair of loaded wrists. The actuator supplies the entire
+		# braking impulse, so a sufficiently late catch still slips away.
+		var normal := surface_normal()
+		var rest := -normal*.38 + Vector3.UP * _rest_offset.y
+		var lateral := (offset-rest).slide(Vector3.UP)
+		pull = 48.*lateral + 6.5*relative.slide(Vector3.UP) + wish.slide(normal)*2.7
+		pull.y = 155.*(offset.y-rest.y) + 23.*relative.y
+		if hanging and absf(offset.y)>.41:
+			release("Conduit slip · load beyond wrist travel.")
+			return
+	elif hanging:
 		pull = _swing_pull(offset, relative, wish)
 	elif not grounded:
 		# The vertical arm compliance is continuous as the feet leave the

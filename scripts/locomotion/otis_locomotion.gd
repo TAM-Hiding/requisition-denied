@@ -132,6 +132,9 @@ func profile_clear(candidate: Posture, at: Transform3D) -> bool:
 	return actor.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 func request_posture(candidate: Posture) -> bool:
+	if actor.awakening and not actor.awakening.posture_allowed(candidate):
+		report("Bring a leg drive online before standing." if actor.awakening.legs_out == 2 else "Wait for contact before changing stance.")
+		return false
 	if climbing:
 		report("Finish climbing before changing posture.")
 		return false
@@ -180,6 +183,9 @@ func cancel_input() -> void:
 		cancel_climb("Climb interrupted.")
 
 func request_jump() -> bool:
+	if actor.awakening:
+		if actor.awakening.zero_g: return actor.awakening.push_off()
+		if actor.awakening.legs_out: return false
 	if actor.physical_grip.active:
 		return try_climb()
 	if not input_active() or posture == Posture.PRONE or climbing or interaction_restricted():
@@ -200,7 +206,12 @@ func request_jump() -> bool:
 
 func tick(delta: float) -> void:
 	var enabled := input_active()
-	load_modifiers = LocomotionLoad.modifiers(actor.carrying_loads().total, actor.placement.lift_capacity(),
+	# Disconnected wrists remove hand capacity, not leg drive. Keep the
+	# inventory weight on the frame even when no active grip remains.
+	var rated := actor.placement.lift_capacity()
+	if actor.awakening and actor.awakening.arms_out:
+		rated = actor.chassis.base(AndroidChassis.Attribute.LIFT_KG)
+	load_modifiers = LocomotionLoad.modifiers(actor.carrying_loads().total, rated,
 		tuning.jump_load_factors, tuning.sprint_load_factors)
 	if not enabled:
 		cancel_input()
@@ -212,6 +223,7 @@ func tick(delta: float) -> void:
 	if intent.jump:
 		_jump_pending = false
 		request_jump()
+	if actor.awakening: actor.awakening.articulate(axis,delta)
 	if climbing:
 		advance_climb(delta)
 		update_camera(delta)
@@ -219,6 +231,7 @@ func tick(delta: float) -> void:
 	if actor.physical_grip.active:
 		sprinting = false
 		actor.physical_grip.update_motion(delta, axis, intent.boost)
+		if actor.awakening: actor.awakening.sweep(delta)
 		var before_slide := actor.velocity
 		actor.move_and_slide()
 		actor.physical_grip.react_contact(before_slide, delta)
@@ -229,6 +242,7 @@ func tick(delta: float) -> void:
 		return
 	var towing := is_instance_valid(cart) and cart.handling
 	var can_sprint := not towing and posture == Posture.STANDING and not actor.placement.is_active() and not actor.tool_aiming
+	if actor.awakening and actor.awakening.legs_out: can_sprint = false
 	sprinting = can_sprint and intent.boost and intent.move.y > 0.1
 	var base := minf(actor.movement_speed,1.35) if towing else actor.movement_speed
 	current_speed = intent.speed(tuning,base,sprinting,posture==Posture.CROUCHING,load_modifiers.walk,load_modifiers.sprint)
@@ -238,10 +252,14 @@ func tick(delta: float) -> void:
 	var change: float = actor.acceleration * load_modifiers.acceleration * delta
 	var weightless := is_zero_approx(actor.gravity)
 	var drifting := not actor.is_on_floor() and (actor.physical_grip.airborne_release or weightless)
+	var ballistic: bool = actor.awakening != null and (weightless or not actor.is_on_floor()) and actor.awakening.in_incident()
+	if ballistic: drifting = true
+	if actor.awakening:
+		current_speed = actor.awakening.propulsion(current_speed)
 	if drifting:
 		# A released swing or moving deck already supplied world velocity.
 		# Airborne steering cannot erase it on the next neutral-input tick.
-		if not weightless:
+		if not weightless and not ballistic:
 			actor.velocity += direction * minf(2.0, actor.acceleration) * delta
 	elif enabled:
 		var planar := intent.planar(actor.velocity,direction,current_speed,change)
@@ -261,6 +279,7 @@ func tick(delta: float) -> void:
 	var can_push := enabled and not axis.is_zero_approx() and not interaction_restricted()
 	var airborne_before := not actor.is_on_floor()
 	var impact_speed := -actor.velocity.y
+	if actor.awakening: actor.awakening.sweep(delta)
 	actor.move_and_slide()
 	if actor.is_on_floor():
 		actor.physical_grip.airborne_release = false
@@ -304,6 +323,8 @@ func update_foot_audio(delta: float, moving: bool, platform_velocity: Vector3) -
 	var cue: StringName = {&"concrete": &"step_concrete", &"grate": &"step_grate", &"stock": &"step_stock"}.get(material, &"step_steel")
 	var level := 0.43 if posture == Posture.CROUCHING else (0.92 if sprinting else 0.69)
 	FacilitySound.play(actor, cue, level, support.position)
+	if step_side < 0 and actor.awakening and actor.awakening.noisy and "left_leg" not in actor.awakening.failed:
+		FacilitySound.play(actor, &"servo", .72, foot)
 	if step_side > 0 and load_modifiers.ratio >= 0.45:
 		FacilitySound.play(actor, &"servo", clampf(load_modifiers.ratio * 0.44, 0.2, 0.53))
 
@@ -460,6 +481,7 @@ func _next_climb_variant() -> int:
 	return variant
 
 func try_climb() -> bool:
+	if actor.awakening and not actor.awakening.failed.is_empty(): return false
 	if climbing or posture != Posture.STANDING or not input_active() or actor.placement.is_active():
 		return false
 	var candidate := ledge_candidate()

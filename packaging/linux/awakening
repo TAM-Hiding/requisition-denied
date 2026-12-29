@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
+export RD_PLAYTEST=rd031b1
+if [[ -f "$here/game/project.godot" ]]; then
+    export GODOT_BIN="$here/Godot"
+    chmod u+x -- "$here/Godot" "$here/game/packaging/linux/"{launch,refresh-imports}
+    exec bash "$here/game/packaging/linux/builder" "$@"
+fi
+exec bash "$here/builder" "$@"

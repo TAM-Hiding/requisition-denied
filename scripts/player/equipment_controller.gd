@@ -48,6 +48,8 @@ func result(ok: bool, message: String) -> Dictionary:
 	return {"ok": ok, "message": message}
 
 func pick_up(item: InteractableObject) -> Dictionary:
+	if actor.awakening and actor.awakening.arms_out == 2:
+		return result(false, "Hand drives offline. Use the cradle foot control.")
 	if is_instance_valid(item) and item.has_meta(CraneRigging.ATTACHED_META):
 		return result(false, "Release the crane strap before taking the load.")
 	if dumping:
@@ -89,6 +91,8 @@ func equipped_mass_kg() -> float:
 	return socket_mass + (_held.mass if is_instance_valid(_held) else 0.0) + (workshop.belt.mass if workshop.available() else 0.0)
 
 func store_world(item: InteractableObject) -> Dictionary:
+	if actor.awakening and actor.awakening.arms_out == 2:
+		return result(false, "Hand drives offline. Use the cradle foot control.")
 	if is_instance_valid(item) and item.has_meta(CraneRigging.ATTACHED_META):
 		return result(false, "Release the crane strap before taking the load.")
 	if dumping:
@@ -139,6 +143,8 @@ func carry_item(item: InteractableObject) -> Dictionary:
 	return take_stored(item, true)
 
 func take_stored(item: InteractableObject, carrying: bool) -> Dictionary:
+	if actor.awakening and actor.awakening.arms_out == 2:
+		return result(false, "Hand drives offline. Use the cradle foot control.")
 	if dumping:
 		return result(false, "Finish emptying the satchel first.")
 	if not actor.get_tree().current_scene is Node3D:
@@ -310,6 +316,8 @@ func release_to_world(pose: Transform3D, precision: bool) -> Dictionary:
 var holster := preload("res://scripts/player/holster_transfer.gd").new()
 
 func request_hotkey(key: int) -> String:
+	if actor.awakening and actor.awakening.arms_out == 2:
+		return "Hand drives offline. Use the cradle foot control."
 	return holster.request(self,key)
 
 func transfer_pose(model: WayfarerRig) -> Dictionary:

@@ -19,6 +19,9 @@ static func catalog() -> Dictionary:
 		"rail":{"name":"Guardrail","size":Vector3(2,1.1,.08)},
 		"duct":{"name":"Duct · clear bore","size":Vector3(1.2,1.2,2)},
 		"bend":{"name":"Duct elbow · −Z to +X","size":Vector3(1.2,1.2,1.2)},
+		"conduit":{"name":"Vertical conduit","size":Vector3(.115,6,.115),"capability":"Handhold"},
+		"cradle":{"name":"Wayfarer cradle","size":Vector3(1.6,.85,.76),"capability":"Service"},
+		"mount":{"name":"Protected spare","size":Vector3(.36,.88,.42),"capability":"Service"},
 		"terminal":{"name":"Administration CRT","size":Vector3(1.82,2.025,.94)}
 	}
 	result.merge(Kit.catalog())
@@ -30,6 +33,7 @@ static func issues(doc: Dictionary) -> Array:
 ## Extract a subset and orient single-sided ports toward the original neighbour.
 static func template(doc: Dictionary, ids: Array) -> Dictionary:
 	var out: Dictionary = Plan.blank()
+	out.version = doc.version
 	out.id = uid()
 	out.name = doc.name + " · module"
 	out.floors.clear()
@@ -75,6 +79,7 @@ static func template(doc: Dictionary, ids: Array) -> Dictionary:
 static func copy_selection(doc: Dictionary, ids: Array, delta: Vector3, source: Dictionary = {}) -> Array:
 	var result := []
 	var part := template(doc,ids) if source.is_empty() else source.duplicate(true)
+	doc.version = maxi(doc.version, part.version)
 	var map := {}
 	var assembly: bool = part.get("type","") == "assembly"
 	for k in ["rooms","items","links"]:
@@ -123,7 +128,7 @@ static func copy_selection(doc: Dictionary, ids: Array, delta: Vector3, source: 
 			var target: String = it.room if not source and not Plan.get_record(doc,it.room).is_empty() else ""
 			for room: Dictionary in doc.rooms:
 				var at: Vector3 = Plan.frame(doc,room.id).affine_inverse() * dest
-				if absf(at.x)<=room.w*.5 and absf(at.z)<=room.d*.5 and at.y>=-.001 and at.y<room.h:
+				if at.y>=-.001 and Plan.inside_room(room,at,Plan.outline(doc,room) if room.get("shape")=="cylinder" else PackedVector2Array()):
 					target = room.id
 					break
 			if target == "" and not doc.rooms.is_empty(): target = doc.rooms[0].id

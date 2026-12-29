@@ -21,7 +21,7 @@ const FILES := [
 const PORTS := {"door":"Freight door","personnel":"Personnel","opening":"Passage","window":"Glazing","vent":"Vent"}
 const SIDES := {"E":"E  +X","S":"S  +Z","W":"W  −X","N":"N  −Z"}
 const AXES := {"":"All axes","X":"X axis","Y":"Y axis","Z":"Z axis"}
-const HEADINGS := {"x":"X","y":"Base Y","z":"Z","w":"Width X","d":"Depth Z","h":"Height Y","yaw":"Yaw °",
+const HEADINGS := {"vx":"X m/s","vy":"Y m/s","vz":"Z m/s","x":"X","y":"Base Y","z":"Z","w":"Width X","d":"Depth Z","h":"Height Y","yaw":"Yaw °",
 	"pitch":"Pitch °","roll":"Roll °","t":"Wall","slab":"Slab","offset":"Offset","sill":"Sill","travel":"Leaf travel","charge":"Charge Wh","energy":"Intensity"}
 const DETAIL := {
 	"stair":"Ascends local +Z. Height is total rise. Depth is total run.",
@@ -30,6 +30,9 @@ const DETAIL := {
 	"bend":"Joins local −Z to +X. The plan must be square.",
 	"duct":"Local ±Z. Width and height are clear bore dimensions.",
 	"partition":"Spans local X. Depth gives the thickness.",
+	"conduit":"Grip the full height. Keep width and depth equal. Leave a clear drop beside it.",
+	"cradle":"Faces +Z. Keep at least 1.5 m clear in front for docking.",
+	"mount":"Choose a compatible spare and place the mount beside the cradle.",
 	"spawn":"F6 starts from the selected spawn. Yaw 0 faces −Z.",
 	"lockers":"Doors open on local −Z. Allow swing clearance.",
 	"storage_cabinet":"Doors open on local −Z. Allow swing clearance.",
@@ -539,6 +542,14 @@ func _choice(label: String, key: String, options: Dictionary, value: String) -> 
 	fields[key] = picker
 	return picker
 
+func _toggle(key: String, label: String, enabled: bool) -> void:
+	var toggle := CheckBox.new()
+	toggle.name = "Field_" + key
+	toggle.text = label
+	toggle.button_pressed = enabled
+	fields[key] = toggle
+	inspector.add_child(toggle)
+
 func _values(rec: Dictionary, keys: Array) -> void:
 	for key in keys:
 		var value := float(rec.get(key,0.0))
@@ -560,7 +571,7 @@ func _apply(_text_value := "") -> void:
 		elif key in ["name","notes"]:
 			changes[key] = field.text.strip_edges()
 		else:
-			var value := number(field.text,key not in ["charge","energy"] and key not in host.ANGLES)
+			var value := number(field.text,key not in ["charge","energy","vx","vy","vz","window"] and key not in host.ANGLES)
 			if not is_finite(value) or absf(value)>10000:
 				host.notice("Invalid value for %s. Use a decimal number, metres or mm." % HEADINGS.get(key,key))
 				field.grab_focus()
@@ -636,7 +647,12 @@ func _inspect() -> void:
 		var levels := {}
 		for f in data.floors: levels[f.id] = f.name
 		_choice("Level","floor",levels,rec.floor)
+		_choice("Shape","shape",{"box":"Rectangular","cylinder":"Cylinder"},rec.get("shape","box"))
 		_values(rec,["x","z","yaw","w","d","h","t","slab"])
+		if rec.get("shape")=="cylinder": _explain("Set W and D to the clear diameter. One centred tangent opening.")
+		_toggle("wake","Zero gravity at wake",rec.get("wake",false))
+		_entry("Drift time s","window",number_text(rec.get("window",8.)))
+		_explain("Seconds after the warning until gravity returns. Mark the start and loose articles as floating.")
 		_explain("Outside envelope\n%.3f × %.3f × %.3f m  /  W × D × H" % [rec.w+2*rec.t,rec.d+2*rec.t,rec.h+2*rec.slab])
 	elif rec.has("a"):
 		var target: String = Plan.get_record(data,rec.b).get("name","Unpaired")
@@ -654,6 +670,21 @@ func _inspect() -> void:
 		var rooms := {}
 		for room in data.rooms: rooms[room.id] = room.name
 		_choice("In room","room",rooms,rec.room)
+		_values(rec,["x","z","y","yaw"])
+		if rec.kind in ["spawn","stock"]:
+			var room:Dictionary = Plan.get_record(data,rec.room)
+			_explain("%+.3f m above %s  ·  %+.3f m absolute\nPage Up / Down to lift or lower" % [rec.y,Plan.get_record(data,room.floor).name,Plan.frame(data,rec.room).origin.y+rec.y])
+			_toggle("floating","Floating placement",rec.get("floating",false))
+			if room.get("wake",false) or rec.get("floating",false):
+				_values(rec,["vx","vy","vz"])
+				_explain("Initial drift along room axes. Y points up. Use Alt + click to move a group member alone.")
+			else: _explain("Enable zero gravity on the room to place floating articles.")
+		if rec.kind=="mount": _choice("Spare","slot",Plan.SPARES,rec.slot)
+		if rec.kind=="stock" and (data.version==2 or rec.has("spare")):
+			var spares := {"":"Raw stock"}
+			spares.merge(Plan.SPARES)
+			_choice("Spare","spare",spares,rec.get("spare",""))
+			_choice("Finish","finish",{"":"Plain","stud":"Stud · rod","ram":"Ram · tube"},rec.get("finish",""))
 		var options := Kit.recipes(rec.kind)
 		if not options.is_empty():
 			var labels := {}
@@ -667,9 +698,8 @@ func _inspect() -> void:
 			_choice("Mount","mounted",sockets,rec.get("mounted",""))
 			_entry("Charge Wh","charge",number_text(rec.get("charge",options[Kit.recipe(rec)].capacity)))
 		if rec.kind == "light": _entry("Intensity","energy",number_text(rec.get("energy",2.0)))
-		_values(rec,["x","z","y","yaw"])
 		if not options.is_empty(): _values(rec,["pitch","roll"])
-		if options.is_empty() and rec.kind not in ["spawn","terminal"]: _values(rec,["w","d","h"])
+		if options.is_empty() and rec.kind not in ["spawn","terminal","mount","cradle"]: _values(rec,["w","d","h"])
 		if rec.kind in DETAIL: _explain(DETAIL[rec.kind])
 		if rec.get("kind","") == "spawn": _button(inspector,"Play from this start   F6",host.play.bind(false,rec.id)).disabled = not active
 	_accent(_button(inspector,"Preview parameters",_apply,"Enter in a field to preview all changes"))

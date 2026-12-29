@@ -81,11 +81,19 @@ static func inspect(doc: Dictionary) -> Array:
 	if issue!="": _report(out,"",issue,true)
 	var planes := []
 	var boxes := []
+	var arcs := {}
 	var spawns := 0
 	var terminals := 0
 	for r: Dictionary in doc.rooms:
 		var origin: Transform3D = Plan.frame(doc,r.id)
-		planes.append({"polygon":_rect(origin,r.w+.001,r.d+.001),"y":origin.origin.y})
+		var polygon := _rect(origin,r.w+.001,r.d+.001)
+		if r.get("shape")=="cylinder":
+			polygon.clear()
+			for v in Plan.outline(doc,r):
+				var pt := origin*Vector3(v.x,0,v.y)
+				polygon.append(Vector2(pt.x,pt.z))
+			arcs[r.id] = polygon
+		planes.append({"polygon":polygon,"y":origin.origin.y})
 	for l: Dictionary in doc.links:
 		if l.b!="" and l.kind in ["door","opening"]:
 			var port: Transform3D = Plan.portal(doc,l)
@@ -110,7 +118,12 @@ static func inspect(doc: Dictionary) -> Array:
 		if it.y+size.y>room.h+.001 or it.y<-.001:
 			_report(out,it.id,"%s · outside floor/ceiling by %.0f mm" % [it.name,1000*maxf(-it.y,it.y+size.y-room.h)],true)
 		var foot := _rect(pose,size.x,size.z)
-		var box: Dictionary = {"id":it.id,"name":it.name,"kind":it.kind,"polygon":foot,"base":base,"top":base+size.y,"pose":pose,"size":size}
+		if arcs.has(room.id) or it.get("floating",false):
+			var boundary:PackedVector2Array = arcs[room.id] if arcs.has(room.id) else _rect(Plan.frame(doc,room.id),room.w,room.d)
+			var lost := _covered(foot,0.,[{"polygon":boundary,"y":0.}])
+			if lost>.00005:
+				_report(out,it.id,"%s · %.1f cm² outside room wall" % [it.name,lost*10000],true)
+		var box: Dictionary = {"floating":it.get("floating",false),"id":it.id,"name":it.name,"kind":it.kind,"polygon":foot,"base":base,"top":base+size.y,"pose":pose,"size":size}
 		if it.kind in ["landing","workbench"] or it.kind.begins_with("fabrication_table"):
 			planes.append({"polygon":foot,"y":base+size.y})
 		if it.kind=="horizontal_stock_rack":
@@ -122,7 +135,7 @@ static func inspect(doc: Dictionary) -> Array:
 	for l: Dictionary in doc.links: _approach(doc,l,boxes,out)
 	for i in boxes.size():
 		var b: Dictionary = boxes[i]
-		if b.kind not in ["landing","beam","rail","duct","bend","light"]:
+		if not b.floating and b.kind not in ["landing","beam","rail","duct","bend","light"]:
 			var missing := _covered(b.polygon,b.base,planes)
 			if missing > .00005:
 				_report(out,b.id,"%s · %.1f cm² unsupported at +%.3f m" % [b.name,missing*10000,b.base],b.kind!="spawn")

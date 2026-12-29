@@ -1,6 +1,8 @@
 class_name OtisController
 extends CharacterBody3D
 const Actions := preload("res://scripts/actions/body_actions.gd")
+## Installed only by a department with an authored wake sequence.
+var awakening: Node
 var chassis := AndroidChassis.new()
 var body_mass_kg: float:
 	get: return chassis.effective(AndroidChassis.Attribute.MASS_KG)
@@ -102,7 +104,9 @@ func _physics_process(delta: float) -> void:
 	var floor_layers := platform_floor_layers
 	if standing_on_probe():
 		platform_floor_layers = 0
+	if awakening: awakening.prepare(delta)
 	locomotion.tick(delta)
+	if awakening: awakening.after_slide(delta)
 	platform_floor_layers = floor_layers
 	view_camera.tick(delta)
 
