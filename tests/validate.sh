@@ -297,3 +297,14 @@ run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030b77/fo
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030x/cell_save.gd
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030x/cell_save.gd -- --restore
 run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd030x/probe_authority.gd
+
+# RD-031A · real input, cold editor and test checkpoints, connected Jolt routes
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/design.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/geometry.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/editor.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/editor.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/lifecycle.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/checkpoint.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/checkpoint.gd -- --restore
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/generation.gd
+run_check --headless --fixed-fps 60 --path . --script tests/fixtures/rd031a/carry.gd

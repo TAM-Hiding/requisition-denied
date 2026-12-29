@@ -1,0 +1,88 @@
+{
+	"catalog": 1,
+	"floors": [
+		{
+			"id": "ground",
+			"name": "Ground",
+			"y": 0.0
+		}
+	],
+	"format": "rd-department",
+	"id": "parts_module",
+	"items": [
+		{
+			"d": 0.44999998807907104,
+			"energy": 3.8,
+			"h": 0.14000000059604645,
+			"id": "bin_lamp",
+			"kind": "light",
+			"name": "Bin Lamp",
+			"room": "store",
+			"w": 2.0,
+			"x": 0.5,
+			"y": 5.5,
+			"yaw": 0.0,
+			"z": 0.0
+		},
+		{
+			"d": 0.4699999988079071,
+			"h": 1.909999966621399,
+			"id": "locker",
+			"kind": "lockers",
+			"name": "Lockers",
+			"room": "store",
+			"w": 1.2000000476837158,
+			"x": 0.8999999761581421,
+			"y": 0.0,
+			"yaw": 0.0,
+			"z": 2.549999952316284
+		},
+		{
+			"d": 0.7799999713897705,
+			"h": 2.049999952316284,
+			"id": "rack",
+			"kind": "material_storage_rack",
+			"name": "Material Storage Rack",
+			"room": "store",
+			"w": 2.640000104904175,
+			"x": 0.75,
+			"y": 0.0,
+			"yaw": 0.0,
+			"z": -2.4000000953674316
+		}
+	],
+	"links": [
+		{
+			"a": "store",
+			"b": "",
+			"h": 3.0,
+			"id": "freight",
+			"kind": "door",
+			"name": "Freight 01",
+			"offset": 0.0,
+			"open": false,
+			"side": "W",
+			"sill": 0.0,
+			"travel": 1.24,
+			"w": 2.4
+		}
+	],
+	"name": "Stores · freight port",
+	"rooms": [
+		{
+			"d": 6.0,
+			"floor": "ground",
+			"h": 6.0,
+			"id": "store",
+			"name": "Parts store",
+			"slab": 0.2,
+			"t": 0.2,
+			"w": 6.0,
+			"x": 0.0,
+			"yaw": 0.0,
+			"z": 0.0
+		}
+	],
+	"type": "template",
+	"version": 1
+}

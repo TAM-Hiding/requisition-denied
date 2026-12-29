@@ -85,3 +85,9 @@ mechanical rd030b77/fork_walker
 
 save rd030x/cell_save
 world rd030x/probe_authority
+
+core rd031a/design
+world rd031a/geometry rd031a/lifecycle rd031a/generation
+visual rd031a/editor
+save rd031a/checkpoint
+mechanical rd031a/carry
